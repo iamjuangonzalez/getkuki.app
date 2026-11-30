@@ -3,10 +3,10 @@ import SwiftData
 
 struct HomeView: View {
     @Binding var tab: Int
+    @Binding var showAdd: Bool
     // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
-    @AppStorage("budget") private var budget = 2_000_000
-    @State private var showAdd = false
+    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
     private var spentThisMonth: Int {
         movements
@@ -168,7 +168,8 @@ struct MovementRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
-                Text(m.title == m.category.name ? date : "\(m.category.name) · \(date)")
+                let parts = [m.title == m.category.name ? nil : m.category.name, date, m.sourceLabel]
+                Text(parts.compactMap { $0 }.joined(separator: " · "))
                     .font(.kuki(14, .medium))
                     .foregroundStyle(K.muted)
             }

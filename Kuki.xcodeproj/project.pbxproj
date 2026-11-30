@@ -7,16 +7,37 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00D145A316DFE5F6D7B4FA2C /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CFA11DDF7D5A68D85C6279B /* Reminder.swift */; };
 		039FE04D5A80AAFDC8C7A795 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81BCF4C340E04DCF5D58E644 /* Screens.swift */; };
+		0B384F3D37DA05076F40AFCA /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B621C77AEF74E44B50BB34 /* Theme.swift */; };
 		0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */; };
-		166587FAE6609FA72B7CA200 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFEDA4A1A51918565F35948 /* Theme.swift */; };
+		36535180D121C26524E4BF8D /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
+		3B6A3EEA85EB15E7B42B2E11 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
+		47135EDCA71172AE459E5551 /* KukiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 326F59C810E5003F97936E89 /* KukiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		624371D9A756501A28E66681 /* SMSParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F584DFA9C22AFC37CF8899 /* SMSParser.swift */; };
+		752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28817C596DAFD700C9695A04 /* SMSParserTests.swift */; };
 		7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56875B49B2CA7D5EEE397A1D /* KukiApp.swift */; };
 		7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C6C80E1C04798C68B97EEE /* StatsTests.swift */; };
+		80266FCDB9A39EDB32B1E794 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B621C77AEF74E44B50BB34 /* Theme.swift */; };
 		90323EF2B6A734E5BCF92F37 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E54D06DD1469EEF16FC04C /* HomeView.swift */; };
-		DBEB0474BFDF4C48723526AA /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831753D88F8AC1AAFE560EB9 /* Models.swift */; };
+		9354A489114B49490B5DECDD /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E6C2F7A982BB1E63BD5CFE /* Store.swift */; };
+		9AA097E42363B86323133E3B /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */; };
+		9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
+		C1626AA44238D0237F638BCC /* KukiWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */; };
+		D982226A91C8CE3EDD02BD3D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
+		EB91AE9B8889E8292290BBCF /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CFA11DDF7D5A68D85C6279B /* Reminder.swift */; };
+		F260D30B1C56584A482A292E /* SMSParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F584DFA9C22AFC37CF8899 /* SMSParser.swift */; };
+		FFCB1100A34D58CE3868DF53 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E6C2F7A982BB1E63BD5CFE /* Store.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		3383BDE64865E13D29416585 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8EC8511CB29B8C49103D65C5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E0CC325647A46DB8277CB235;
+			remoteInfo = KukiWidgets;
+		};
 		BAA5AA25CF48FA7E67A2E019 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8EC8511CB29B8C49103D65C5 /* Project object */;
@@ -26,28 +47,66 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		6A970DFD41328E80E6172108 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				47135EDCA71172AE459E5551 /* KukiWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		2CFEDA4A1A51918565F35948 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		1258555E1CD1D2694571FFE9 /* Kuki.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Kuki.entitlements; sourceTree = "<group>"; };
+		23B11359343B82B34A2EDE58 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		28817C596DAFD700C9695A04 /* SMSParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSParserTests.swift; sourceTree = "<group>"; };
+		29427F45382CCE381DEBA864 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
+		326F59C810E5003F97936E89 /* KukiWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KukiWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4CFA11DDF7D5A68D85C6279B /* Reminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminder.swift; sourceTree = "<group>"; };
 		56875B49B2CA7D5EEE397A1D /* KukiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiApp.swift; sourceTree = "<group>"; };
 		81BCF4C340E04DCF5D58E644 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
-		831753D88F8AC1AAFE560EB9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		84E6C2F7A982BB1E63BD5CFE /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		87AB753DD279D0854405B9AA /* KukiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KukiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		93D410538B56F1497626A298 /* Kuki.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Kuki.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		95F584DFA9C22AFC37CF8899 /* SMSParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSParser.swift; sourceTree = "<group>"; };
+		9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiWidgets.swift; sourceTree = "<group>"; };
 		A2C6C80E1C04798C68B97EEE /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
+		B9622E7F2708604AE7289191 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		C2E54D06DD1469EEF16FC04C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		F8B621C77AEF74E44B50BB34 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		FE2CBD94B650BBB6E2CF8EB9 /* KukiWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KukiWidgets.entitlements; sourceTree = "<group>"; };
 		FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddExpenseView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		22859A6209D5BED6E911C6A1 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				29427F45382CCE381DEBA864 /* Intents.swift */,
+				B9622E7F2708604AE7289191 /* Models.swift */,
+				4CFA11DDF7D5A68D85C6279B /* Reminder.swift */,
+				95F584DFA9C22AFC37CF8899 /* SMSParser.swift */,
+				84E6C2F7A982BB1E63BD5CFE /* Store.swift */,
+				F8B621C77AEF74E44B50BB34 /* Theme.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		4CF016A77527D8CAAA03A4DA /* Kuki */ = {
 			isa = PBXGroup;
 			children = (
 				FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */,
 				C2E54D06DD1469EEF16FC04C /* HomeView.swift */,
+				1258555E1CD1D2694571FFE9 /* Kuki.entitlements */,
 				56875B49B2CA7D5EEE397A1D /* KukiApp.swift */,
-				831753D88F8AC1AAFE560EB9 /* Models.swift */,
 				81BCF4C340E04DCF5D58E644 /* Screens.swift */,
-				2CFEDA4A1A51918565F35948 /* Theme.swift */,
+				9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */,
 			);
 			path = Kuki;
 			sourceTree = "<group>";
@@ -55,9 +114,20 @@
 		659F3AF101F60AFF11BD1ACC /* KukiTests */ = {
 			isa = PBXGroup;
 			children = (
+				28817C596DAFD700C9695A04 /* SMSParserTests.swift */,
 				A2C6C80E1C04798C68B97EEE /* StatsTests.swift */,
 			);
 			path = KukiTests;
+			sourceTree = "<group>";
+		};
+		97EC39259330603C443DEB69 /* KukiWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				23B11359343B82B34A2EDE58 /* Info.plist */,
+				FE2CBD94B650BBB6E2CF8EB9 /* KukiWidgets.entitlements */,
+				A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */,
+			);
+			path = KukiWidgets;
 			sourceTree = "<group>";
 		};
 		A9FC524EADD5300D95CFBED0 /* Products */ = {
@@ -65,6 +135,7 @@
 			children = (
 				93D410538B56F1497626A298 /* Kuki.app */,
 				87AB753DD279D0854405B9AA /* KukiTests.xctest */,
+				326F59C810E5003F97936E89 /* KukiWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,6 +145,8 @@
 			children = (
 				4CF016A77527D8CAAA03A4DA /* Kuki */,
 				659F3AF101F60AFF11BD1ACC /* KukiTests */,
+				97EC39259330603C443DEB69 /* KukiWidgets */,
+				22859A6209D5BED6E911C6A1 /* Shared */,
 				A9FC524EADD5300D95CFBED0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -104,10 +177,12 @@
 			buildConfigurationList = FA39C9B9EC6B2F9257071D0A /* Build configuration list for PBXNativeTarget "Kuki" */;
 			buildPhases = (
 				E4B742CA09BAD59B1608C134 /* Sources */,
+				6A970DFD41328E80E6172108 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				79D6C57E23E8874ACB9AED45 /* PBXTargetDependency */,
 			);
 			name = Kuki;
 			packageProductDependencies = (
@@ -115,6 +190,23 @@
 			productName = Kuki;
 			productReference = 93D410538B56F1497626A298 /* Kuki.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E0CC325647A46DB8277CB235 /* KukiWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB28F1CD3D8B412F09B969D9 /* Build configuration list for PBXNativeTarget "KukiWidgets" */;
+			buildPhases = (
+				9F6216BD63CFF6C5D376B6F8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KukiWidgets;
+			packageProductDependencies = (
+			);
+			productName = KukiWidgets;
+			productReference = 326F59C810E5003F97936E89 /* KukiWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -125,14 +217,26 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					08DACB3086CA09DF4ED3E380 = {
+						DevelopmentTeam = 7L5D2GUBD5;
+						ProvisioningStyle = Automatic;
+					};
+					2CD648C1B42E7DC3C9F4683A = {
+						DevelopmentTeam = 7L5D2GUBD5;
+						ProvisioningStyle = Automatic;
+					};
+					E0CC325647A46DB8277CB235 = {
+						DevelopmentTeam = 7L5D2GUBD5;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = E743BC9A0CA223DFF94E0437 /* Build configuration list for PBXProject "Kuki" */;
-			developmentRegion = en;
+			developmentRegion = es;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
-				en,
+				es,
 			);
 			mainGroup = D3037ADD6819E63639877AFE;
 			minimizedProjectReferenceProxies = 1;
@@ -142,6 +246,7 @@
 			projectRoot = "";
 			targets = (
 				2CD648C1B42E7DC3C9F4683A /* Kuki */,
+				E0CC325647A46DB8277CB235 /* KukiWidgets */,
 				08DACB3086CA09DF4ED3E380 /* KukiTests */,
 			);
 		};
@@ -152,7 +257,22 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */,
 				7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F6216BD63CFF6C5D376B6F8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B6A3EEA85EB15E7B42B2E11 /* Intents.swift in Sources */,
+				C1626AA44238D0237F638BCC /* KukiWidgets.swift in Sources */,
+				D982226A91C8CE3EDD02BD3D /* Models.swift in Sources */,
+				EB91AE9B8889E8292290BBCF /* Reminder.swift in Sources */,
+				F260D30B1C56584A482A292E /* SMSParser.swift in Sources */,
+				9354A489114B49490B5DECDD /* Store.swift in Sources */,
+				80266FCDB9A39EDB32B1E794 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -162,10 +282,15 @@
 			files = (
 				0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */,
 				90323EF2B6A734E5BCF92F37 /* HomeView.swift in Sources */,
+				36535180D121C26524E4BF8D /* Intents.swift in Sources */,
 				7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */,
-				DBEB0474BFDF4C48723526AA /* Models.swift in Sources */,
+				9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */,
+				00D145A316DFE5F6D7B4FA2C /* Reminder.swift in Sources */,
+				624371D9A756501A28E66681 /* SMSParser.swift in Sources */,
 				039FE04D5A80AAFDC8C7A795 /* Screens.swift in Sources */,
-				166587FAE6609FA72B7CA200 /* Theme.swift in Sources */,
+				9AA097E42363B86323133E3B /* Shortcuts.swift in Sources */,
+				FFCB1100A34D58CE3868DF53 /* Store.swift in Sources */,
+				0B384F3D37DA05076F40AFCA /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,15 +302,36 @@
 			target = 2CD648C1B42E7DC3C9F4683A /* Kuki */;
 			targetProxy = BAA5AA25CF48FA7E67A2E019 /* PBXContainerItemProxy */;
 		};
+		79D6C57E23E8874ACB9AED45 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E0CC325647A46DB8277CB235 /* KukiWidgets */;
+			targetProxy = 3383BDE64865E13D29416585 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		278B63D072455D76831880B6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KukiWidgets/KukiWidgets.entitlements;
+				INFOPLIST_FILE = KukiWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = co.kuki.app.widgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		5BD60A8CF83D910084E71BDB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Kuki/Kuki.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Kuki;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -195,11 +341,9 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = co.kuki.app;
 				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -236,8 +380,11 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -249,6 +396,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -256,6 +404,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -292,8 +441,11 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -311,6 +463,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -319,8 +472,25 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
+		};
+		7681A93CF71B38F7FF244241 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KukiWidgets/KukiWidgets.entitlements;
+				INFOPLIST_FILE = KukiWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = co.kuki.app.widgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		8BD7AAE72D0537F203DC6D2A /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -360,8 +530,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Kuki/Kuki.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Kuki;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -371,17 +541,24 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = co.kuki.app;
 				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		AB28F1CD3D8B412F09B969D9 /* Build configuration list for PBXNativeTarget "KukiWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				278B63D072455D76831880B6 /* Debug */,
+				7681A93CF71B38F7FF244241 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		E743BC9A0CA223DFF94E0437 /* Build configuration list for PBXProject "Kuki" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

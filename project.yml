@@ -1,25 +1,53 @@
 name: Kuki
 options:
   bundleIdPrefix: co.kuki
+  developmentLanguage: es
   deploymentTarget:
     iOS: "18.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 7L5D2GUBD5
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.2"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   Kuki:
     type: application
     platform: iOS
-    sources: [Kuki]
+    sources: [Kuki, Shared]
+    dependencies:
+      - target: KukiWidgets
+    entitlements:
+      path: Kuki/Kuki.entitlements
+      properties:
+        com.apple.security.application-groups: [group.co.kuki.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.kuki.app
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Kuki
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "5.0"
+  KukiWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [KukiWidgets, Shared]
+    entitlements:
+      path: KukiWidgets/KukiWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.co.kuki.app]
+    info:
+      path: KukiWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Kuki
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.kuki.app.widgets
   KukiTests:
     type: bundle.unit-test
     platform: iOS

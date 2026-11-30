@@ -153,6 +153,8 @@ struct AddExpenseView: View {
         context.insert(Movement(title: title.isEmpty ? c.name : title,
                                 category: c,
                                 amount: isIncome ? amount : -amount))
+        try? context.save()
+        Store.didChange(recordedToday: true)
         dismiss()
     }
 }

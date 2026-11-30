@@ -1,31 +1,35 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct KukiApp: App {
     var body: some Scene {
         WindowGroup { RootView() }
-            .modelContainer(for: Movement.self)
+            .modelContainer(Store.container)
     }
 }
 
 struct RootView: View {
     @State private var tab = 0
+    @State private var showAdd = false
     @Namespace private var ns
+    @Environment(\.scenePhase) private var phase
     private let tabs = [("Inicio", "house.fill"), ("Movimientos", "list.bullet"),
-                        ("Metas", "target"), ("Más", "ellipsis")]
+                        ("Kuki", "sparkles"), ("Más", "ellipsis")]
 
     var body: some View {
         ZStack(alignment: .bottom) {
             switch tab {
-            case 0: HomeView(tab: $tab)
+            case 0: HomeView(tab: $tab, showAdd: $showAdd)
             case 1: MovementsView()
             case 3: MoreView()
             default:
-                Text("Pronto 🐷")
-                    .font(.kuki(22))
-                    .foregroundStyle(K.ink)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(K.bg)
+                VStack(spacing: 8) {
+                    Text("🐷✨").font(.system(size: 48))
+                    Text("Tu asistente Kuki llega pronto").font(.kuki(20)).foregroundStyle(K.ink)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(K.bg)
             }
 
             HStack(spacing: 4) {
@@ -56,5 +60,15 @@ struct RootView: View {
             .padding(.horizontal, 20)
         }
         .sensoryFeedback(.selection, trigger: tab)
+        .task { await Reminder.requestPermission() }
+        .onChange(of: phase, initial: true) { _, now in
+            if now == .active, Store.defaults.bool(forKey: "openAdd") {
+                // Pedido desde Siri, el Centro de Control, el botón de Acción o el widget
+                Store.defaults.set(false, forKey: "openAdd")
+                tab = 0
+                showAdd = true
+            }
+            if now == .background { Store.didChange() }
+        }
     }
 }

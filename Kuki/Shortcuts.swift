@@ -1,0 +1,23 @@
+import AppIntents
+
+/// Frases de Siri y acciones que aparecen solas en la app Atajos.
+struct KukiShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: AddExpenseIntent(),
+            phrases: [
+                "Anota un gasto en \(.applicationName)",
+                "Agrega un gasto en \(.applicationName)",
+                "Anota un gasto de \(\.$category) en \(.applicationName)",
+            ],
+            shortTitle: "Anotar gasto",
+            systemImageName: "plus.circle.fill"
+        )
+        AppShortcut(
+            intent: OpenAddExpenseIntent(),
+            phrases: ["Abre \(.applicationName) para anotar"],
+            shortTitle: "Abrir Agregar gasto",
+            systemImageName: "square.and.pencil"
+        )
+    }
+}

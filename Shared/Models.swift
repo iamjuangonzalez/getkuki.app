@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-enum Category: String, Codable, CaseIterable {
+enum Category: String, Codable, CaseIterable, Sendable {
     case food, transport, home, fun, health, subscriptions, other, income
 
     static let expenses: [Category] = [.food, .transport, .home, .fun, .health, .subscriptions, .other]
@@ -44,18 +44,55 @@ enum Category: String, Codable, CaseIterable {
     }
 }
 
+// Todos los campos tienen valor por defecto y no hay @Attribute(.unique): así lo exige CloudKit
+// para sincronizar con iCloud más adelante sin migrar datos.
 @Model
 final class Movement {
-    var title: String
-    var category: Category
-    var amount: Int // negativo = gasto, positivo = ingreso
-    var date: Date
+    var title: String = ""
+    var category: Category = Category.other
+    var amount: Int = 0 // negativo = gasto, positivo = ingreso
+    var date: Date = Date.now
+    var source: String = "manual" // manual | siri | applepay | sms | widget
 
-    init(title: String, category: Category, amount: Int, date: Date = .now) {
+    init(title: String, category: Category, amount: Int, date: Date = .now, source: String = "manual") {
         self.title = title
         self.category = category
         self.amount = amount
         self.date = date
+        self.source = source
+    }
+
+    var sourceLabel: String? {
+        switch source {
+        case "siri": "Siri"
+        case "applepay": "Apple Pay"
+        case "sms": "SMS"
+        case "widget": "Widget"
+        default: nil
+        }
+    }
+}
+
+/// Adivina la categoría por palabras clave del comercio o la nota.
+enum Categorizer {
+    // ponytail: búsqueda por subcadena con palabras largas; pasar a IA en el iPhone (Fase 3) cuando falle seguido
+    static let rules: [(Category, [String])] = [
+        (.food, ["rappi", "restaurante", "almuerzo", "desayuno", "cena", "café", "cafe", "tinto", "domicilio",
+                 "ifood", "mcdonald", "burger", "pizza", "panader", "juan valdez", "oxxo", "exito", "éxito",
+                 "carulla", "jumbo", "olimpica", "mercado", "comida", "frisby", "crepes"]),
+        (.transport, ["uber", "didi", "cabify", "taxi", "indriver", "gasolina", "terpel", "primax", "peaje",
+                      "transmilenio", "parqueadero", "parking"]),
+        (.subscriptions, ["netflix", "spotify", "disney", "hbo", "prime video", "apple.com", "icloud",
+                          "youtube", "chatgpt", "openai"]),
+        (.health, ["farmacia", "droguer", "cruz verde", "medic", "clinica", "clínica", "odonto", "gimnasio", "smartfit"]),
+        (.home, ["arriendo", "epm", "codensa", "enel", "vanti", "claro", "movistar", "tigo", "internet",
+                 "acueducto", "administracion", "administración"]),
+        (.fun, ["cine", "cinemark", "steam", "playstation", "xbox", "concierto", "tuboleta", "discoteca"]),
+    ]
+
+    static func guess(_ text: String?) -> Category? {
+        guard let t = text?.lowercased(), !t.isEmpty else { return nil }
+        return rules.first { _, words in words.contains { t.contains($0) } }?.0
     }
 }
 

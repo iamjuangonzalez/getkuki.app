@@ -26,7 +26,7 @@ struct MovementsView: View {
 }
 
 struct MoreView: View {
-    @AppStorage("budget") private var budget = 2_000_000
+    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
     var body: some View {
         ScrollView {
