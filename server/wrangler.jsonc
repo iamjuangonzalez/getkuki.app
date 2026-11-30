@@ -19,7 +19,7 @@
     // Cámbialo sin tocar código si quieres otro modelo de OpenAI
     "OPENAI_MODEL": "gpt-4o-mini",
     // Client IDs de Google aceptados (separados por coma): el de iOS de Google Cloud
-    "GOOGLE_CLIENT_IDS": "",
+    "GOOGLE_CLIENT_IDS": "283433799991-cjifelqkk0mnkc1kscpt1rq8vq9k0u6b.apps.googleusercontent.com",
     // Bundle ID de la app: es la "audiencia" de los tokens de Iniciar sesión con Apple
     "APPLE_BUNDLE_ID": "co.kuki.app"
   },
