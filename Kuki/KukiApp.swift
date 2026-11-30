@@ -29,6 +29,8 @@ struct AppGate: View {
         .animation(.snappy, value: onboarded)
         .animation(.snappy, value: auth.signedIn)
         .environment(auth)
+        .task { await Pro.refresh() }
+        .task { await Pro.listen() }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
     }
 }

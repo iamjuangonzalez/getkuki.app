@@ -21,7 +21,9 @@
     // Client IDs de Google aceptados (separados por coma): el de iOS de Google Cloud
     "GOOGLE_CLIENT_IDS": "283433799991-cjifelqkk0mnkc1kscpt1rq8vq9k0u6b.apps.googleusercontent.com",
     // Bundle ID de la app: es la "audiencia" de los tokens de Iniciar sesión con Apple
-    "APPLE_BUNDLE_ID": "co.kuki.app"
+    "APPLE_BUNDLE_ID": "co.kuki.app",
+    // Mensajes de Kuki al día en el plan gratis (PRO: ilimitado)
+    "FREE_DAILY_MESSAGES": "15"
   },
   "ratelimits": [
     // 10 mensajes por minuto por dispositivo
@@ -29,6 +31,8 @@
     // 10 intentos de login por minuto por IP
     { "name": "AUTH_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
   ],
+  // Conteo de mensajes diarios del plan gratis
+  "kv_namespaces": [{ "binding": "USAGE", "id": "d955cdda0bb6472ca82bc74e89ebdd6c" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
   // Secretos (no van aquí): OPENAI_API_KEY, APP_KEY y SESSION_SECRET con `wrangler secret put`
 }

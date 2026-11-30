@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createSession, readSession, verifyProviderToken } from "./auth";
+import { isProTransaction } from "./pro";
 
 /**
  * API de Kuki. Solo intermediario hacia OpenAI: no guarda conversaciones ni datos de usuarios.
@@ -120,6 +121,15 @@ app.post("/api/chat", async (c) => {
   const { success } = await c.env.CHAT_LIMIT.limit({ key: device });
   if (!success) return c.json({ error: "rate_limited" }, 429);
 
+  // 3. Plan gratis: N mensajes al día. PRO (compra verificada con la firma de Apple): sin límite.
+  // ponytail: contador en KV (consistencia eventual, puede pasarse por 1-2 mensajes); Durable Object si hace falta exacto
+  const proJws = c.req.header("X-Kuki-Pro");
+  const pro = proJws ? await isProTransaction(c.env, proJws) : false;
+  const limit = Number(c.env.FREE_DAILY_MESSAGES) || 15;
+  const usageKey = `usage:${device}:${new Date().toISOString().slice(0, 10)}`;
+  const used = pro ? 0 : Number(await c.env.USAGE.get(usageKey)) || 0;
+  if (!pro && used >= limit) return c.json({ error: "daily_limit", limit }, 429);
+
   // 3. Validar el cuerpo
   let body: { messages?: unknown; context?: unknown };
   try {
@@ -155,8 +165,14 @@ app.post("/api/chat", async (c) => {
     return c.json({ error: "ai_unavailable" }, 502);
   }
 
+  if (!pro) c.executionCtx.waitUntil(c.env.USAGE.put(usageKey, String(used + 1), { expirationTtl: 60 * 60 * 48 }));
+
   return new Response(upstream.body, {
-    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "X-Kuki-Remaining": pro ? "unlimited" : String(Math.max(0, limit - used - 1)),
+    },
   });
 });
 

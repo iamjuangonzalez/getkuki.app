@@ -168,3 +168,34 @@ struct CustomCategory: Codable, Identifiable, Hashable {
         set { Store.defaults.set(Array(newValue), forKey: "hiddenCategories") }
     }
 }
+
+import StoreKit
+
+/// Suscripción Kuki PRO (StoreKit 2).
+enum Pro {
+    static let products = ["co.kuki.pro.yearly", "co.kuki.pro.monthly"]
+    static let freeDailyMessages = 15
+
+    /// Compra vigente firmada por Apple, para que el servidor la verifique.
+    static func signedTransaction() async -> String? {
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let t) = result, products.contains(t.productID), t.revocationDate == nil {
+                return result.jwsRepresentation
+            }
+        }
+        return nil
+    }
+
+    /// Actualiza isPro en el App Group (lo leen la app, el chat y los widgets).
+    static func refresh() async {
+        Store.defaults.set(await signedTransaction() != nil, forKey: "isPro")
+    }
+
+    /// Escucha renovaciones, cancelaciones y compras hechas fuera de la app mientras está abierta.
+    static func listen() async {
+        for await result in Transaction.updates {
+            if case .verified(let t) = result { await t.finish() }
+            await refresh()
+        }
+    }
+}

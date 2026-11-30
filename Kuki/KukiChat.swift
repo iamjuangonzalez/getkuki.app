@@ -5,7 +5,7 @@ import SwiftData
 @MainActor @Observable
 final class KukiChat {
     struct Item: Identifiable {
-        enum Kind { case user, kuki, action, error }
+        enum Kind { case user, kuki, action, error, limit }
         let id = UUID()
         let kind: Kind
         var text: String
@@ -13,6 +13,8 @@ final class KukiChat {
 
     private(set) var items: [Item] = []
     private(set) var busy = false
+    /// Mensajes que quedan hoy en el plan gratis; nil si es PRO o aún no se sabe.
+    private(set) var remaining: Int?
     /// Historial en el formato de la API. ponytail: solo en memoria; guardar si la gente pide retomar chats
     private var history: [APIMessage] = []
 
@@ -51,7 +53,10 @@ final class KukiChat {
                     history.append(APIMessage(role: "tool", content: result, tool_call_id: call.id))
                 }
             } catch {
-                items.append(Item(kind: .error, text: (error as? ChatError)?.message ?? "Uy, no pude conectarme 😓 Revisa tu internet."))
+                let chatError = error as? ChatError
+                if chatError?.dailyLimit == true { remaining = 0 }
+                items.append(Item(kind: chatError?.dailyLimit == true ? .limit : .error,
+                                  text: chatError?.message ?? "Uy, no pude conectarme 😓 Revisa tu internet."))
                 history.removeSubrange(start...) // descartar el intercambio a medias para poder reintentar
                 return
             }
@@ -70,11 +75,18 @@ final class KukiChat {
             req.setValue(Self.appKey, forHTTPHeaderField: "X-Kuki-Key") // modo desarrollo sin cuenta
         }
         req.setValue(Self.deviceId, forHTTPHeaderField: "X-Device-Id")
+        if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
         req.httpBody = try JSONEncoder().encode(ChatRequest(messages: history, context: summary))
 
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw ChatError(status: status) }
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard status == 200 else {
+            var body = ""
+            for try await line in bytes.lines { body += line }
+            throw ChatError(status: status, dailyLimit: body.contains("daily_limit"))
+        }
+        remaining = (http?.value(forHTTPHeaderField: "X-Kuki-Remaining")).flatMap(Int.init)
 
         var text = ""
         var calls: [Int: ToolCall] = [:]
@@ -154,8 +166,10 @@ private struct Chunk: Decodable {
 
 struct ChatError: Error {
     let status: Int
+    var dailyLimit = false
     var message: String {
-        switch status {
+        if dailyLimit { return "Por hoy usaste tus \(Pro.freeDailyMessages) mensajes gratis \(Pet.current.emoji) Vuelve mañana o hazte PRO para hablar sin límite." }
+        return switch status {
         case 401: "Tu sesión no es válida 🔑 Cierra sesión en Ajustes y vuelve a entrar."
         case 429: "Vas muy rápido 🐷 Espera un minuto y seguimos."
         case 502: "La IA no responde ahora 😓 Si sigue pasando, revisa la llave de OpenAI en el servidor."

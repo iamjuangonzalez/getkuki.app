@@ -6,6 +6,7 @@ struct ChatView: View {
     @State private var chat = KukiChat()
     @State private var draft = ""
     @FocusState private var focused: Bool
+    @State private var showPro = false
     @State private var keyboardUp = false
 
     private let suggestions = ["¿Cuánto gasté esta semana?", "Anota 20 mil de almuerzo",
@@ -29,6 +30,7 @@ struct ChatView: View {
             inputBar
         }
         .background(K.bg)
+        .sheet(isPresented: $showPro) { ProView() }
         // Con teclado físico iOS igual "muestra" una barrita pequeña: solo cuenta si ocupa espacio de verdad
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
@@ -46,7 +48,7 @@ struct ChatView: View {
                 .background(K.mint, in: .circle)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Kuki ✨").font(.kuki(24, .black))
-                Text("Tu asistente de plata").font(.kuki(13, .medium)).foregroundStyle(K.muted)
+                Text(subtitle).font(.kuki(13, .medium)).foregroundStyle(K.muted)
             }
             Spacer()
             if !chat.items.isEmpty {
@@ -64,6 +66,12 @@ struct ChatView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    private var subtitle: String {
+        if Store.isPro { return "Tu asistente de plata · PRO" }
+        guard let r = chat.remaining else { return "Tu asistente de plata" }
+        return r == 1 ? "Te queda 1 mensaje hoy" : "Te quedan \(r) mensajes hoy"
     }
 
     private var welcome: some View {
@@ -122,6 +130,19 @@ struct ChatView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(K.mintSoft, in: .capsule)
+        case .limit:
+            VStack(alignment: .leading, spacing: 12) {
+                Text(item.text).font(.kuki(15, .semibold)).foregroundStyle(K.inkDeep)
+                Button("Ver Kuki PRO ✨") { showPro = true }
+                    .font(.kuki(15))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(K.inkDeep, in: .capsule)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(K.yellow, in: .rect(cornerRadius: 20))
         case .error:
             Text(item.text)
                 .font(.kuki(14, .semibold))

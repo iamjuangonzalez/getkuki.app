@@ -13,6 +13,7 @@
     "jose": "^6.2.18"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "wrangler": "^4.169.1"
   }

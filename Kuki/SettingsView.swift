@@ -126,7 +126,7 @@ struct SettingsView: View {
                 Spacer()
                 Text(Pet.current.emoji).font(.system(size: 34))
             }
-            Text(isPro ? "Gracias por apoyar a Kuki." : "Tu asistente con IA sin límites, análisis de tus gastos y temas.")
+            Text(isPro ? "Gracias por apoyar a Kuki." : "Kuki ✨ sin límite y todos los compañeros desde el primer día.")
                 .font(.kuki(14, .semibold))
                 .opacity(0.8)
             Button(isPro ? "Gestionar suscripción" : "Ver planes") {
@@ -145,10 +145,10 @@ struct SettingsView: View {
 
     private var petSection: some View {
         let level = Stats.level(records: movements.count).number
-        return SettingsSection(title: "Tu Kuki", footer: "Sube de nivel anotando tus gastos para desbloquear más compañeros.") {
+        return SettingsSection(title: "Tu Kuki", footer: isPro ? "Con PRO tienes todos los compañeros. 🎉" : "Sube de nivel anotando tus gastos, o hazte PRO, para desbloquear más compañeros.") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(Pet.allCases) { p in
-                    let locked = p.level > level
+                    let locked = !isPro && p.level > level
                     let selected = pet == p.rawValue
                     Button {
                         if !locked { withAnimation(.spring(duration: 0.3)) { pet = p.rawValue } }
@@ -321,13 +321,7 @@ struct SettingsView: View {
         )
     }
 
-    private func refreshPro() async {
-        var pro = false
-        for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, t.revocationDate == nil { pro = true }
-        }
-        isPro = pro
-    }
+    private func refreshPro() async { await Pro.refresh() }
 }
 
 // MARK: - Piezas de la pantalla
@@ -648,9 +642,8 @@ struct ProView: View {
                 Text("🐷✨").font(.system(size: 64))
                 Text("Kuki PRO").font(.kuki(34, .black))
                 VStack(alignment: .leading, spacing: 12) {
-                    benefit("sparkles", "Kuki, tu asistente con IA, sin límites")
-                    benefit("chart.bar.fill", "Análisis y resúmenes de tus gastos")
-                    benefit("paintpalette.fill", "Temas y personalización")
+                    benefit("sparkles", "Kuki ✨ sin límite (gratis: \(Pro.freeDailyMessages) mensajes al día)")
+                    benefit("pawprint.fill", "Todos los compañeros desde el primer día")
                     benefit("heart.fill", "Ayudas a que Kuki siga creciendo")
                 }
             }
@@ -664,7 +657,7 @@ struct ProView: View {
         .containerBackground(K.bg, for: .subscriptionStoreFullHeight)
         .onInAppPurchaseCompletion { _, result in
             if case .success(.success(_)) = result {
-                Store.defaults.set(true, forKey: "isPro")
+                Task { await Pro.refresh() }
                 dismiss()
             }
         }

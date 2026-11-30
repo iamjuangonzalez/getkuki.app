@@ -20,6 +20,8 @@ enum Store {
         return try! ModelContainer(for: schema)
     }()
 
+    static var isPro: Bool { defaults.bool(forKey: "isPro") }
+
     static var budget: Int {
         defaults.object(forKey: "budget") as? Int ?? 2_000_000
     }
