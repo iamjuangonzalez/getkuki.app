@@ -1,0 +1,155 @@
+import { Hono } from "hono";
+
+/**
+ * API de Kuki. Solo intermediario hacia OpenAI: no guarda conversaciones ni datos de usuarios.
+ * La app ejecuta las herramientas (anotar gasto, consultar, presupuesto) en el iPhone.
+ */
+const app = new Hono<{ Bindings: Env }>();
+
+const SYSTEM_PROMPT = `Eres Kuki, un marranito alcancía que ayuda a personas en Latinoamérica a ordenar su plata.
+- Hablas en español, cercano y breve (2 a 4 frases), con algún emoji ocasional 🐷. Nunca regañas.
+- Usas solo los datos del contexto y de las herramientas; si no sabes algo, lo dices.
+- Si la persona quiere anotar un gasto o ingreso, cambiar su presupuesto o consultar cuánto gastó, usa las herramientas.
+- Montos en la moneda del contexto, sin decimales.
+- Das consejos de hábitos y presupuesto. No das asesoría de inversión ni recomiendas productos financieros específicos.`;
+
+const CATEGORIES = ["food", "transport", "home", "fun", "health", "subscriptions", "other", "income"];
+
+const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "add_movement",
+      description: "Anota un gasto o ingreso en Kuki.",
+      parameters: {
+        type: "object",
+        properties: {
+          amount: { type: "integer", description: "Monto positivo, sin decimales" },
+          is_income: { type: "boolean" },
+          category: { type: "string", enum: CATEGORIES },
+          title: { type: "string", description: "Descripción corta, ej. Almuerzo" },
+        },
+        required: ["amount", "is_income", "category", "title"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_spending",
+      description: "Total gastado y movimientos en un periodo, opcionalmente por categoría.",
+      parameters: {
+        type: "object",
+        properties: {
+          period: { type: "string", enum: ["today", "week", "month", "last_month"] },
+          category: { type: "string", enum: CATEGORIES },
+        },
+        required: ["period"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "set_budget",
+      description: "Cambia el presupuesto mensual.",
+      parameters: {
+        type: "object",
+        properties: { amount: { type: "integer" } },
+        required: ["amount"],
+        additionalProperties: false,
+      },
+    },
+  },
+] as const;
+
+type ChatMessage = {
+  role: "user" | "assistant" | "tool";
+  content?: string | null;
+  tool_calls?: unknown[];
+  tool_call_id?: string;
+};
+
+const MAX_MESSAGES = 40;
+const MAX_CHARS = 20_000;
+
+app.get("/api/health", (c) => c.json({ ok: true }));
+
+app.post("/api/chat", async (c) => {
+  // 1. Clave de la app. ponytail: clave compartida; reemplazar por App Attest / login antes de publicar
+  if (!(await sameSecret(c.req.header("X-Kuki-Key") ?? "", c.env.APP_KEY))) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
+
+  // 2. Límite por dispositivo (o IP si no viene el header)
+  const device = c.req.header("X-Device-Id") ?? c.req.header("CF-Connecting-IP") ?? "unknown";
+  const { success } = await c.env.CHAT_LIMIT.limit({ key: device });
+  if (!success) return c.json({ error: "rate_limited" }, 429);
+
+  // 3. Validar el cuerpo
+  let body: { messages?: unknown; context?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const messages = body.messages;
+  const context = typeof body.context === "string" ? body.context.slice(0, 4_000) : "";
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) {
+    return c.json({ error: "invalid_messages" }, 400);
+  }
+  if (!messages.every(isChatMessage) || JSON.stringify(messages).length > MAX_CHARS) {
+    return c.json({ error: "invalid_messages" }, 400);
+  }
+
+  // 4. Llamar a OpenAI y devolver la respuesta en vivo (SSE) tal cual
+  const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${c.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: c.env.OPENAI_MODEL,
+      stream: true,
+      max_tokens: 500,
+      tools: TOOLS,
+      messages: [{ role: "system", content: `${SYSTEM_PROMPT}\n\nContexto de la persona:\n${context}` }, ...messages],
+    }),
+  });
+
+  if (!upstream.ok || !upstream.body) {
+    // No reenviar el error de OpenAI tal cual: puede incluir detalles de la cuenta
+    console.log(JSON.stringify({ event: "openai_error", status: upstream.status }));
+    return c.json({ error: "ai_unavailable" }, 502);
+  }
+
+  return new Response(upstream.body, {
+    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+  });
+});
+
+app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+app.onError((err, c) => {
+  console.log(JSON.stringify({ event: "error", message: err.message }));
+  return c.json({ error: "internal" }, 500);
+});
+
+function isChatMessage(m: unknown): m is ChatMessage {
+  if (typeof m !== "object" || m === null) return false;
+  const role = (m as ChatMessage).role;
+  return role === "user" || role === "assistant" || role === "tool"; // el cliente no puede mandar "system"
+}
+
+/** Compara secretos en tiempo constante (hash primero para igualar longitudes). */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  if (!given || !expected) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(given)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
+export default app;

@@ -1,0 +1,3 @@
+# Copia este archivo como .dev.vars para probar en local (nunca lo subas a git)
+OPENAI_API_KEY=sk-...
+APP_KEY=una-clave-larga-y-aleatoria
