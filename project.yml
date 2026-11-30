@@ -19,6 +19,13 @@ targets:
     sources: [Kuki, Shared]
     dependencies:
       - target: KukiWidgets
+    configFiles:
+      Debug: Config/Secrets.xcconfig
+      Release: Config/Secrets.xcconfig
+    info:
+      path: Kuki/Info.plist
+      properties:
+        KukiAppKey: $(KUKI_APP_KEY)
     entitlements:
       path: Kuki/Kuki.entitlements
       properties:

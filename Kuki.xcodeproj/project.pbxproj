@@ -13,8 +13,10 @@
 		0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */; };
 		36535180D121C26524E4BF8D /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
 		3B6A3EEA85EB15E7B42B2E11 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
+		4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01D38671561281B543998ED8 /* ChatView.swift */; };
 		47135EDCA71172AE459E5551 /* KukiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 326F59C810E5003F97936E89 /* KukiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		624371D9A756501A28E66681 /* SMSParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F584DFA9C22AFC37CF8899 /* SMSParser.swift */; };
+		7255D61DAC02AAB228EC1623 /* KukiChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */; };
 		752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28817C596DAFD700C9695A04 /* SMSParserTests.swift */; };
 		7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56875B49B2CA7D5EEE397A1D /* KukiApp.swift */; };
 		7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C6C80E1C04798C68B97EEE /* StatsTests.swift */; };
@@ -63,12 +65,15 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		01D38671561281B543998ED8 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		1258555E1CD1D2694571FFE9 /* Kuki.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Kuki.entitlements; sourceTree = "<group>"; };
 		23B11359343B82B34A2EDE58 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		28817C596DAFD700C9695A04 /* SMSParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSParserTests.swift; sourceTree = "<group>"; };
 		29427F45382CCE381DEBA864 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
 		326F59C810E5003F97936E89 /* KukiWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KukiWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiChat.swift; sourceTree = "<group>"; };
 		4CFA11DDF7D5A68D85C6279B /* Reminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminder.swift; sourceTree = "<group>"; };
+		5372F429688FF40D035B4462 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		56875B49B2CA7D5EEE397A1D /* KukiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiApp.swift; sourceTree = "<group>"; };
 		78ACEEA652476847B61D2FF9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		81BCF4C340E04DCF5D58E644 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
@@ -80,6 +85,7 @@
 		A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiWidgets.swift; sourceTree = "<group>"; };
 		A2C6C80E1C04798C68B97EEE /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
 		B9622E7F2708604AE7289191 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		BB9E9726C3B6C2080C03C9DC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C2E54D06DD1469EEF16FC04C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		F8B621C77AEF74E44B50BB34 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		FE2CBD94B650BBB6E2CF8EB9 /* KukiWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KukiWidgets.entitlements; sourceTree = "<group>"; };
@@ -104,9 +110,12 @@
 			isa = PBXGroup;
 			children = (
 				FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */,
+				01D38671561281B543998ED8 /* ChatView.swift */,
 				C2E54D06DD1469EEF16FC04C /* HomeView.swift */,
+				BB9E9726C3B6C2080C03C9DC /* Info.plist */,
 				1258555E1CD1D2694571FFE9 /* Kuki.entitlements */,
 				56875B49B2CA7D5EEE397A1D /* KukiApp.swift */,
+				3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */,
 				81BCF4C340E04DCF5D58E644 /* Screens.swift */,
 				78ACEEA652476847B61D2FF9 /* SettingsView.swift */,
 				9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */,
@@ -121,6 +130,14 @@
 				A2C6C80E1C04798C68B97EEE /* StatsTests.swift */,
 			);
 			path = KukiTests;
+			sourceTree = "<group>";
+		};
+		762FD0A1345543300236766B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5372F429688FF40D035B4462 /* Secrets.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		97EC39259330603C443DEB69 /* KukiWidgets */ = {
@@ -146,6 +163,7 @@
 		D3037ADD6819E63639877AFE = {
 			isa = PBXGroup;
 			children = (
+				762FD0A1345543300236766B /* Config */,
 				4CF016A77527D8CAAA03A4DA /* Kuki */,
 				659F3AF101F60AFF11BD1ACC /* KukiTests */,
 				97EC39259330603C443DEB69 /* KukiWidgets */,
@@ -284,9 +302,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */,
+				4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */,
 				90323EF2B6A734E5BCF92F37 /* HomeView.swift in Sources */,
 				36535180D121C26524E4BF8D /* Intents.swift in Sources */,
 				7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */,
+				7255D61DAC02AAB228EC1623 /* KukiChat.swift in Sources */,
 				9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */,
 				00D145A316DFE5F6D7B4FA2C /* Reminder.swift in Sources */,
 				624371D9A756501A28E66681 /* SMSParser.swift in Sources */,
@@ -332,11 +352,13 @@
 		};
 		5BD60A8CF83D910084E71BDB /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5372F429688FF40D035B4462 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Kuki/Kuki.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kuki/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kuki;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -532,11 +554,13 @@
 		};
 		DA897DB6B8897525595AA696 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5372F429688FF40D035B4462 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Kuki/Kuki.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kuki/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kuki;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -24,13 +24,7 @@ struct RootView: View {
             case 0: HomeView(tab: $tab, showAdd: $showAdd)
             case 1: MovementsView()
             case 3: SettingsView()
-            default:
-                VStack(spacing: 8) {
-                    Text("🐷✨").font(.system(size: 48))
-                    Text("Tu asistente Kuki llega pronto").font(.kuki(20)).foregroundStyle(K.ink)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(K.bg)
+            default: ChatView()
             }
 
             HStack(spacing: 4) {
@@ -59,6 +53,7 @@ struct RootView: View {
             .padding(6)
             .kukiCard(radius: 34)
             .padding(.horizontal, 20)
+            .ignoresSafeArea(.keyboard) // queda detrás del teclado en vez de subir con él
         }
         .overlay(alignment: .top) {
             // Franja detrás del reloj y la batería para que el contenido no se superponga al hacer scroll

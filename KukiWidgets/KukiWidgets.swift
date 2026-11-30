@@ -72,9 +72,9 @@ struct KukiWidgetView: View {
                     ForEach(QuickAdd.items, id: \.name) { item in
                         Button(intent: QuickAddIntent(amount: item.amount, category: item.category, name: item.name)) {
                             HStack {
-                                Text("\(item.emoji) \(item.name)").font(.kuki(13))
+                                Text("\(item.emoji) \(item.name)").font(.kuki(13)).lineLimit(1).minimumScaleFactor(0.75)
                                 Spacer(minLength: 4)
-                                Text(item.amount.money).font(.kuki(12, .heavy))
+                                Text(item.amount.money).font(.kuki(12, .heavy)).lineLimit(1).fixedSize()
                             }
                             .foregroundStyle(K.ink)
                             .padding(.horizontal, 10)
