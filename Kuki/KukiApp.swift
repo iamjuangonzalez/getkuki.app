@@ -4,8 +4,32 @@ import SwiftData
 @main
 struct KukiApp: App {
     var body: some Scene {
-        WindowGroup { RootView() }
+        WindowGroup { AppGate() }
             .modelContainer(Store.container)
+    }
+}
+
+/// Primera vez → onboarding; sin sesión → login; con sesión → la app.
+struct AppGate: View {
+    @State private var auth = Auth()
+    @AppStorage("onboarded", store: Store.defaults) private var onboarded = false
+    @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
+
+    var body: some View {
+        Group {
+            if !onboarded {
+                OnboardingView { onboarded = true }
+            } else if !auth.signedIn {
+                LoginView()
+            } else {
+                RootView()
+            }
+        }
+        .transition(.opacity)
+        .animation(.snappy, value: onboarded)
+        .animation(.snappy, value: auth.signedIn)
+        .environment(auth)
+        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
     }
 }
 
@@ -14,7 +38,6 @@ struct RootView: View {
     @State private var showAdd = false
     @Namespace private var ns
     @Environment(\.scenePhase) private var phase
-    @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
     @State private var keyboardUp = false
     private let tabs = [("Inicio", "house.fill"), ("Movimientos", "list.bullet"),
                         ("Kuki", "sparkles"), ("Más", "ellipsis")]
@@ -45,7 +68,6 @@ struct RootView: View {
             await Reminder.requestPermission()
             Reminder.scheduleWeekly()
         }
-        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
         .onChange(of: phase, initial: true) { _, now in
             if now == .active, Store.defaults.bool(forKey: "openAdd") {
                 // Pedido desde Siri, el Centro de Control, el botón de Acción o el widget

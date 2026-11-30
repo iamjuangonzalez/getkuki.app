@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createSession, readSession, verifyProviderToken } from "./auth";
 
 /**
  * API de Kuki. Solo intermediario hacia OpenAI: no guarda conversaciones ni datos de usuarios.
@@ -77,14 +78,45 @@ const MAX_CHARS = 20_000;
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
+// Login: la app manda el id_token de Apple o Google y recibe una sesión de Kuki
+app.post("/api/auth", async (c) => {
+  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  if (!(await c.env.AUTH_LIMIT.limit({ key: ip })).success) return c.json({ error: "rate_limited" }, 429);
+
+  let body: { provider?: unknown; idToken?: unknown; name?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  if (typeof body.provider !== "string" || typeof body.idToken !== "string" || body.idToken.length > 8_000) {
+    return c.json({ error: "invalid_request" }, 400);
+  }
+
+  try {
+    const user = await verifyProviderToken(c.env, body.provider, body.idToken);
+    if (!user.name && typeof body.name === "string") user.name = body.name.slice(0, 80) || null;
+    return c.json({ token: await createSession(c.env, user), user });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "invalid_token";
+    console.log(JSON.stringify({ event: "auth_failed", provider: body.provider, reason }));
+    // No revelar detalles del token; solo distinguir lo que el usuario puede arreglar
+    const known = ["google_not_configured", "email_not_verified", "unknown_provider"];
+    return c.json({ error: known.includes(reason) ? reason : "invalid_token" }, 401);
+  }
+});
+
 app.post("/api/chat", async (c) => {
-  // 1. Clave de la app. ponytail: clave compartida; reemplazar por App Attest / login antes de publicar
-  if (!(await sameSecret(c.req.header("X-Kuki-Key") ?? "", c.env.APP_KEY))) {
+  // 1. Quién llama: sesión de Kuki (lo normal) o la clave de la app.
+  // ponytail: APP_KEY queda para builds de desarrollo sin login; quitarla antes de publicar
+  const bearer = c.req.header("Authorization")?.replace(/^Bearer /, "") ?? "";
+  const userId = bearer ? await readSession(c.env, bearer) : null;
+  if (!userId && !(await sameSecret(c.req.header("X-Kuki-Key") ?? "", c.env.APP_KEY))) {
     return c.json({ error: "unauthorized" }, 401);
   }
 
-  // 2. Límite por dispositivo (o IP si no viene el header)
-  const device = c.req.header("X-Device-Id") ?? c.req.header("CF-Connecting-IP") ?? "unknown";
+  // 2. Límite por usuario (o dispositivo / IP en modo desarrollo)
+  const device = userId ?? c.req.header("X-Device-Id") ?? c.req.header("CF-Connecting-IP") ?? "unknown";
   const { success } = await c.env.CHAT_LIMIT.limit({ key: device });
   if (!success) return c.json({ error: "rate_limited" }, 429);
 

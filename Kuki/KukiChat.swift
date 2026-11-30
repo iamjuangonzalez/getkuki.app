@@ -64,7 +64,11 @@ final class KukiChat {
         req.httpMethod = "POST"
         req.timeoutInterval = 60
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue(Self.appKey, forHTTPHeaderField: "X-Kuki-Key")
+        if let token = Auth.sessionToken {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        } else {
+            req.setValue(Self.appKey, forHTTPHeaderField: "X-Kuki-Key") // modo desarrollo sin cuenta
+        }
         req.setValue(Self.deviceId, forHTTPHeaderField: "X-Device-Id")
         req.httpBody = try JSONEncoder().encode(ChatRequest(messages: history, context: summary))
 
@@ -152,7 +156,7 @@ struct ChatError: Error {
     let status: Int
     var message: String {
         switch status {
-        case 401: "La clave de la app no coincide con la del servidor 🔑 Revisa Config/Secrets.xcconfig."
+        case 401: "Tu sesión no es válida 🔑 Cierra sesión en Ajustes y vuelve a entrar."
         case 429: "Vas muy rápido 🐷 Espera un minuto y seguimos."
         case 502: "La IA no responde ahora 😓 Si sigue pasando, revisa la llave de OpenAI en el servidor."
         default: "Uy, algo falló (\(status)). Intenta de nuevo."

@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import StoreKit
 import UserNotifications
 
@@ -19,6 +20,10 @@ struct SettingsView: View {
     @State private var manageSubscription = false
     @State private var notificationsDenied = false
     @FocusState private var editingBudget: Bool
+    @Environment(Auth.self) private var auth
+    @Environment(\.modelContext) private var context
+    @State private var confirmSignOut = false
+    @State private var confirmDelete = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -30,6 +35,7 @@ struct SettingsView: View {
                 notificationsSection
                 appearanceSection
                 automationsSection
+                accountSection
                 Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone 🐷")
                     .font(.kuki(12, .medium))
                     .foregroundStyle(K.muted)
@@ -53,6 +59,57 @@ struct SettingsView: View {
         .onChange(of: reminderOn) { Store.didChange() }
         .onChange(of: reminderMinute) { Store.didChange() }
         .onChange(of: weekly) { Reminder.scheduleWeekly() }
+        .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Cerrar sesión", role: .destructive) { auth.signOut() }
+        } message: {
+            Text("Tus movimientos se quedan en este iPhone y vuelves a verlos al entrar de nuevo.")
+        }
+        .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Eliminar cuenta y datos", role: .destructive) { auth.deleteAccount(context: context) }
+        } message: {
+            Text("Se borran todos tus movimientos, tu presupuesto y tus ajustes de este iPhone. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.")
+        }
+    }
+
+    private var accountSection: some View {
+        SettingsSection(title: "Cuenta") {
+            HStack(spacing: 14) {
+                Text(String(auth.user?.name?.first ?? "🐷"))
+                    .font(.kuki(18, .black))
+                    .foregroundStyle(K.inkDeep)
+                    .frame(width: 44, height: 44)
+                    .background(K.mintSoft, in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(auth.user?.name ?? "Tu cuenta").font(.kuki(16)).foregroundStyle(K.ink)
+                    Text([auth.user?.email, providerName].compactMap { $0 }.joined(separator: " · "))
+                        .font(.kuki(13, .medium))
+                        .foregroundStyle(K.muted)
+                        .lineLimit(1)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            RowDivider()
+            Button { confirmSignOut = true } label: {
+                SettingRow(icon: "rectangle.portrait.and.arrow.right", color: Category.home.color, title: "Cerrar sesión") { EmptyView() }
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            Button { confirmDelete = true } label: {
+                SettingRow(icon: "trash.fill", color: K.coral, title: "Eliminar cuenta") { EmptyView() }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var providerName: String? {
+        switch auth.user?.provider {
+        case "apple": "Apple"
+        case "google": "Google"
+        case "dev": "Desarrollo"
+        default: nil
+        }
     }
 
     // MARK: Secciones
