@@ -71,7 +71,7 @@ final class Movement {
         case "applepay": "Apple Pay"
         case "sms": "SMS"
         case "widget": "Widget"
-        case "kuki": "Kuki ✨"
+        case "kuki": "Kuki"
         default: nil
         }
     }

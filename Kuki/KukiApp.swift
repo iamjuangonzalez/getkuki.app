@@ -15,6 +15,7 @@ struct RootView: View {
     @Namespace private var ns
     @Environment(\.scenePhase) private var phase
     @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
+    @State private var keyboardUp = false
     private let tabs = [("Inicio", "house.fill"), ("Movimientos", "list.bullet"),
                         ("Kuki", "sparkles"), ("Más", "ellipsis")]
 
@@ -27,6 +28,36 @@ struct RootView: View {
             default: ChatView()
             }
 
+            if !keyboardUp { tabBar }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            // Con teclado físico iOS igual "muestra" una barrita: solo cuenta si ocupa espacio de verdad
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
+            keyboardUp = frame.height > 150 && frame.minY < UIScreen.main.bounds.height
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .overlay(alignment: .top) {
+            // Franja detrás del reloj y la batería para que el contenido no se superponga al hacer scroll
+            K.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
+        }
+        .sensoryFeedback(.selection, trigger: tab)
+        .task {
+            await Reminder.requestPermission()
+            Reminder.scheduleWeekly()
+        }
+        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+        .onChange(of: phase, initial: true) { _, now in
+            if now == .active, Store.defaults.bool(forKey: "openAdd") {
+                // Pedido desde Siri, el Centro de Control, el botón de Acción o el widget
+                Store.defaults.set(false, forKey: "openAdd")
+                tab = 0
+                showAdd = true
+            }
+            if now == .background { Store.didChange() }
+        }
+    }
+
+    private var tabBar: some View {
             HStack(spacing: 4) {
                 ForEach(tabs.indices, id: \.self) { i in
                     Button {
@@ -53,26 +84,6 @@ struct RootView: View {
             .padding(6)
             .kukiCard(radius: 34)
             .padding(.horizontal, 20)
-            .ignoresSafeArea(.keyboard) // queda detrás del teclado en vez de subir con él
-        }
-        .overlay(alignment: .top) {
-            // Franja detrás del reloj y la batería para que el contenido no se superponga al hacer scroll
-            K.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
-        }
-        .sensoryFeedback(.selection, trigger: tab)
-        .task {
-            await Reminder.requestPermission()
-            Reminder.scheduleWeekly()
-        }
-        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-        .onChange(of: phase, initial: true) { _, now in
-            if now == .active, Store.defaults.bool(forKey: "openAdd") {
-                // Pedido desde Siri, el Centro de Control, el botón de Acción o el widget
-                Store.defaults.set(false, forKey: "openAdd")
-                tab = 0
-                showAdd = true
-            }
-            if now == .background { Store.didChange() }
-        }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

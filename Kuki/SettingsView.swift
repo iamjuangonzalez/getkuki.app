@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var guide: Guide?
     @State private var manageSubscription = false
     @State private var notificationsDenied = false
+    @FocusState private var editingBudget: Bool
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -37,7 +38,7 @@ struct SettingsView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 120)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.immediately)
         .background(K.bg)
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
@@ -85,11 +86,25 @@ struct SettingsView: View {
             SettingRow(icon: "target", color: K.yellow, title: "Presupuesto mensual") {
                 TextField("Monto", value: $budget, format: .number.locale(Currency.current.locale))
                     .keyboardType(.numberPad)
+                    .focused($editingBudget)
                     .multilineTextAlignment(.trailing)
                     .font(.kuki(16, .heavy))
                     .foregroundStyle(K.ink)
                     .frame(maxWidth: 140)
+                // El teclado numérico no trae tecla «Listo»: este check lo cierra
+                if editingBudget {
+                    Button { editingBudget = false } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(K.onButton)
+                            .frame(width: 32, height: 32)
+                            .background(K.button, in: .circle)
+                    }
+                    .accessibilityLabel("Listo")
+                    .transition(.scale.combined(with: .opacity))
+                }
             }
+            .animation(.snappy, value: editingBudget)
             RowDivider()
             SettingRow(icon: "dollarsign.circle.fill", color: Category.health.color, title: "Moneda") {
                 Picker("Moneda", selection: $currency) {

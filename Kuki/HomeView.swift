@@ -171,7 +171,7 @@ struct MovementRow: View {
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
                 let parts = [m.title == m.category.name ? nil : m.category.name, date,
                              m.paymentMethod.isEmpty ? m.sourceLabel : m.paymentMethod]
-                Text(parts.compactMap { $0 }.joined(separator: " · "))
+                Text(parts.compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
                     .font(.kuki(14, .medium))
                     .foregroundStyle(K.muted)
             }

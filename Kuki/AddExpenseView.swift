@@ -10,6 +10,7 @@ struct AddExpenseView: View {
     @State private var isIncome = false
     @State private var category: Category = .food
     @State private var note = ""
+    @FocusState private var writingNote: Bool
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
     private let methods = Store.paymentMethods
 
@@ -36,17 +37,21 @@ struct AddExpenseView: View {
                 .font(.kuki(17, .semibold))
                 .foregroundStyle(K.ink)
                 .submitLabel(.done)
+                .focused($writingNote)
                 .padding(16)
                 .kukiCard(radius: 20)
 
             Spacer(minLength: 0)
-            keypad
-
-            Button("Guardar") { save() }
-                .buttonStyle(PrimaryButton())
-                .disabled(amount == 0)
-                .opacity(amount == 0 ? 0.4 : 1)
+            // Mientras escribes la nota, el teclado del sistema reemplaza al numérico: así nada se mueve
+            if !writingNote {
+                keypad
+                Button("Guardar") { save() }
+                    .buttonStyle(PrimaryButton())
+                    .disabled(amount == 0)
+                    .opacity(amount == 0 ? 0.4 : 1)
+            }
         }
+        .animation(.snappy, value: writingNote)
         .padding(20)
         .background(K.bg)
         .sensoryFeedback(.impact(weight: .light), trigger: digits)
