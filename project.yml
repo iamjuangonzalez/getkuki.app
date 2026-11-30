@@ -62,5 +62,7 @@ schemes:
     build:
       targets:
         Kuki: all
+    run:
+      storeKitConfiguration: Kuki.storekit
     test:
       targets: [KukiTests]

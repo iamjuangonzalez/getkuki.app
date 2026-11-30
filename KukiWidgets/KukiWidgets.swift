@@ -57,11 +57,11 @@ struct KukiWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text("🐷 \(entry.left.cop) disponibles")
+            Text("🐷 \(entry.left.money) disponibles")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text("🐷 Te quedan").font(.kuki(13, .semibold))
-                Text(entry.left.cop).font(.kuki(20, .black)).minimumScaleFactor(0.6)
+                Text(entry.left.money).font(.kuki(20, .black)).minimumScaleFactor(0.6)
                 Text("🔥 \(entry.streak) días").font(.kuki(12, .semibold))
             }
             .containerBackground(.clear, for: .widget)
@@ -74,12 +74,12 @@ struct KukiWidgetView: View {
                             HStack {
                                 Text("\(item.emoji) \(item.name)").font(.kuki(13))
                                 Spacer(minLength: 4)
-                                Text(item.amount.cop).font(.kuki(12, .heavy))
+                                Text(item.amount.money).font(.kuki(12, .heavy))
                             }
                             .foregroundStyle(K.ink)
                             .padding(.horizontal, 10)
                             .frame(maxHeight: .infinity)
-                            .background(.white, in: .capsule)
+                            .background(K.card, in: .capsule)
                         }
                         .buttonStyle(.plain)
                     }
@@ -94,10 +94,10 @@ struct KukiWidgetView: View {
                 Button(intent: OpenAddExpenseIntent()) {
                     Label("Agregar", systemImage: "plus")
                         .font(.kuki(14))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(K.onButton)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(K.ink, in: .capsule)
+                        .background(K.button, in: .capsule)
                 }
                 .buttonStyle(.plain)
             }
@@ -108,7 +108,7 @@ struct KukiWidgetView: View {
     private var balance: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.left >= 0 ? "Te quedan" : "Te pasaste por").font(.kuki(13, .heavy))
-            Highlight(text: abs(entry.left).cop, color: entry.left >= 0 ? K.yellow : K.coral)
+            Highlight(text: abs(entry.left).money, color: entry.left >= 0 ? K.yellow : K.coral)
                 .font(.kuki(20, .black))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

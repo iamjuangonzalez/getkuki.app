@@ -24,17 +24,31 @@ enum Store {
         defaults.object(forKey: "budget") as? Int ?? 2_000_000
     }
 
+    // ponytail: lista en UserDefaults del App Group; pasar a iCloud (NSUbiquitousKeyValueStore) en la Fase 4
+    static var paymentMethods: [String] {
+        get { defaults.stringArray(forKey: "paymentMethods") ?? [] }
+        set { defaults.set(newValue, forKey: "paymentMethods") }
+    }
+
+    /// Medio de pago mencionado en un texto: el banco en un SMS o la tarjeta de Apple Pay.
+    static func paymentMethod(in text: String?) -> String {
+        guard let t = text?.lowercased(), !t.isEmpty else { return "" }
+        return paymentMethods.first { t.contains($0.lowercased()) } ?? ""
+    }
+
     /// Guarda un movimiento desde fuera de la app (Siri, Apple Pay, SMS, widget).
     /// Devuelve false si parece duplicado: mismo monto en los últimos 2 minutos
     /// (pasa cuando llegan a la vez el aviso de Apple Pay y el SMS del banco).
     @discardableResult
-    static func add(title: String, category: Category, amount: Int, source: String) throws -> Bool {
+    static func add(title: String, category: Category, amount: Int, source: String,
+                    paymentMethod: String = "") throws -> Bool {
         let ctx = ModelContext(container)
         let since = Date.now.addingTimeInterval(-120)
         let recent = try ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.date > since }))
         if source != "manual" && recent.contains(where: { $0.amount == amount }) { return false }
 
-        ctx.insert(Movement(title: title, category: category, amount: amount, source: source))
+        ctx.insert(Movement(title: title, category: category, amount: amount, source: source,
+                            paymentMethod: paymentMethod))
         try ctx.save()
         didChange(recordedToday: true)
         return true
@@ -44,6 +58,7 @@ enum Store {
     static func didChange(recordedToday: Bool? = nil) {
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(recordedToday: recordedToday ?? hasEntryToday())
+        Reminder.checkBudget(spent: budget - summary().left, budget: budget)
     }
 
     static func hasEntryToday() -> Bool {

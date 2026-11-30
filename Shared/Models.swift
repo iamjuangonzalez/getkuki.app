@@ -53,13 +53,16 @@ final class Movement {
     var amount: Int = 0 // negativo = gasto, positivo = ingreso
     var date: Date = Date.now
     var source: String = "manual" // manual | siri | applepay | sms | widget
+    var paymentMethod: String = "" // "Nequi", "Efectivo"... vacío si no se sabe
 
-    init(title: String, category: Category, amount: Int, date: Date = .now, source: String = "manual") {
+    init(title: String, category: Category, amount: Int, date: Date = .now,
+         source: String = "manual", paymentMethod: String = "") {
         self.title = title
         self.category = category
         self.amount = amount
         self.date = date
         self.source = source
+        self.paymentMethod = paymentMethod
     }
 
     var sourceLabel: String? {

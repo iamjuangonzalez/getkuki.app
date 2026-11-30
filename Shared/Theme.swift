@@ -8,19 +8,29 @@ extension Color {
                   green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
     }
+
+    /// Color que cambia solo entre modo claro y oscuro.
+    init(light: UInt, dark: UInt) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(Color(hex: dark)) : UIColor(Color(hex: light)) })
+    }
 }
 
 enum K {
-    static let bg = Color(hex: 0xFBF4EA)        // crema cálido
-    static let ink = Color(hex: 0x123F36)       // verde oscuro principal
-    static let inkDeep = Color(hex: 0x0B2A24)   // sombra de botones / texto fuerte
+    static let bg = Color(light: 0xFBF4EA, dark: 0x0F1D1A)       // crema cálido / verde noche
+    static let card = Color(light: 0xFFFFFF, dark: 0x182B26)
+    static let ink = Color(light: 0x123F36, dark: 0xE6F2EC)      // texto principal
+    static let muted = Color(light: 0x6E6A60, dark: 0x9AB0A8)
+    static let line = Color(light: 0xEDE3D6, dark: 0x29403A)
+    static let button = Color(light: 0x123F36, dark: 0x3FD48A)   // botón principal / pestaña activa
+    static let onButton = Color(light: 0xFFFFFF, dark: 0x0B2A24)
+    static let buttonShadow = Color(light: 0x0B2A24, dark: 0x23935C)
+    static let income = Color(light: 0x1E9E5F, dark: 0x4BE09A)
+    // Fijos: siempre van sobre fondos claros (menta, amarillo, pasteles)
+    static let inkDeep = Color(hex: 0x0B2A24)
     static let mint = Color(hex: 0x3FD48A)
     static let mintSoft = Color(hex: 0x8BE5B6)
-    static let yellow = Color(hex: 0xFFD43B)    // resaltado de palabra clave
+    static let yellow = Color(hex: 0xFFD43B)                     // resaltado de palabra clave
     static let coral = Color(hex: 0xFF7A59)
-    static let income = Color(hex: 0x1E9E5F)
-    static let line = Color(hex: 0xEDE3D6)
-    static let muted = Color(hex: 0x6E6A60)
 }
 
 // MARK: - Tipografía
@@ -32,10 +42,43 @@ extension Font {
     }
 }
 
+enum Currency: String, CaseIterable, Identifiable {
+    case COP, USD, MXN, PEN, CLP, ARS, EUR
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .COP: "Peso colombiano"
+        case .USD: "Dólar"
+        case .MXN: "Peso mexicano"
+        case .PEN: "Sol peruano"
+        case .CLP: "Peso chileno"
+        case .ARS: "Peso argentino"
+        case .EUR: "Euro"
+        }
+    }
+    var locale: Locale {
+        switch self {
+        case .COP: Locale(identifier: "es_CO")
+        case .USD: Locale(identifier: "en_US")
+        case .MXN: Locale(identifier: "es_MX")
+        case .PEN: Locale(identifier: "es_PE")
+        case .CLP: Locale(identifier: "es_CL")
+        case .ARS: Locale(identifier: "es_AR")
+        case .EUR: Locale(identifier: "es_ES")
+        }
+    }
+    var symbol: String { locale.currencySymbol ?? "$" }
+
+    static var current: Currency { Currency(rawValue: Store.defaults.string(forKey: "currency") ?? "") ?? .COP }
+}
+
 extension Int {
-    /// 842000 -> "$ 842.000"
-    var cop: String {
-        formatted(.currency(code: "COP").locale(Locale(identifier: "es_CO")).precision(.fractionLength(0)))
+    /// 842000 -> "$ 842.000" en la moneda elegida en Ajustes.
+    // ponytail: montos enteros, sin centavos; pasar a Decimal si se usan USD/EUR en serio
+    var money: String {
+        let c = Currency.current
+        return formatted(.currency(code: c.rawValue).locale(c.locale).precision(.fractionLength(0)))
     }
 }
 
@@ -43,7 +86,7 @@ extension Int {
 
 /// Tarjeta blanca con borde y "sombra" sólida abajo (efecto 3D).
 struct KukiCard: ViewModifier {
-    var fill: Color = .white
+    var fill: Color = K.card
     var radius: CGFloat = 26
 
     func body(content: Content) -> some View {
@@ -55,7 +98,7 @@ struct KukiCard: ViewModifier {
 }
 
 extension View {
-    func kukiCard(fill: Color = .white, radius: CGFloat = 26) -> some View {
+    func kukiCard(fill: Color = K.card, radius: CGFloat = 26) -> some View {
         modifier(KukiCard(fill: fill, radius: radius))
     }
 }
@@ -76,7 +119,7 @@ struct Highlight: View {
 struct KeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(.white, in: .rect(cornerRadius: 18))
+            .background(K.card, in: .rect(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(K.line, lineWidth: 1.5))
             .offset(y: configuration.isPressed ? 3 : 0)
             .background(RoundedRectangle(cornerRadius: 18).fill(K.line).offset(y: 3))
@@ -89,12 +132,12 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.kuki(20))
-            .foregroundStyle(.white)
+            .foregroundStyle(K.onButton)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20)
-            .background(K.ink, in: .capsule)
+            .background(K.button, in: .capsule)
             .offset(y: configuration.isPressed ? 4 : 0)
-            .background(Capsule().fill(K.inkDeep).offset(y: 4))
+            .background(Capsule().fill(K.buttonShadow).offset(y: 4))
             .animation(.spring(duration: 0.2), value: configuration.isPressed)
     }
 }

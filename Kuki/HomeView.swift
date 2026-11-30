@@ -44,7 +44,7 @@ struct HomeView: View {
                 .foregroundStyle(K.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(.white, in: .capsule)
+                .background(K.card, in: .capsule)
                 .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
         }
         .padding(.top, 8)
@@ -56,11 +56,11 @@ struct HomeView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text(ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
-                Highlight(text: abs(left).cop, color: ok ? K.yellow : K.coral)
+                Highlight(text: abs(left).money, color: ok ? K.yellow : K.coral)
                     .font(.kuki(32, .black))
                     .contentTransition(.numericText())
                     .animation(.snappy, value: left)
-                Text(ok ? "\((left / days).cop) al día por \(days) días" : "Tranqui, el próximo mes lo logramos")
+                Text(ok ? "\((left / days).money) al día por \(days) días" : "Tranqui, el próximo mes lo logramos")
                     .font(.kuki(14, .semibold))
                     .opacity(0.75)
                     .padding(.top, 4)
@@ -89,6 +89,7 @@ struct HomeView: View {
                 Text("\(lvl.number)").font(.kuki(30, .black))
             }
             .frame(width: 70, height: 70)
+            .foregroundStyle(K.inkDeep)
             .background(K.yellow, in: .rect(cornerRadius: 20))
 
             VStack(alignment: .leading, spacing: 8) {
@@ -168,13 +169,14 @@ struct MovementRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
-                let parts = [m.title == m.category.name ? nil : m.category.name, date, m.sourceLabel]
+                let parts = [m.title == m.category.name ? nil : m.category.name, date,
+                             m.paymentMethod.isEmpty ? m.sourceLabel : m.paymentMethod]
                 Text(parts.compactMap { $0 }.joined(separator: " · "))
                     .font(.kuki(14, .medium))
                     .foregroundStyle(K.muted)
             }
             Spacer()
-            Text(m.amount > 0 ? "+" + m.amount.cop : m.amount.cop)
+            Text(m.amount > 0 ? "+" + m.amount.money : m.amount.money)
                 .font(.kuki(16, .heavy))
                 .foregroundStyle(m.amount > 0 ? K.income : K.ink)
         }

@@ -1,0 +1,104 @@
+{
+  "identifier": "Kuki_StoreKit_Config",
+  "nonConsumableProducts": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "es_CO",
+    "_storeKitErrors": [
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Load Products"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Purchase"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Verification"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "App Store Sync"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Subscription Status"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Subscription Renewal"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Revocation"
+      },
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Offer Code Redemption"
+      }
+    ],
+    "_timeRate": "MONTHLY_RENEWAL_EVERY_THIRTY_SECONDS"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "kuki_pro_group",
+      "localizations": [],
+      "name": "Kuki PRO",
+      "subscriptions": [
+        {
+          "adHocOfferCodeRedemption": false,
+          "displayPrice": "119900",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "co_kuki_pro_yearly",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Kuki PRO por un año.",
+              "displayName": "Kuki PRO Anual",
+              "locale": "es_CO"
+            }
+          ],
+          "productID": "co.kuki.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Kuki PRO Anual",
+          "subscriptionGroupID": "kuki_pro_group",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOfferCodeRedemption": false,
+          "displayPrice": "14900",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "co_kuki_pro_monthly",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Kuki PRO cada mes.",
+              "displayName": "Kuki PRO Mensual",
+              "locale": "es_CO"
+            }
+          ],
+          "productID": "co.kuki.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Kuki PRO Mensual",
+          "subscriptionGroupID": "kuki_pro_group",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 2,
+    "minor": 0
+  }
+}

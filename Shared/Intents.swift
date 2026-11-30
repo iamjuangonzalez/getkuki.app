@@ -28,7 +28,7 @@ struct AddExpenseIntent: AppIntent {
         let text = note?.trimmingCharacters(in: .whitespaces) ?? ""
         let cat = category ?? Categorizer.guess(text) ?? .other
         try Store.add(title: text.isEmpty ? cat.name : text, category: cat, amount: -amount, source: "siri")
-        return .result(dialog: "Listo, anoté \(amount.cop) en \(cat.name) 🐷")
+        return .result(dialog: "Listo, anoté \(amount.money) en \(cat.name) 🐷")
     }
 }
 
@@ -50,9 +50,11 @@ struct ApplePayIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let value = Int(amount.rounded())
         guard value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.") }
+        let known = Store.paymentMethod(in: card)
         let saved = try Store.add(title: merchant, category: Categorizer.guess(merchant) ?? .other,
-                                  amount: -value, source: "applepay")
-        return .result(dialog: saved ? "🐷 \(merchant): \(value.cop)" : "Ya estaba anotado 👍")
+                                  amount: -value, source: "applepay",
+                                  paymentMethod: known.isEmpty ? (card ?? "") : known)
+        return .result(dialog: saved ? "🐷 \(merchant): \(value.money)" : "Ya estaba anotado 👍")
     }
 }
 
@@ -71,8 +73,9 @@ struct BankSMSIntent: AppIntent {
         }
         let cat: Category = r.isIncome ? .income : (Categorizer.guess(r.title) ?? Categorizer.guess(message) ?? .other)
         let saved = try Store.add(title: r.title, category: cat,
-                                  amount: r.isIncome ? r.amount : -r.amount, source: "sms")
-        return .result(dialog: saved ? "🐷 \(r.title): \(r.isIncome ? "+" : "-")\(r.amount.cop)" : "Ya estaba anotado 👍")
+                                  amount: r.isIncome ? r.amount : -r.amount, source: "sms",
+                                  paymentMethod: Store.paymentMethod(in: message))
+        return .result(dialog: saved ? "🐷 \(r.title): \(r.isIncome ? "+" : "-")\(r.amount.money)" : "Ya estaba anotado 👍")
     }
 }
 

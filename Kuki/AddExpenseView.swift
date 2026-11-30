@@ -10,6 +10,8 @@ struct AddExpenseView: View {
     @State private var isIncome = false
     @State private var category: Category = .food
     @State private var note = ""
+    @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
+    private let methods = Store.paymentMethods
 
     private var amount: Int { Int(digits) ?? 0 }
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"]
@@ -19,7 +21,7 @@ struct AddExpenseView: View {
             header
             typePicker
 
-            Highlight(text: amount.cop, color: isIncome ? K.mintSoft : K.yellow)
+            Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
                 .font(.kuki(44, .black))
                 .foregroundStyle(K.inkDeep)
                 .contentTransition(.numericText())
@@ -28,6 +30,7 @@ struct AddExpenseView: View {
                 .padding(.vertical, 6)
 
             if !isIncome { categories }
+            if !methods.isEmpty { paymentMethods }
 
             TextField(isIncome ? "¿De dónde vino? (opcional)" : "¿En qué fue? (opcional)", text: $note)
                 .font(.kuki(17, .semibold))
@@ -57,7 +60,7 @@ struct AddExpenseView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .bold))
                     .frame(width: 40, height: 40)
-                    .background(.white, in: .circle)
+                    .background(K.card, in: .circle)
                     .overlay(Circle().stroke(K.line, lineWidth: 1.5))
             }
             .accessibilityLabel("Cerrar")
@@ -76,10 +79,10 @@ struct AddExpenseView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .contentShape(.capsule)
-                        .foregroundStyle(isIncome == income ? .white : K.ink)
+                        .foregroundStyle(isIncome == income ? K.onButton : K.ink)
                         .background {
                             if isIncome == income {
-                                Capsule().fill(K.ink).matchedGeometryEffect(id: "type", in: ns)
+                                Capsule().fill(K.button).matchedGeometryEffect(id: "type", in: ns)
                             }
                         }
                 }
@@ -107,9 +110,9 @@ struct AddExpenseView: View {
                         .padding(.leading, 6)
                         .padding(.trailing, 14)
                         .padding(.vertical, 6)
-                        .foregroundStyle(selected ? .white : K.ink)
-                        .background(selected ? K.ink : .white, in: .capsule)
-                        .overlay(Capsule().stroke(selected ? K.ink : K.line, lineWidth: 1.5))
+                        .foregroundStyle(selected ? K.onButton : K.ink)
+                        .background(selected ? K.button : K.card, in: .capsule)
+                        .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
                 }
@@ -119,6 +122,29 @@ struct AddExpenseView: View {
         }
         .padding(.horizontal, -20)
         .sensoryFeedback(.selection, trigger: category)
+    }
+
+    private var paymentMethods: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(methods, id: \.self) { m in
+                    let selected = method == m
+                    Button { method = selected ? "" : m } label: {
+                        Label(m, systemImage: m == "Efectivo" ? "banknote.fill" : "creditcard.fill")
+                            .font(.kuki(14))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(selected ? K.onButton : K.ink)
+                            .background(selected ? K.button : K.card, in: .capsule)
+                            .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 2)
+        }
+        .padding(.horizontal, -20)
     }
 
     private var keypad: some View {
@@ -152,7 +178,9 @@ struct AddExpenseView: View {
         let title = note.trimmingCharacters(in: .whitespaces)
         context.insert(Movement(title: title.isEmpty ? c.name : title,
                                 category: c,
-                                amount: isIncome ? amount : -amount))
+                                amount: isIncome ? amount : -amount,
+                                paymentMethod: methods.contains(method) ? method : ""))
+        Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()
         Store.didChange(recordedToday: true)
         dismiss()

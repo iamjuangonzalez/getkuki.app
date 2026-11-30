@@ -1,0 +1,522 @@
+import SwiftUI
+import StoreKit
+import UserNotifications
+
+struct SettingsView: View {
+    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
+    @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
+    @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
+    @AppStorage("reminderOn", store: Store.defaults) private var reminderOn = true
+    @AppStorage("reminderMinute", store: Store.defaults) private var reminderMinute = 21 * 60
+    @AppStorage("budgetAlerts", store: Store.defaults) private var budgetAlerts = true
+    @AppStorage("weeklySummary", store: Store.defaults) private var weekly = true
+    @AppStorage("isPro", store: Store.defaults) private var isPro = false
+
+    @State private var showPro = false
+    @State private var showMethods = false
+    @State private var methodCount = Store.paymentMethods.count
+    @State private var guide: Guide?
+    @State private var manageSubscription = false
+    @State private var notificationsDenied = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Ajustes").font(.kuki(32, .black)).foregroundStyle(K.ink).padding(.top, 8)
+                proCard
+                moneySection
+                notificationsSection
+                appearanceSection
+                automationsSection
+                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone 🐷")
+                    .font(.kuki(12, .medium))
+                    .foregroundStyle(K.muted)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 120)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(K.bg)
+        .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
+        .sheet(item: $guide) { GuideView(guide: $0) }
+        .manageSubscriptionsSheet(isPresented: $manageSubscription)
+        .task {
+            notificationsDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+            await refreshPro()
+        }
+        .onChange(of: budget) { Store.didChange() }
+        .onChange(of: currency) { Store.didChange() }
+        .onChange(of: reminderOn) { Store.didChange() }
+        .onChange(of: reminderMinute) { Store.didChange() }
+        .onChange(of: weekly) { Reminder.scheduleWeekly() }
+    }
+
+    // MARK: Secciones
+
+    private var proCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(isPro ? "Eres Kuki PRO 🎉" : "Kuki PRO ✨").font(.kuki(22, .black))
+                Spacer()
+                Text("🐷").font(.system(size: 34))
+            }
+            Text(isPro ? "Gracias por apoyar a Kuki." : "Tu asistente con IA sin límites, análisis de tus gastos y temas.")
+                .font(.kuki(14, .semibold))
+                .opacity(0.8)
+            Button(isPro ? "Gestionar suscripción" : "Ver planes") {
+                if isPro { manageSubscription = true } else { showPro = true }
+            }
+            .font(.kuki(16))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(K.inkDeep, in: .capsule)
+        }
+        .foregroundStyle(K.inkDeep)
+        .padding(20)
+        .background(K.mint, in: .rect(cornerRadius: 26))
+    }
+
+    private var moneySection: some View {
+        SettingsSection(title: "Dinero", footer: "Cambiar la moneda no convierte los montos ya anotados.") {
+            SettingRow(icon: "target", color: K.yellow, title: "Presupuesto mensual") {
+                TextField("Monto", value: $budget, format: .number.locale(Currency.current.locale))
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.kuki(16, .heavy))
+                    .foregroundStyle(K.ink)
+                    .frame(maxWidth: 140)
+            }
+            RowDivider()
+            SettingRow(icon: "dollarsign.circle.fill", color: Category.health.color, title: "Moneda") {
+                Picker("Moneda", selection: $currency) {
+                    ForEach(Currency.allCases) { Text("\($0.rawValue) · \($0.name)").tag($0.rawValue) }
+                }
+                .labelsHidden()
+                .tint(K.ink)
+            }
+            RowDivider()
+            Button { showMethods = true } label: {
+                SettingRow(icon: "creditcard.fill", color: Category.transport.color, title: "Medios de pago") {
+                    Text(methodCount == 0 ? "Agregar" : "\(methodCount)").font(.kuki(14, .medium)).foregroundStyle(K.muted)
+                    Chevron()
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var notificationsSection: some View {
+        SettingsSection(title: "Notificaciones") {
+            if notificationsDenied {
+                Button {
+                    openURL(URL(string: UIApplication.openNotificationSettingsURLString)!)
+                } label: {
+                    SettingRow(icon: "bell.slash.fill", color: K.coral, title: "Están apagadas · Activar") { Chevron() }
+                }
+                .buttonStyle(.plain)
+                RowDivider()
+            }
+            SettingRow(icon: "bell.fill", color: K.yellow, title: "Recordatorio diario") {
+                Toggle("Recordatorio diario", isOn: $reminderOn).labelsHidden().tint(K.mint)
+            }
+            if reminderOn {
+                RowDivider()
+                SettingRow(icon: "clock.fill", color: Category.home.color, title: "Hora del recordatorio") {
+                    DatePicker("Hora", selection: reminderTime, displayedComponents: .hourAndMinute).labelsHidden()
+                }
+            }
+            RowDivider()
+            SettingRow(icon: "exclamationmark.triangle.fill", color: Category.subscriptions.color, title: "Alertas de presupuesto") {
+                Toggle("Alertas de presupuesto", isOn: $budgetAlerts).labelsHidden().tint(K.mint)
+            }
+            RowDivider()
+            SettingRow(icon: "calendar", color: Category.transport.color, title: "Resumen semanal") {
+                Toggle("Resumen semanal", isOn: $weekly).labelsHidden().tint(K.mint)
+            }
+        }
+    }
+
+    private var appearanceSection: some View {
+        SettingsSection(title: "Apariencia") {
+            HStack(spacing: 4) {
+                ForEach([("system", "Sistema"), ("light", "Claro"), ("dark", "Oscuro")], id: \.0) { key, name in
+                    Button { withAnimation(.spring(duration: 0.3)) { appearance = key } } label: {
+                        Text(name)
+                            .font(.kuki(15))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .contentShape(.capsule)
+                            .foregroundStyle(appearance == key ? K.onButton : K.ink)
+                            .background { if appearance == key { Capsule().fill(K.button) } }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(6)
+            RowDivider()
+            SettingRow(icon: "globe", color: Category.health.color, title: "Idioma") {
+                // ponytail: solo español; agregar inglés con un String Catalog cuando haya usuarios que lo pidan
+                Text("Español").font(.kuki(14, .medium)).foregroundStyle(K.muted)
+            }
+        }
+    }
+
+    private var automationsSection: some View {
+        SettingsSection(title: "Automatizaciones", footer: "Para que Kuki anote solo, sin que tengas que acordarte.") {
+            ForEach(Guide.all) { g in
+                if g.id != Guide.all.first?.id { RowDivider() }
+                Button { guide = g } label: {
+                    SettingRow(icon: g.icon, color: g.color, title: g.title) { Chevron() }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: Ayudantes
+
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: { Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(reminderMinute) * 60) },
+            set: {
+                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                reminderMinute = (c.hour ?? 21) * 60 + (c.minute ?? 0)
+            }
+        )
+    }
+
+    private func refreshPro() async {
+        var pro = false
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let t) = result, t.revocationDate == nil { pro = true }
+        }
+        isPro = pro
+    }
+}
+
+// MARK: - Piezas de la pantalla
+
+struct SettingsSection<Content: View>: View {
+    let title: String
+    var footer: String? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased()).font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.leading, 6)
+            VStack(spacing: 0) { content }.kukiCard()
+            if let footer {
+                Text(footer).font(.kuki(12, .medium)).foregroundStyle(K.muted).padding(.horizontal, 6).padding(.top, 2)
+            }
+        }
+    }
+}
+
+struct SettingRow<Trailing: View>: View {
+    let icon: String
+    let color: Color
+    let title: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(K.inkDeep)
+                .frame(width: 34, height: 34)
+                .background(color, in: .rect(cornerRadius: 11))
+            Text(title).font(.kuki(16)).foregroundStyle(K.ink)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .contentShape(.rect)
+    }
+}
+
+struct RowDivider: View {
+    var body: some View { Rectangle().fill(K.line).frame(height: 1).padding(.leading, 64) }
+}
+
+struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
+    }
+}
+
+struct SheetHeader: View {
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack {
+            Text(title).font(.kuki(26, .black))
+            Spacer()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 40, height: 40)
+                    .background(K.card, in: .circle)
+                    .overlay(Circle().stroke(K.line, lineWidth: 1.5))
+            }
+            .accessibilityLabel("Cerrar")
+        }
+        .foregroundStyle(K.ink)
+    }
+}
+
+// MARK: - Medios de pago
+
+struct PaymentMethodsView: View {
+    @State private var methods = Store.paymentMethods
+    @State private var newName = ""
+    private let suggestions = ["Efectivo", "Nequi", "Daviplata", "Bancolombia", "Davivienda", "BBVA", "Nu", "Tarjeta de crédito"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetHeader(title: "Medios de pago")
+            Text("Elige con qué pagaste al anotar. Kuki también los reconoce en los SMS del banco y en Apple Pay si el nombre coincide.")
+                .font(.kuki(14, .medium))
+                .foregroundStyle(K.muted)
+
+            if !methods.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(methods, id: \.self) { m in
+                        if m != methods.first { RowDivider() }
+                        SettingRow(icon: m == "Efectivo" ? "banknote.fill" : "creditcard.fill", color: Category.transport.color, title: m) {
+                            Button { methods.removeAll { $0 == m } } label: {
+                                Image(systemName: "trash").font(.system(size: 15, weight: .bold)).foregroundStyle(K.coral)
+                            }
+                            .accessibilityLabel("Eliminar \(m)")
+                        }
+                    }
+                }
+                .kukiCard()
+            }
+
+            HStack(spacing: 10) {
+                TextField("Agregar otro…", text: $newName)
+                    .font(.kuki(16, .semibold))
+                    .foregroundStyle(K.ink)
+                    .submitLabel(.done)
+                    .onSubmit { add(newName) }
+                Button { add(newName) } label: {
+                    Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(K.onButton)
+                        .frame(width: 36, height: 36).background(K.button, in: .circle)
+                }
+                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Agregar")
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .padding(.vertical, 8)
+            .kukiCard(radius: 22)
+
+            let pending = suggestions.filter { s in !methods.contains { $0.lowercased() == s.lowercased() } }
+            if !pending.isEmpty {
+                Text("SUGERENCIAS").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                FlowChips(items: pending) { add($0) }
+            }
+            Spacer()
+        }
+        .padding(20)
+        .background(K.bg)
+        .onChange(of: methods) { Store.paymentMethods = methods }
+    }
+
+    private func add(_ name: String) {
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty, !methods.contains(where: { $0.lowercased() == clean.lowercased() }) else { return }
+        withAnimation { methods.append(clean) }
+        newName = ""
+    }
+}
+
+/// Chips que saltan de línea cuando no caben.
+struct FlowChips: View {
+    let items: [String]
+    let onTap: (String) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                Button { onTap(item) } label: {
+                    Label(item, systemImage: "plus")
+                        .font(.kuki(14))
+                        .foregroundStyle(K.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(K.card, in: .capsule)
+                        .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0,
+                      height: rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for i in row.items {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
+        var current: (items: [Int], width: CGFloat, height: CGFloat) = ([], 0, 0)
+        for i in subviews.indices {
+            let size = subviews[i].sizeThatFits(.unspecified)
+            let extra = current.items.isEmpty ? size.width : current.width + spacing + size.width
+            if extra > width, !current.items.isEmpty {
+                rows.append(current)
+                current = ([i], size.width, size.height)
+            } else {
+                current = (current.items + [i], extra, max(current.height, size.height))
+            }
+        }
+        if !current.items.isEmpty { rows.append(current) }
+        return rows
+    }
+}
+
+// MARK: - Plan PRO
+
+struct ProView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SubscriptionStoreView(productIDs: ["co.kuki.pro.yearly", "co.kuki.pro.monthly"]) {
+            VStack(spacing: 14) {
+                Text("🐷✨").font(.system(size: 64))
+                Text("Kuki PRO").font(.kuki(34, .black))
+                VStack(alignment: .leading, spacing: 12) {
+                    benefit("sparkles", "Kuki, tu asistente con IA, sin límites")
+                    benefit("chart.bar.fill", "Análisis y resúmenes de tus gastos")
+                    benefit("paintpalette.fill", "Temas y personalización")
+                    benefit("heart.fill", "Ayudas a que Kuki siga creciendo")
+                }
+            }
+            .foregroundStyle(K.ink)
+            .padding(24)
+        }
+        .subscriptionStoreControlStyle(.prominentPicker)
+        .storeButton(.visible, for: .restorePurchases)
+        .storeButton(.visible, for: .cancellation)
+        .tint(K.button)
+        .containerBackground(K.bg, for: .subscriptionStoreFullHeight)
+        .onInAppPurchaseCompletion { _, result in
+            if case .success(.success(_)) = result {
+                Store.defaults.set(true, forKey: "isPro")
+                dismiss()
+            }
+        }
+    }
+
+    private func benefit(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(K.inkDeep)
+                .frame(width: 32, height: 32)
+                .background(K.yellow, in: .rect(cornerRadius: 10))
+            Text(text).font(.kuki(16, .semibold))
+        }
+    }
+}
+
+// MARK: - Guías de automatización
+
+struct Guide: Identifiable {
+    let id: String
+    let icon: String
+    let color: Color
+    let title: String
+    let steps: [String]
+    var opensShortcuts = false
+
+    static let all = [
+        Guide(id: "applepay", icon: "wave.3.right.circle.fill", color: K.mintSoft, title: "Apple Pay automático", steps: [
+            "Abre la app Atajos y ve a «Automatización».",
+            "Toca «Nueva automatización» y elige «Transacción».",
+            "Selecciona tus tarjetas y marca «Ejecutar inmediatamente».",
+            "Agrega la acción «Registrar pago de Apple Pay» de Kuki.",
+            "En Monto elige «Monto» y en Comercio elige «Comercio» de la transacción.",
+        ], opensShortcuts: true),
+        Guide(id: "sms", icon: "message.fill", color: Category.food.color, title: "SMS del banco", steps: [
+            "En Atajos ve a «Automatización» → «Nueva» → «Mensaje».",
+            "En «El mensaje contiene» escribe una palabra de tu banco, por ejemplo Compraste.",
+            "Marca «Ejecutar inmediatamente».",
+            "Agrega la acción «Registrar SMS del banco» y en Mensaje elige «Mensaje».",
+            "Repite con Pagaste, Recibiste o Enviaste si tu banco las usa.",
+        ], opensShortcuts: true),
+        Guide(id: "action", icon: "button.programmable", color: Category.home.color, title: "Botón de Acción", steps: [
+            "Abre Ajustes → «Botón de Acción».",
+            "Desliza hasta «Controles» y toca «Elegir un control».",
+            "Busca Kuki y elige «Agregar gasto».",
+            "Mantén presionado el botón: Kuki se abre listo para anotar.",
+        ]),
+        Guide(id: "siri", icon: "mic.fill", color: Category.fun.color, title: "Siri", steps: [
+            "Di «Oye Siri, anota un gasto en Kuki».",
+            "Siri te pregunta cuánto y lo guarda sin abrir la app.",
+            "También puedes decir «Anota un gasto de Comida en Kuki».",
+        ]),
+        Guide(id: "widget", icon: "square.grid.2x2.fill", color: Category.transport.color, title: "Widgets", steps: [
+            "Mantén presionada la pantalla de inicio y toca «Editar» → «Agregar widget».",
+            "Busca Kuki y elige el tamaño mediano para tener botones de gasto rápido.",
+            "En la pantalla de bloqueo también puedes ver cuánto te queda.",
+        ]),
+    ]
+}
+
+struct GuideView: View {
+    let guide: Guide
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetHeader(title: guide.title)
+            ForEach(guide.steps.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 12) {
+                    Text("\(i + 1)")
+                        .font(.kuki(15, .black))
+                        .foregroundStyle(K.inkDeep)
+                        .frame(width: 30, height: 30)
+                        .background(K.yellow, in: .circle)
+                    Text(guide.steps[i])
+                        .font(.kuki(16, .medium))
+                        .foregroundStyle(K.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if guide.opensShortcuts {
+                Button("Abrir Atajos") { openURL(URL(string: "shortcuts://")!) }
+                    .buttonStyle(PrimaryButton())
+            }
+        }
+        .padding(20)
+        .background(K.bg)
+        .presentationDetents([.medium, .large])
+    }
+}
