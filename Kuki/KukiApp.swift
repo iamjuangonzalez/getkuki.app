@@ -51,7 +51,10 @@ struct RootView: View {
             default: ChatView()
             }
 
-            if !keyboardUp { tabBar }
+            VStack(spacing: 10) {
+                UndoToastView()
+                if !keyboardUp { tabBar }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             // Con teclado físico iOS igual "muestra" una barrita: solo cuenta si ocupa espacio de verdad

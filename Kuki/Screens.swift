@@ -12,7 +12,7 @@ struct MovementsView: View {
                     EmptyMovements()
                 } else {
                     MovementList(items: movements)
-                    Text("Mantén presionado un movimiento para eliminarlo")
+                    Text("Desliza un movimiento a la izquierda para eliminarlo")
                         .font(.kuki(13, .medium))
                         .foregroundStyle(K.muted)
                         .frame(maxWidth: .infinity)

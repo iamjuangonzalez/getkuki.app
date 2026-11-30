@@ -60,7 +60,7 @@ struct HomeView: View {
                     .font(.kuki(32, .black))
                     .contentTransition(.numericText())
                     .animation(.snappy, value: left)
-                Text(ok ? "\((left / days).money) al día por \(days) días" : "Tranqui, el próximo mes lo logramos")
+                Text(ok ? (days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días") : "Tranqui, el próximo mes lo logramos")
                     .font(.kuki(14, .semibold))
                     .opacity(0.75)
                     .padding(.top, 4)
@@ -143,16 +143,136 @@ struct MovementList: View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
                 if i > 0 { Rectangle().fill(K.line).frame(height: 1).padding(.horizontal, 16) }
-                MovementRow(m: m)
-                    .contentShape(.rect)
-                    .contextMenu {
-                        Button("Eliminar", systemImage: "trash", role: .destructive) {
-                            withAnimation { context.delete(m) }
-                        }
-                    }
+                SwipeToDelete { delete(m) } content: { MovementRow(m: m) }
             }
         }
+        .clipShape(.rect(cornerRadius: 26))
         .kukiCard()
+    }
+
+    private func delete(_ m: Movement) {
+        let copy = (m.title, m.category, m.amount, m.date, m.source, m.paymentMethod)
+        // Guardar el contexto ya: esta vista puede desaparecer (lista vacía) antes de tocar «Deshacer»
+        let context = context
+        withAnimation(.snappy) { context.delete(m) }
+        try? context.save()
+        Store.didChange()
+        UndoToast.shared.show("Borré \(copy.0) 🐷") {
+            context.insert(Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
+                                    source: copy.4, paymentMethod: copy.5))
+            try? context.save()
+            Store.didChange()
+        }
+    }
+}
+
+/// Fila que se desliza a la izquierda y deja ver una papelera coral. Deslizar del todo borra directo.
+struct SwipeToDelete<Content: View>: View {
+    let onDelete: () -> Void
+    @ViewBuilder var content: Content
+    @State private var offset: CGFloat = 0
+    @State private var dragging = false
+    private let open: CGFloat = -84
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Button(action: onDelete) {
+                Image(systemName: "trash.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(K.inkDeep)
+                    .frame(width: 52, height: 52)
+                    .background(K.coral, in: .circle)
+                    .scaleEffect(min(1, -offset / -open))
+            }
+            .padding(.trailing, 16)
+            .opacity(offset < -8 ? 1 : 0)
+            .accessibilityLabel("Eliminar")
+
+            content
+                .background(K.card)
+                .contentShape(.rect)
+                .onTapGesture { if offset != 0 { withAnimation(.snappy) { offset = 0 } } }
+                .offset(x: offset) // al final: el área táctil se mueve con la fila y deja libre la papelera
+        }
+        .clipped()
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { g in
+                    // Solo gestos horizontales; los verticales son para hacer scroll
+                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                    dragging = true
+                    let base = offset == open && g.translation.width > 0 ? open : 0
+                    offset = min(0, base + g.translation.width)
+                }
+                .onEnded { g in
+                    guard dragging else { return }
+                    dragging = false
+                    withAnimation(.snappy) {
+                        if offset < -220 { onDelete() }
+                        else { offset = offset < open / 2 ? open : 0 }
+                    }
+                }
+        )
+        .sensoryFeedback(.impact(weight: .medium), trigger: offset == open)
+        .accessibilityAction(named: "Eliminar", onDelete)
+    }
+}
+
+/// Aviso flotante con «Deshacer», al estilo Kuki.
+@MainActor @Observable
+final class UndoToast {
+    static let shared = UndoToast()
+    private(set) var message: String?
+    private var undo: (() -> Void)?
+    private var task: Task<Void, Never>?
+
+    func show(_ message: String, undo: @escaping () -> Void) {
+        task?.cancel()
+        withAnimation(.spring(duration: 0.35)) { self.message = message }
+        self.undo = undo
+        task = Task {
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            dismiss()
+        }
+    }
+
+    func performUndo() {
+        undo?()
+        dismiss()
+    }
+
+    func dismiss() {
+        task?.cancel()
+        undo = nil
+        withAnimation(.spring(duration: 0.35)) { message = nil }
+    }
+}
+
+struct UndoToastView: View {
+    @State private var toast = UndoToast.shared
+
+    var body: some View {
+        if let message = toast.message {
+            HStack(spacing: 12) {
+                Text(message).font(.kuki(15, .semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Button("Deshacer") { withAnimation { toast.performUndo() } }
+                    .font(.kuki(15, .heavy))
+                    .foregroundStyle(K.inkDeep)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(K.yellow, in: .capsule)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 18)
+            .padding(.trailing, 8)
+            .padding(.vertical, 8)
+            .background(K.inkDeep, in: .capsule)
+            .padding(.horizontal, 20)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .sensoryFeedback(.warning, trigger: message)
+        }
     }
 }
 

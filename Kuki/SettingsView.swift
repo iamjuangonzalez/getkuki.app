@@ -164,11 +164,20 @@ struct SettingsView: View {
             .animation(.snappy, value: editingBudget)
             RowDivider()
             SettingRow(icon: "dollarsign.circle.fill", color: Category.health.color, title: "Moneda") {
-                Picker("Moneda", selection: $currency) {
-                    ForEach(Currency.allCases) { Text("\($0.rawValue) · \($0.name)").tag($0.rawValue) }
+                Menu {
+                    Picker("Moneda", selection: $currency) {
+                        ForEach(Currency.allCases) { Text("\($0.name) (\($0.rawValue))").tag($0.rawValue) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("\(Currency.current.symbol) \(currency)").font(.kuki(15, .heavy))
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(K.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(K.line, in: .capsule)
                 }
-                .labelsHidden()
-                .tint(K.ink)
             }
             RowDivider()
             Button { showMethods = true } label: {
