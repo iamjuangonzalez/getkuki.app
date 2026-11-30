@@ -2,6 +2,8 @@ import AppIntents
 
 /// Frases de Siri y acciones que aparecen solas en la app Atajos.
 struct KukiShortcuts: AppShortcutsProvider {
+    static let shortcutTileColor: ShortcutTileColor = .lime
+
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: AddExpenseIntent(),

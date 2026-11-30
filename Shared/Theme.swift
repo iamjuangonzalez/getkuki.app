@@ -155,11 +155,43 @@ struct KukiProgress: View {
     }
 }
 
-/// ponytail: emoji provisional; reemplazar por la ilustración de Kuki (Image("kuki")) cuando exista.
+/// Compañeros que se desbloquean subiendo de nivel. El nombre "Kuki" se queda; cambia el animal.
+// ponytail: emojis; reemplazar por ilustraciones propias (Image) cuando existan, misma lista
+enum Pet: String, CaseIterable, Identifiable {
+    case pig = "🐷", cat = "🐱", dog = "🐶", rabbit = "🐰", bear = "🐻", panda = "🐼", fox = "🦊", frog = "🐸", unicorn = "🦄"
+    var id: String { rawValue }
+    var emoji: String { rawValue }
+    var name: String {
+        switch self {
+        case .pig: "Marranito"
+        case .cat: "Gatico"
+        case .dog: "Perrito"
+        case .rabbit: "Conejo"
+        case .bear: "Osito"
+        case .panda: "Panda"
+        case .fox: "Zorro"
+        case .frog: "Rana"
+        case .unicorn: "Unicornio"
+        }
+    }
+    /// Nivel que hay que alcanzar para usarlo.
+    var level: Int {
+        switch self {
+        case .pig, .cat, .dog: 1
+        case .rabbit, .bear: 2
+        case .panda, .fox: 3
+        case .frog: 4
+        case .unicorn: 5
+        }
+    }
+    static var current: Pet { Pet(rawValue: Store.defaults.string(forKey: "pet") ?? "") ?? .pig }
+}
+
 struct Mascot: View {
     var size: CGFloat = 110
+    @AppStorage("pet", store: Store.defaults) private var pet = Pet.pig.rawValue
     var body: some View {
-        Text("🐷")
+        Text(pet)
             .font(.system(size: size * 0.62))
             .frame(width: size, height: size)
             .background(Circle().fill(.white.opacity(0.35)))

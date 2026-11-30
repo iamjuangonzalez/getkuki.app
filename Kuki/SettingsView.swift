@@ -12,6 +12,8 @@ struct SettingsView: View {
     @AppStorage("budgetAlerts", store: Store.defaults) private var budgetAlerts = true
     @AppStorage("weeklySummary", store: Store.defaults) private var weekly = true
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
+    @AppStorage("pet", store: Store.defaults) private var pet = Pet.pig.rawValue
+    @Query private var movements: [Movement]
 
     @State private var showPro = false
     @State private var showMethods = false
@@ -31,6 +33,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Ajustes").font(.kuki(32, .black)).foregroundStyle(K.ink).padding(.top, 8)
                 proCard
+                petSection
                 moneySection
                 notificationsSection
                 appearanceSection
@@ -74,7 +77,7 @@ struct SettingsView: View {
     private var accountSection: some View {
         SettingsSection(title: "Cuenta") {
             HStack(spacing: 14) {
-                Text(String(auth.user?.name?.first ?? "🐷"))
+                Text(String(auth.user?.name?.first ?? "K"))
                     .font(.kuki(18, .black))
                     .foregroundStyle(K.inkDeep)
                     .frame(width: 44, height: 44)
@@ -119,7 +122,7 @@ struct SettingsView: View {
             HStack {
                 Text(isPro ? "Eres Kuki PRO 🎉" : "Kuki PRO ✨").font(.kuki(22, .black))
                 Spacer()
-                Text("🐷").font(.system(size: 34))
+                Text(Pet.current.emoji).font(.system(size: 34))
             }
             Text(isPro ? "Gracias por apoyar a Kuki." : "Tu asistente con IA sin límites, análisis de tus gastos y temas.")
                 .font(.kuki(14, .semibold))
@@ -136,6 +139,47 @@ struct SettingsView: View {
         .foregroundStyle(K.inkDeep)
         .padding(20)
         .background(K.mint, in: .rect(cornerRadius: 26))
+    }
+
+    private var petSection: some View {
+        let level = Stats.level(records: movements.count).number
+        return SettingsSection(title: "Tu Kuki", footer: "Sube de nivel anotando tus gastos para desbloquear más compañeros.") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                ForEach(Pet.allCases) { p in
+                    let locked = p.level > level
+                    let selected = pet == p.rawValue
+                    Button {
+                        if !locked { withAnimation(.spring(duration: 0.3)) { pet = p.rawValue } }
+                    } label: {
+                        VStack(spacing: 4) {
+                            Text(p.emoji)
+                                .font(.system(size: 38))
+                                .grayscale(locked ? 1 : 0)
+                                .opacity(locked ? 0.35 : 1)
+                                .scaleEffect(selected ? 1.12 : 1)
+                            Text(locked ? "Nivel \(p.level)" : p.name)
+                                .font(.kuki(12, locked ? .semibold : .bold))
+                                .foregroundStyle(locked ? K.muted : K.ink)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(selected ? K.mintSoft.opacity(0.6) : K.bg, in: .rect(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? K.mint : .clear, lineWidth: 2))
+                        .overlay(alignment: .topTrailing) {
+                            if locked {
+                                Image(systemName: "lock.fill").font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(K.muted).padding(8)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(locked ? "\(p.name), se desbloquea en nivel \(p.level)" : p.name)
+                }
+            }
+            .padding(12)
+        }
+        .sensoryFeedback(.selection, trigger: pet)
+        .onChange(of: pet) { Store.didChange() }
     }
 
     private var moneySection: some View {

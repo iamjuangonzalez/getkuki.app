@@ -41,7 +41,7 @@ struct ChatView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("🐷").font(.system(size: 34))
+            Text(Pet.current.emoji).font(.system(size: 34))
                 .frame(width: 52, height: 52)
                 .background(K.mint, in: .circle)
             VStack(alignment: .leading, spacing: 0) {

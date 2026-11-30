@@ -157,7 +157,7 @@ struct MovementList: View {
         withAnimation(.snappy) { context.delete(m) }
         try? context.save()
         Store.didChange()
-        UndoToast.shared.show("Borré \(copy.0) 🐷") {
+        UndoToast.shared.show("Borré \(copy.0) \(Pet.current.emoji)") {
             context.insert(Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
                                     source: copy.4, paymentMethod: copy.5))
             try? context.save()
@@ -307,7 +307,7 @@ struct MovementRow: View {
 struct EmptyMovements: View {
     var body: some View {
         VStack(spacing: 8) {
-            Text("🐷").font(.system(size: 44))
+            Text(Pet.current.emoji).font(.system(size: 44))
             Text("Aún no hay movimientos").font(.kuki(17)).foregroundStyle(K.ink)
             Text("Agrega tu primer gasto y empieza tu racha 🔥")
                 .font(.kuki(14, .medium))
