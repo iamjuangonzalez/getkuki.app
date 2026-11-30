@@ -9,6 +9,9 @@ struct AddExpenseView: View {
     @State private var digits = "" // lo que se ha tecleado, sin formato
     @State private var isIncome = false
     @State private var category: Category = .food
+    @State private var custom: CustomCategory?
+    private let customs = CustomCategory.all
+    private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
     @State private var note = ""
     @FocusState private var writingNote: Bool
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
@@ -101,32 +104,23 @@ struct AddExpenseView: View {
     private var categories: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(Category.expenses, id: \.self) { c in
-                    let selected = category == c
-                    Button { category = c } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: c.icon)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(K.inkDeep)
-                                .frame(width: 30, height: 30)
-                                .background(c.color, in: .rect(cornerRadius: 10))
-                            Text(c.name).font(.kuki(15))
-                        }
-                        .padding(.leading, 6)
-                        .padding(.trailing, 14)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(selected ? K.onButton : K.ink)
-                        .background(selected ? K.button : K.card, in: .capsule)
-                        .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain)
+                ForEach(visible, id: \.self) { c in
+                    chip(selected: custom == nil && category == c, color: c.color, name: c.name) {
+                        Image(systemName: c.icon).font(.system(size: 14, weight: .bold))
+                    } action: { category = c; custom = nil }
+                }
+                ForEach(customs) { c in
+                    chip(selected: custom == c, color: K.mintSoft, name: c.name) {
+                        Text(c.emoji).font(.system(size: 16))
+                    } action: { custom = c; category = .other }
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 4)
         }
         .padding(.horizontal, -20)
-        .sensoryFeedback(.selection, trigger: category)
+        .onAppear { if !visible.contains(category), let first = visible.first { category = first } }
+        .sensoryFeedback(.selection, trigger: custom?.id ?? category.rawValue)
     }
 
     private var paymentMethods: some View {
@@ -150,6 +144,26 @@ struct AddExpenseView: View {
             .padding(.vertical, 2)
         }
         .padding(.horizontal, -20)
+    }
+
+    private func chip<Icon: View>(selected: Bool, color: Color, name: String,
+                                  @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                icon()
+                    .foregroundStyle(K.inkDeep)
+                    .frame(width: 30, height: 30)
+                    .background(color, in: .rect(cornerRadius: 10))
+                Text(name).font(.kuki(15))
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 14)
+            .padding(.vertical, 6)
+            .foregroundStyle(selected ? K.onButton : K.ink)
+            .background(selected ? K.button : K.card, in: .capsule)
+            .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 
     private var keypad: some View {
@@ -180,11 +194,13 @@ struct AddExpenseView: View {
 
     private func save() {
         let c: Category = isIncome ? .income : category
+        let own = isIncome ? nil : custom
         let title = note.trimmingCharacters(in: .whitespaces)
-        context.insert(Movement(title: title.isEmpty ? c.name : title,
+        context.insert(Movement(title: title.isEmpty ? (own?.name ?? c.name) : title,
                                 category: c,
                                 amount: isIncome ? amount : -amount,
-                                paymentMethod: methods.contains(method) ? method : ""))
+                                paymentMethod: methods.contains(method) ? method : "",
+                                customCategory: own?.id ?? ""))
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()
         Store.didChange(recordedToday: true)

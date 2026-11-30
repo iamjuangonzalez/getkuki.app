@@ -8,12 +8,7 @@ struct HomeView: View {
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
     @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
-    private var spentThisMonth: Int {
-        movements
-            .filter { $0.amount < 0 && Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }
-            .reduce(0) { $0 - $1.amount }
-    }
-    private var left: Int { budget - spentThisMonth }
+    private var left: Int { Stats.month(movements, budget: budget).left }
 
     var body: some View {
         ScrollView {
@@ -60,7 +55,7 @@ struct HomeView: View {
                     .font(.kuki(32, .black))
                     .contentTransition(.numericText())
                     .animation(.snappy, value: left)
-                Text(ok ? (days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días") : "Tranqui, el próximo mes lo logramos")
+                Text(subtitle(ok: ok, days: days))
                     .font(.kuki(14, .semibold))
                     .opacity(0.75)
                     .padding(.top, 4)
@@ -78,6 +73,14 @@ struct HomeView: View {
             }
         }
         .clipShape(.rect(cornerRadius: 30))
+    }
+
+    private func subtitle(ok: Bool, days: Int) -> String {
+        let m = Stats.month(movements, budget: budget)
+        if budget == 0 && m.income == 0 { return "Anota tus ingresos y Kuki calcula cuánto te queda" }
+        if !ok { return budget == 0 ? "Gastaste más de lo que entró este mes" : "Tranqui, el próximo mes lo logramos" }
+        let daily = days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días"
+        return budget == 0 ? "De tus ingresos del mes · \(daily)" : daily
     }
 
     private var levelCard: some View {
@@ -281,15 +284,17 @@ struct MovementRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: m.category.icon)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(K.inkDeep)
-                .frame(width: 48, height: 48)
-                .background(m.category.color, in: .rect(cornerRadius: 15))
+            Group {
+                if let emoji = m.categoryEmoji { Text(emoji).font(.system(size: 24)) }
+                else { Image(systemName: m.category.icon).font(.system(size: 20, weight: .bold)) }
+            }
+            .foregroundStyle(K.inkDeep)
+            .frame(width: 48, height: 48)
+            .background(m.categoryEmoji == nil ? m.category.color : K.mintSoft, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
-                let parts = [m.title == m.category.name ? nil : m.category.name, date,
+                let parts = [m.title == m.categoryName ? nil : m.categoryName, date,
                              m.paymentMethod.isEmpty ? m.sourceLabel : m.paymentMethod]
                 Text(parts.compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
                     .font(.kuki(14, .medium))

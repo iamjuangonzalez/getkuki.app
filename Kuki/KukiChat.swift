@@ -219,16 +219,17 @@ enum KukiTools {
         let all = (try? context.fetch(FetchDescriptor<Movement>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         let month = all.filter { Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }
         let spent = month.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
-        let byCategory = Dictionary(grouping: month.filter { $0.amount < 0 }, by: \.category)
-            .map { ($0.key.name, $0.value.reduce(0) { $0 - $1.amount }) }
+        let byCategory = Dictionary(grouping: month.filter { $0.amount < 0 }, by: \.categoryName)
+            .map { ($0.key, $0.value.reduce(0) { $0 - $1.amount }) }
             .sorted { $0.1 > $1.1 }
             .map { "\($0.0): \($0.1.money)" }
             .joined(separator: ", ")
         let budget = Store.budget
+        let m = Stats.month(all, budget: budget)
         return """
         Hoy: \(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "es_CO"))))
         Moneda: \(Currency.current.rawValue)
-        Presupuesto mensual: \(budget.money). Gastado este mes: \(spent.money). Le quedan: \((budget - spent).money) para \(Stats.daysLeftInMonth()) días.
+        \(budget > 0 ? "Presupuesto mensual: \(budget.money)." : "Sin presupuesto fijo (ingresos variables): se usa lo que entró este mes, \(m.income.money).") Gastado este mes: \(spent.money). Le quedan: \(m.left.money) para \(Stats.daysLeftInMonth()) días.
         Racha: \(Stats.streak(all.map(\.date))) días.
         Gastos por categoría este mes: \(byCategory.isEmpty ? "ninguno" : byCategory)
         Últimos movimientos:
@@ -238,6 +239,6 @@ enum KukiTools {
 
     private static func line(_ m: Movement) -> String {
         let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
-        return "- \(date) · \(m.title) (\(m.category.name)) \(m.amount > 0 ? "+" : "-")\(abs(m.amount).money)"
+        return "- \(date) · \(m.title) (\(m.categoryName)) \(m.amount > 0 ? "+" : "-")\(abs(m.amount).money)"
     }
 }

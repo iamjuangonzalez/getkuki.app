@@ -41,24 +41,25 @@ enum Store {
     /// (pasa cuando llegan a la vez el aviso de Apple Pay y el SMS del banco).
     @discardableResult
     static func add(title: String, category: Category, amount: Int, source: String,
-                    paymentMethod: String = "") throws -> Bool {
+                    paymentMethod: String = "") throws -> String? {
         let ctx = ModelContext(container)
         let since = Date.now.addingTimeInterval(-120)
         let recent = try ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.date > since }))
-        if source != "manual" && recent.contains(where: { $0.amount == amount }) { return false }
+        if source != "manual" && recent.contains(where: { $0.amount == amount }) { return nil }
 
-        ctx.insert(Movement(title: title, category: category, amount: amount, source: source,
-                            paymentMethod: paymentMethod))
+        let m = Movement(title: title, category: category, amount: amount, source: source, paymentMethod: paymentMethod)
+        ctx.insert(m)
         try ctx.save()
         didChange(recordedToday: true)
-        return true
+        return m.uid
     }
 
     /// Avisar a widgets y recordatorio que los datos cambiaron.
     static func didChange(recordedToday: Bool? = nil) {
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(recordedToday: recordedToday ?? hasEntryToday())
-        Reminder.checkBudget(spent: budget - summary().left, budget: budget)
+        let m = Stats.month(allMovements(), budget: budget)
+        Reminder.checkBudget(spent: m.spent, budget: m.limit)
     }
 
     static func hasEntryToday() -> Bool {
@@ -69,11 +70,17 @@ enum Store {
 
     /// Resumen para los widgets.
     static func summary() -> (left: Int, streak: Int) {
-        let all = (try? ModelContext(container).fetch(FetchDescriptor<Movement>())) ?? []
-        let spent = all
-            .filter { $0.amount < 0 && Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }
-            .reduce(0) { $0 - $1.amount }
-        return (budget - spent, Stats.streak(all.map(\.date)))
+        let all = allMovements()
+        return (Stats.month(all, budget: budget).left, Stats.streak(all.map(\.date)))
+    }
+
+    /// Busca un movimiento por su uid en un contexto nuevo (para intents que corren fuera de la app).
+    static func movement(_ uid: String, in ctx: ModelContext) -> Movement? {
+        try? ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.uid == uid })).first
+    }
+
+    static func allMovements() -> [Movement] {
+        (try? ModelContext(container).fetch(FetchDescriptor<Movement>())) ?? []
     }
 
     /// La v0.1 guardaba en el almacén por defecto y el presupuesto en UserDefaults estándar.

@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: co.kuki
   developmentLanguage: es
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
 settings:
   base:
     DEVELOPMENT_TEAM: 7L5D2GUBD5

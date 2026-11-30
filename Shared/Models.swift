@@ -54,16 +54,23 @@ final class Movement {
     var date: Date = Date.now
     var source: String = "manual" // manual | siri | applepay | sms | widget
     var paymentMethod: String = "" // "Nequi", "Efectivo"... vacío si no se sabe
+    var customCategory: String = "" // id de una categoría creada por la persona; vacío = usar `category`
+    var uid: String = UUID().uuidString // identificador estable (lo usan los botones de la tarjeta de Atajos)
 
     init(title: String, category: Category, amount: Int, date: Date = .now,
-         source: String = "manual", paymentMethod: String = "") {
+         source: String = "manual", paymentMethod: String = "", customCategory: String = "") {
         self.title = title
         self.category = category
         self.amount = amount
         self.date = date
         self.source = source
         self.paymentMethod = paymentMethod
+        self.customCategory = customCategory
     }
+
+    private var custom: CustomCategory? { customCategory.isEmpty ? nil : CustomCategory.find(customCategory) }
+    var categoryName: String { custom?.name ?? category.name }
+    var categoryEmoji: String? { custom?.emoji }
 
     var sourceLabel: String? {
         switch source {
@@ -126,8 +133,38 @@ enum Stats {
         return (i + 1, levels[i], levels[i + 1], Double(done) / Double(perLevel), perLevel - done)
     }
 
+    /// Cuánto queda en el mes. Con presupuesto fijo: presupuesto - gastos.
+    /// Con presupuesto en 0 (ingresos variables): lo que entró este mes - gastos.
+    static func month(_ movements: [Movement], budget: Int, now: Date = .now) -> (left: Int, limit: Int, spent: Int, income: Int) {
+        let month = movements.filter { Calendar.current.isDate($0.date, equalTo: now, toGranularity: .month) }
+        let spent = month.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
+        let income = month.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
+        let limit = budget > 0 ? budget : income
+        return (limit - spent, limit, spent, income)
+    }
+
     /// Días que quedan en el mes, contando hoy.
     static func daysLeftInMonth(today: Date = .now, cal: Calendar = .current) -> Int {
         cal.range(of: .day, in: .month, for: today)!.count - cal.component(.day, from: today) + 1
+    }
+}
+
+/// Categoría creada por la persona (emoji + nombre). Se guarda en el App Group para que la vean Siri y los widgets.
+// ponytail: JSON en UserDefaults; pasar a SwiftData/iCloud junto con el resto en la Fase 4
+struct CustomCategory: Codable, Identifiable, Hashable {
+    var id = UUID().uuidString
+    var name: String
+    var emoji: String
+
+    static var all: [CustomCategory] {
+        get { (try? JSONDecoder().decode([CustomCategory].self, from: Store.defaults.data(forKey: "customCategories") ?? Data())) ?? [] }
+        set { Store.defaults.set(try? JSONEncoder().encode(newValue), forKey: "customCategories") }
+    }
+    static func find(_ id: String) -> CustomCategory? { all.first { $0.id == id } }
+
+    /// Categorías de fábrica que la persona escondió del selector.
+    static var hidden: Set<String> {
+        get { Set(Store.defaults.stringArray(forKey: "hiddenCategories") ?? []) }
+        set { Store.defaults.set(Array(newValue), forKey: "hiddenCategories") }
     }
 }

@@ -19,4 +19,12 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Stats.level(records: 13).missing, 7)
         XCTAssertNil(Stats.level(records: 999).next)
     }
+
+    func testMonthUsesIncomeWhenNoBudget() {
+        let ms = [Movement(title: "Salario", category: .income, amount: 4_000_000),
+                  Movement(title: "Almuerzo", category: .food, amount: -50_000)]
+        XCTAssertEqual(Stats.month(ms, budget: 0).left, 3_950_000)       // sin presupuesto: ingresos - gastos
+        XCTAssertEqual(Stats.month(ms, budget: 2_000_000).left, 1_950_000) // con presupuesto: presupuesto - gastos
+        XCTAssertEqual(Stats.month([], budget: 0).left, 0)
+    }
 }

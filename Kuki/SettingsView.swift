@@ -17,6 +17,7 @@ struct SettingsView: View {
 
     @State private var showPro = false
     @State private var showMethods = false
+    @State private var showCategories = false
     @State private var methodCount = Store.paymentMethods.count
     @State private var guide: Guide?
     @State private var manageSubscription = false
@@ -51,6 +52,7 @@ struct SettingsView: View {
         .background(K.bg)
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
+        .sheet(isPresented: $showCategories) { CategoriesView() }
         .sheet(item: $guide) { GuideView(guide: $0) }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
         .task {
@@ -183,7 +185,7 @@ struct SettingsView: View {
     }
 
     private var moneySection: some View {
-        SettingsSection(title: "Dinero", footer: "Cambiar la moneda no convierte los montos ya anotados.") {
+        SettingsSection(title: "Dinero", footer: "¿Ingresos variables? Deja el presupuesto en 0 y Kuki usará lo que entre cada mes. Cambiar la moneda no convierte montos ya anotados.") {
             SettingRow(icon: "target", color: K.yellow, title: "Presupuesto mensual") {
                 TextField("Monto", value: $budget, format: .number.locale(Currency.current.locale))
                     .keyboardType(.numberPad)
@@ -223,6 +225,11 @@ struct SettingsView: View {
                     .background(K.line, in: .capsule)
                 }
             }
+            RowDivider()
+            Button { showCategories = true } label: {
+                SettingRow(icon: "square.grid.2x2.fill", color: Category.fun.color, title: "Categorías") { Chevron() }
+            }
+            .buttonStyle(.plain)
             RowDivider()
             Button { showMethods = true } label: {
                 SettingRow(icon: "creditcard.fill", color: Category.transport.color, title: "Medios de pago") {
@@ -522,6 +529,111 @@ struct FlowLayout: Layout {
         }
         if !current.items.isEmpty { rows.append(current) }
         return rows
+    }
+}
+
+// MARK: - Categorías
+
+struct CategoriesView: View {
+    @State private var customs = CustomCategory.all
+    @State private var hidden = CustomCategory.hidden
+    @State private var name = ""
+    @State private var emoji = "🛍️"
+    @FocusState private var typing: Bool
+    private let emojis = ["🛍️", "🐾", "🎓", "✈️", "🎁", "🍺", "👶", "🏋️", "💄", "📚", "💼", "⚽️", "🎮", "🚲", "💡", "🧾"]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: "Categorías")
+
+                Text("CREAR UNA").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        Text(emoji).font(.system(size: 26))
+                            .frame(width: 48, height: 48)
+                            .background(K.mintSoft, in: .rect(cornerRadius: 15))
+                        TextField("Nombre, ej. Mascotas", text: $name)
+                            .font(.kuki(17, .semibold))
+                            .foregroundStyle(K.ink)
+                            .focused($typing)
+                            .submitLabel(.done)
+                            .onSubmit(add)
+                        Button(action: add) {
+                            Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(K.onButton)
+                                .frame(width: 40, height: 40).background(K.button, in: .circle)
+                        }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
+                        .accessibilityLabel("Crear categoría")
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
+                        ForEach(emojis, id: \.self) { e in
+                            Button { emoji = e } label: {
+                                Text(e).font(.system(size: 22))
+                                    .frame(width: 36, height: 36)
+                                    .background(emoji == e ? K.mintSoft : .clear, in: .rect(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+                .kukiCard()
+
+                if !customs.isEmpty {
+                    Text("TUS CATEGORÍAS").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                    VStack(spacing: 0) {
+                        ForEach(customs) { c in
+                            if c != customs.first { RowDivider() }
+                            HStack(spacing: 14) {
+                                Text(c.emoji).font(.system(size: 20))
+                                    .frame(width: 34, height: 34).background(K.mintSoft, in: .rect(cornerRadius: 11))
+                                Text(c.name).font(.kuki(16)).foregroundStyle(K.ink)
+                                Spacer()
+                                Button { withAnimation { customs.removeAll { $0 == c } } } label: {
+                                    Image(systemName: "trash").font(.system(size: 15, weight: .bold)).foregroundStyle(K.coral)
+                                }
+                                .accessibilityLabel("Eliminar \(c.name)")
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 11)
+                        }
+                    }
+                    .kukiCard()
+                }
+
+                Text("DE KUKI").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                VStack(spacing: 0) {
+                    ForEach(Category.expenses, id: \.self) { c in
+                        if c != Category.expenses.first { RowDivider() }
+                        SettingRow(icon: c.icon, color: c.color, title: c.name) {
+                            Toggle(c.name, isOn: Binding(
+                                get: { !hidden.contains(c.rawValue) },
+                                set: { show in if show { hidden.remove(c.rawValue) } else { hidden.insert(c.rawValue) } }
+                            ))
+                            .labelsHidden().tint(K.mint)
+                            .disabled(c == .other) // siempre queda al menos una
+                        }
+                    }
+                }
+                .kukiCard()
+                Text("Apaga las que no uses para que no aparezcan al anotar. Los gastos ya anotados no cambian.")
+                    .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(K.bg)
+        .onChange(of: customs) { CustomCategory.all = customs }
+        .onChange(of: hidden) { CustomCategory.hidden = hidden }
+    }
+
+    private func add() {
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty, !customs.contains(where: { $0.name.lowercased() == clean.lowercased() }) else { return }
+        withAnimation { customs.append(CustomCategory(name: String(clean.prefix(24)), emoji: emoji)) }
+        name = ""
+        typing = false
     }
 }
 

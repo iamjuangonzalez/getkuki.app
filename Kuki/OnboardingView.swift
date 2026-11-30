@@ -116,7 +116,8 @@ struct OnboardingView: View {
             .padding(.top, 22)
             .animation(.snappy, value: editingBudget)
 
-            Text("Puedes cambiarlo cuando quieras en Ajustes.")
+            Text("¿Tus ingresos varían? Déjalo en 0 y Kuki usará lo que ganes cada mes.")
+                .multilineTextAlignment(.center)
                 .font(.kuki(14, .medium))
                 .foregroundStyle(K.muted)
                 .padding(.top, 12)
