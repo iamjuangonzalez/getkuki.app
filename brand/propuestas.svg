@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1080" width="1000" height="1080">
+  <rect width="1000" height="1080" fill="#F4F1EA"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="30" fill="#0E1412" text-anchor="middle">
+
+  <!-- A · K con moneda: la pierna de la K es una moneda que cae -->
+  <g transform="translate(60,40)">
+    <rect width="400" height="400" rx="90" fill="#0E1412"/>
+    <rect x="120" y="95" width="56" height="210" rx="28" fill="#F4F1EA"/>
+    <path d="M176 200 L268 108" stroke="#F4F1EA" stroke-width="56" stroke-linecap="round"/>
+    <circle cx="262" cy="272" r="48" fill="#C6F432"/>
+  </g>
+  <text x="260" y="490">A · K + moneda</text>
+
+  <!-- B · Moneda con ranura: un círculo con la ranura de alcancía -->
+  <g transform="translate(540,40)">
+    <rect width="400" height="400" rx="90" fill="#C6F432"/>
+    <circle cx="200" cy="200" r="118" fill="none" stroke="#0E1412" stroke-width="44"/>
+    <rect x="140" y="178" width="120" height="44" rx="22" fill="#0E1412"/>
+  </g>
+  <text x="740" y="490">B · Moneda + ranura</text>
+
+  <!-- C · Barras que suben formando una k -->
+  <g transform="translate(60,560)">
+    <rect width="400" height="400" rx="90" fill="#0E1412"/>
+    <rect x="96" y="96" width="52" height="208" rx="26" fill="#F4F1EA"/>
+    <rect x="174" y="200" width="52" height="104" rx="26" fill="#F4F1EA"/>
+    <rect x="252" y="150" width="52" height="154" rx="26" fill="#C6F432"/>
+  </g>
+  <text x="260" y="1010">C · Barras que crecen</text>
+
+  <!-- D · Dos monedas que se cruzan (k-k) -->
+  <g transform="translate(540,560)">
+    <rect width="400" height="400" rx="90" fill="#0E1412"/>
+    <circle cx="160" cy="200" r="86" fill="none" stroke="#F4F1EA" stroke-width="40"/>
+    <circle cx="240" cy="200" r="86" fill="#C6F432" fill-opacity=".92"/>
+  </g>
+  <text x="740" y="1010">D · Dos monedas</text>
+  </g>
+</svg>

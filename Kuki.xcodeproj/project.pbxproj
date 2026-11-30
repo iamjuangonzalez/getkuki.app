@@ -21,6 +21,7 @@
 		624371D9A756501A28E66681 /* SMSParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F584DFA9C22AFC37CF8899 /* SMSParser.swift */; };
 		7255D61DAC02AAB228EC1623 /* KukiChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */; };
 		752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28817C596DAFD700C9695A04 /* SMSParserTests.swift */; };
+		76A9BD8B7D5B584D2E235B37 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */; };
 		7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56875B49B2CA7D5EEE397A1D /* KukiApp.swift */; };
 		7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C6C80E1C04798C68B97EEE /* StatsTests.swift */; };
 		80266FCDB9A39EDB32B1E794 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B621C77AEF74E44B50BB34 /* Theme.swift */; };
@@ -70,6 +71,7 @@
 /* Begin PBXFileReference section */
 		01D38671561281B543998ED8 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		1258555E1CD1D2694571FFE9 /* Kuki.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Kuki.entitlements; sourceTree = "<group>"; };
+		1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		23B11359343B82B34A2EDE58 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		28817C596DAFD700C9695A04 /* SMSParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMSParserTests.swift; sourceTree = "<group>"; };
 		29427F45382CCE381DEBA864 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
@@ -116,6 +118,7 @@
 			isa = PBXGroup;
 			children = (
 				FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */,
+				1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */,
 				88D84CD776139F19A959086C /* Auth.swift */,
 				01D38671561281B543998ED8 /* ChatView.swift */,
 				C2E54D06DD1469EEF16FC04C /* HomeView.swift */,
@@ -207,6 +210,7 @@
 			buildConfigurationList = FA39C9B9EC6B2F9257071D0A /* Build configuration list for PBXNativeTarget "Kuki" */;
 			buildPhases = (
 				E4B742CA09BAD59B1608C134 /* Sources */,
+				E68F6B9E964AF940DF9BF215 /* Resources */,
 				6A970DFD41328E80E6172108 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -281,6 +285,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E68F6B9E964AF940DF9BF215 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76A9BD8B7D5B584D2E235B37 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3FE1F6DE5FD04934DCA716A5 /* Sources */ = {
