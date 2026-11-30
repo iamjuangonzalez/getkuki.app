@@ -1,0 +1,202 @@
+import SwiftUI
+import SwiftData
+
+struct HomeView: View {
+    @Binding var tab: Int
+    // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
+    @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
+    @AppStorage("budget") private var budget = 2_000_000
+    @State private var showAdd = false
+
+    private var spentThisMonth: Int {
+        movements
+            .filter { $0.amount < 0 && Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }
+            .reduce(0) { $0 - $1.amount }
+    }
+    private var left: Int { budget - spentThisMonth }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                header
+                hero
+                levelCard
+                Button { showAdd = true } label: { Label("Agregar gasto", systemImage: "plus") }
+                    .buttonStyle(PrimaryButton())
+                recent
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 120) // espacio para la barra de pestañas
+        }
+        .background(K.bg)
+        .sheet(isPresented: $showAdd) { AddExpenseView() }
+        .sensoryFeedback(.success, trigger: movements.count)
+    }
+
+    private var header: some View {
+        HStack {
+            Text("kuki")
+                .font(.kuki(36, .black))
+                .foregroundStyle(K.ink)
+            Spacer()
+            Label("Tus datos, en tu iPhone", systemImage: "iphone")
+                .font(.kuki(13, .semibold))
+                .foregroundStyle(K.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.white, in: .capsule)
+                .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+        }
+        .padding(.top, 8)
+    }
+
+    private var hero: some View {
+        let ok = left >= 0
+        let days = Stats.daysLeftInMonth()
+        return HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
+                Highlight(text: abs(left).cop, color: ok ? K.yellow : K.coral)
+                    .font(.kuki(32, .black))
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: left)
+                Text(ok ? "\((left / days).cop) al día por \(days) días" : "Tranqui, el próximo mes lo logramos")
+                    .font(.kuki(14, .semibold))
+                    .opacity(0.75)
+                    .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+            Mascot()
+        }
+        .foregroundStyle(K.inkDeep)
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 190)
+        .background {
+            ZStack(alignment: .trailing) {
+                K.mint
+                Circle().fill(K.mintSoft).frame(width: 230).offset(x: 60)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 30))
+    }
+
+    private var levelCard: some View {
+        let lvl = Stats.level(records: movements.count)
+        let streak = Stats.streak(movements.map(\.date))
+        return HStack(spacing: 16) {
+            VStack(spacing: 0) {
+                Text("NIVEL").font(.kuki(11, .heavy))
+                Text("\(lvl.number)").font(.kuki(30, .black))
+            }
+            .frame(width: 70, height: 70)
+            .background(K.yellow, in: .rect(cornerRadius: 20))
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(lvl.name).font(.kuki(18, .heavy))
+                    Spacer()
+                    Text("🔥 \(streak) \(streak == 1 ? "día" : "días")")
+                        .font(.kuki(14))
+                        .foregroundStyle(K.coral)
+                }
+                KukiProgress(value: lvl.progress)
+                    .animation(.spring, value: lvl.progress)
+                Text(lvl.next.map { "\(lvl.missing) registros más para Nivel \(lvl.number + 1) · \($0)" } ?? "¡Nivel máximo! 🏆")
+                    .font(.kuki(13, .medium))
+                    .foregroundStyle(K.muted)
+            }
+        }
+        .foregroundStyle(K.ink)
+        .padding(18)
+        .kukiCard()
+    }
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Últimos movimientos").font(.kuki(20, .heavy))
+                Spacer()
+                if !movements.isEmpty {
+                    Button("Ver todo") { withAnimation(.spring(duration: 0.3)) { tab = 1 } }
+                        .font(.kuki(15))
+                }
+            }
+            .foregroundStyle(K.ink)
+
+            if movements.isEmpty {
+                EmptyMovements()
+            } else {
+                MovementList(items: Array(movements.prefix(5)))
+            }
+        }
+    }
+}
+
+// MARK: - Piezas compartidas con la pestaña Movimientos
+
+struct MovementList: View {
+    let items: [Movement]
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
+                if i > 0 { Rectangle().fill(K.line).frame(height: 1).padding(.horizontal, 16) }
+                MovementRow(m: m)
+                    .contentShape(.rect)
+                    .contextMenu {
+                        Button("Eliminar", systemImage: "trash", role: .destructive) {
+                            withAnimation { context.delete(m) }
+                        }
+                    }
+            }
+        }
+        .kukiCard()
+    }
+}
+
+struct MovementRow: View {
+    let m: Movement
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: m.category.icon)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(K.inkDeep)
+                .frame(width: 48, height: 48)
+                .background(m.category.color, in: .rect(cornerRadius: 15))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
+                let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
+                Text(m.title == m.category.name ? date : "\(m.category.name) · \(date)")
+                    .font(.kuki(14, .medium))
+                    .foregroundStyle(K.muted)
+            }
+            Spacer()
+            Text(m.amount > 0 ? "+" + m.amount.cop : m.amount.cop)
+                .font(.kuki(16, .heavy))
+                .foregroundStyle(m.amount > 0 ? K.income : K.ink)
+        }
+        .padding(16)
+    }
+}
+
+struct EmptyMovements: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("🐷").font(.system(size: 44))
+            Text("Aún no hay movimientos").font(.kuki(17)).foregroundStyle(K.ink)
+            Text("Agrega tu primer gasto y empieza tu racha 🔥")
+                .font(.kuki(14, .medium))
+                .foregroundStyle(K.muted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .kukiCard()
+    }
+}
+
+#Preview {
+    RootView().modelContainer(for: Movement.self, inMemory: true)
+}

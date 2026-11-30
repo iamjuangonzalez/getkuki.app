@@ -1,0 +1,162 @@
+import SwiftUI
+import SwiftData
+
+struct AddExpenseView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Namespace private var ns
+
+    @State private var digits = "" // lo que se ha tecleado, sin formato
+    @State private var isIncome = false
+    @State private var category: Category = .food
+    @State private var note = ""
+
+    private var amount: Int { Int(digits) ?? 0 }
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"]
+
+    var body: some View {
+        VStack(spacing: 18) {
+            header
+            typePicker
+
+            Highlight(text: amount.cop, color: isIncome ? K.mintSoft : K.yellow)
+                .font(.kuki(44, .black))
+                .foregroundStyle(K.inkDeep)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: digits)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+
+            if !isIncome { categories }
+
+            TextField(isIncome ? "¿De dónde vino? (opcional)" : "¿En qué fue? (opcional)", text: $note)
+                .font(.kuki(17, .semibold))
+                .foregroundStyle(K.ink)
+                .submitLabel(.done)
+                .padding(16)
+                .kukiCard(radius: 20)
+
+            Spacer(minLength: 0)
+            keypad
+
+            Button("Guardar") { save() }
+                .buttonStyle(PrimaryButton())
+                .disabled(amount == 0)
+                .opacity(amount == 0 ? 0.4 : 1)
+        }
+        .padding(20)
+        .background(K.bg)
+        .sensoryFeedback(.impact(weight: .light), trigger: digits)
+    }
+
+    private var header: some View {
+        HStack {
+            Text(isIncome ? "Nuevo ingreso" : "Nuevo gasto").font(.kuki(26, .black))
+            Spacer()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 40, height: 40)
+                    .background(.white, in: .circle)
+                    .overlay(Circle().stroke(K.line, lineWidth: 1.5))
+            }
+            .accessibilityLabel("Cerrar")
+        }
+        .foregroundStyle(K.ink)
+    }
+
+    private var typePicker: some View {
+        HStack(spacing: 4) {
+            ForEach([false, true], id: \.self) { income in
+                Button {
+                    withAnimation(.spring(duration: 0.3)) { isIncome = income }
+                } label: {
+                    Text(income ? "Ingreso" : "Gasto")
+                        .font(.kuki(16))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .contentShape(.capsule)
+                        .foregroundStyle(isIncome == income ? .white : K.ink)
+                        .background {
+                            if isIncome == income {
+                                Capsule().fill(K.ink).matchedGeometryEffect(id: "type", in: ns)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(5)
+        .kukiCard(radius: 30)
+    }
+
+    private var categories: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Category.expenses, id: \.self) { c in
+                    let selected = category == c
+                    Button { category = c } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: c.icon)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(K.inkDeep)
+                                .frame(width: 30, height: 30)
+                                .background(c.color, in: .rect(cornerRadius: 10))
+                            Text(c.name).font(.kuki(15))
+                        }
+                        .padding(.leading, 6)
+                        .padding(.trailing, 14)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(selected ? .white : K.ink)
+                        .background(selected ? K.ink : .white, in: .capsule)
+                        .overlay(Capsule().stroke(selected ? K.ink : K.line, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 4)
+        }
+        .padding(.horizontal, -20)
+        .sensoryFeedback(.selection, trigger: category)
+    }
+
+    private var keypad: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            ForEach(keys, id: \.self) { k in
+                Button { press(k) } label: {
+                    Group {
+                        if k == "⌫" { Image(systemName: "delete.left.fill") } else { Text(k) }
+                    }
+                    .font(.kuki(26))
+                    .foregroundStyle(K.ink)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(KeyStyle())
+                .accessibilityLabel(k == "⌫" ? "Borrar" : k)
+            }
+        }
+    }
+
+    private func press(_ k: String) {
+        if k == "⌫" { digits = String(digits.dropLast()); return }
+        if digits.isEmpty && k.hasPrefix("0") { return } // sin ceros a la izquierda
+        if digits.count + k.count > 10 { return }        // tope: 9.999.999.999
+        digits += k
+    }
+
+    private func save() {
+        let c: Category = isIncome ? .income : category
+        let title = note.trimmingCharacters(in: .whitespaces)
+        context.insert(Movement(title: title.isEmpty ? c.name : title,
+                                category: c,
+                                amount: isIncome ? amount : -amount))
+        dismiss()
+    }
+}
+
+#Preview {
+    AddExpenseView().modelContainer(for: Movement.self, inMemory: true)
+}
