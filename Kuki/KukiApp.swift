@@ -80,6 +80,7 @@ struct RootView: View {
                 tab = 0
                 showAdd = true
             }
+            if now == .active { Task { await Pro.refresh() } }
             if now == .background { Store.didChange() }
         }
     }

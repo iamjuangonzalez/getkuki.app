@@ -179,11 +179,26 @@ enum Pro {
     /// Compra vigente firmada por Apple, para que el servidor la verifique.
     static func signedTransaction() async -> String? {
         for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, products.contains(t.productID), t.revocationDate == nil {
+            if case .verified(let t) = result, isActive(t) { return result.jwsRepresentation }
+        }
+        // Respaldo: justo después de comprar, currentEntitlements puede tardar en actualizarse
+        for id in products {
+            if let result = await Transaction.latest(for: id), case .verified(let t) = result, isActive(t) {
                 return result.jwsRepresentation
             }
         }
         return nil
+    }
+
+    static func isActive(_ t: StoreKit.Transaction) -> Bool {
+        products.contains(t.productID) && t.revocationDate == nil && (t.expirationDate ?? .distantFuture) > .now
+    }
+
+    /// Llamar con la compra que Apple acaba de confirmar: activa PRO sin esperar a que se actualicen las listas.
+    static func didPurchase(_ result: VerificationResult<StoreKit.Transaction>) async {
+        guard case .verified(let t) = result else { return }
+        await t.finish()
+        if isActive(t) { Store.defaults.set(true, forKey: "isPro") }
     }
 
     /// Actualiza isPro en el App Group (lo leen la app, el chat y los widgets).

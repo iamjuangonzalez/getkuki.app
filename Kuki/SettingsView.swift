@@ -656,9 +656,11 @@ struct ProView: View {
         .tint(K.button)
         .containerBackground(K.bg, for: .subscriptionStoreFullHeight)
         .onInAppPurchaseCompletion { _, result in
-            if case .success(.success(_)) = result {
-                Task { await Pro.refresh() }
-                dismiss()
+            if case .success(.success(let verification)) = result {
+                Task {
+                    await Pro.didPurchase(verification)
+                    dismiss()
+                }
             }
         }
     }
