@@ -187,6 +187,13 @@ enum Pro {
                 return result.jwsRepresentation
             }
         }
+        // Último recurso: el estado del grupo de suscripción según el servidor de Apple
+        if let product = try? await Product.products(for: products).first,
+           let statuses = try? await product.subscription?.status {
+            for s in statuses where s.state == .subscribed || s.state == .inGracePeriod {
+                if case .verified(let t) = s.transaction, isActive(t) { return s.transaction.jwsRepresentation }
+            }
+        }
         return nil
     }
 

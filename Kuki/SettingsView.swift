@@ -667,7 +667,16 @@ struct PurchaseDiagnostics: View {
                     .kukiCard(radius: 18)
             }
             HStack(spacing: 10) {
-                Button("Restaurar compras") { Task { busy = true; try? await AppStore.sync(); await run(); busy = false } }
+                Button("Restaurar compras") {
+                    Task {
+                        busy = true
+                        var note = "Restaurar: OK"
+                        do { try await AppStore.sync() } catch { note = "Restaurar: ERROR \(error.localizedDescription) (\(String(describing: error)))" }
+                        await run()
+                        lines.insert(note, at: 0)
+                        busy = false
+                    }
+                }
                     .buttonStyle(PrimaryButton())
                 Button { UIPasteboard.general.string = lines.joined(separator: "\n") } label: {
                     Image(systemName: "doc.on.doc").font(.system(size: 18, weight: .bold))
@@ -711,6 +720,37 @@ struct PurchaseDiagnostics: View {
             else { out.append("  \(id): ninguna") }
         }
         out.append("")
+        out.append("Estado de la suscripción (servidor de Apple):")
+        if let product = try? await Product.products(for: Pro.products).first {
+            do {
+                let statuses = try await product.subscription?.status ?? []
+                if statuses.isEmpty { out.append("  (sin estados)") }
+                for s in statuses {
+                    let state: String = switch s.state {
+                    case .subscribed: "suscrito"
+                    case .expired: "vencida"
+                    case .inBillingRetryPeriod: "reintento de cobro"
+                    case .inGracePeriod: "periodo de gracia"
+                    case .revoked: "revocada"
+                    default: "otro (\(s.state.rawValue))"
+                    }
+                    out.append("  estado: \(state)")
+                    out.append("    " + describe(s.transaction))
+                }
+            } catch {
+                out.append("  ERROR: \(error.localizedDescription)")
+            }
+        } else {
+            out.append("  (no se pudo cargar ningún producto)")
+        }
+        var all = 0
+        for await _ in Transaction.all { all += 1 }
+        out.append("Transaction.all: \(all)")
+        var unfinished = 0
+        for await _ in Transaction.unfinished { unfinished += 1 }
+        out.append("Transaction.unfinished: \(unfinished)")
+        out.append("")
+        out.append("Bundle: \(Bundle.main.bundleIdentifier ?? "?") · build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")")
         out.append("JWS para el servidor: \(await Pro.signedTransaction() == nil ? "NO" : "sí")")
         lines = out
     }
