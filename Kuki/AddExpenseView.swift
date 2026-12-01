@@ -6,7 +6,11 @@ struct AddExpenseView: View {
     @Environment(\.modelContext) private var context
     @Namespace private var ns
 
+    #if DEBUG
+    @State private var digits = Demo.on ? "18000" : "" // lo que se ha tecleado, sin formato
+    #else
     @State private var digits = "" // lo que se ha tecleado, sin formato
+    #endif
     @State private var isIncome = false
     @State private var category: Category = .food
     @State private var custom: CustomCategory?

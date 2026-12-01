@@ -12,6 +12,12 @@ final class KukiChat {
     }
 
     private(set) var items: [Item] = []
+
+    init() {
+        #if DEBUG
+        if Demo.on { items = Demo.chat; remaining = 12 }
+        #endif
+    }
     private(set) var busy = false
     /// Mensajes que quedan hoy en el plan gratis; nil si es PRO o aún no se sabe.
     private(set) var remaining: Int?

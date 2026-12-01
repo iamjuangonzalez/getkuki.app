@@ -15,6 +15,7 @@
 		1FEA476455F90993D93198CA /* Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D84CD776139F19A959086C /* Auth.swift */; };
 		36535180D121C26524E4BF8D /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
 		3B6A3EEA85EB15E7B42B2E11 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
+		3FDAC998A31E6CBA17EB30AE /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF10945D288AFCB01F85D203 /* Demo.swift */; };
 		4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01D38671561281B543998ED8 /* ChatView.swift */; };
 		47135EDCA71172AE459E5551 /* KukiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 326F59C810E5003F97936E89 /* KukiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5C5987E1CCDE11410B63766B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AD56B380426983891CFDC69 /* LoginView.swift */; };
@@ -94,6 +95,7 @@
 		B9622E7F2708604AE7289191 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		BB9E9726C3B6C2080C03C9DC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C2E54D06DD1469EEF16FC04C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		EF10945D288AFCB01F85D203 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
 		F884769992A94199F70228F9 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		F8B621C77AEF74E44B50BB34 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		FE2CBD94B650BBB6E2CF8EB9 /* KukiWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KukiWidgets.entitlements; sourceTree = "<group>"; };
@@ -121,6 +123,7 @@
 				1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */,
 				88D84CD776139F19A959086C /* Auth.swift */,
 				01D38671561281B543998ED8 /* ChatView.swift */,
+				EF10945D288AFCB01F85D203 /* Demo.swift */,
 				C2E54D06DD1469EEF16FC04C /* HomeView.swift */,
 				BB9E9726C3B6C2080C03C9DC /* Info.plist */,
 				1258555E1CD1D2694571FFE9 /* Kuki.entitlements */,
@@ -328,6 +331,7 @@
 				0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */,
 				1FEA476455F90993D93198CA /* Auth.swift in Sources */,
 				4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */,
+				3FDAC998A31E6CBA17EB30AE /* Demo.swift in Sources */,
 				90323EF2B6A734E5BCF92F37 /* HomeView.swift in Sources */,
 				36535180D121C26524E4BF8D /* Intents.swift in Sources */,
 				7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */,

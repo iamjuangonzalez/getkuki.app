@@ -105,7 +105,7 @@ struct HomeView: View {
                 }
                 KukiProgress(value: lvl.progress)
                     .animation(.spring, value: lvl.progress)
-                Text(lvl.next.map { "\(lvl.missing) registros más para Nivel \(lvl.number + 1) · \($0)" } ?? "¡Nivel máximo! 🏆")
+                Text(lvl.next.map { "\(lvl.missing) \(lvl.missing == 1 ? "registro" : "registros") más para Nivel \(lvl.number + 1) · \($0)" } ?? "¡Nivel máximo! 🏆")
                     .font(.kuki(13, .medium))
                     .foregroundStyle(K.muted)
             }

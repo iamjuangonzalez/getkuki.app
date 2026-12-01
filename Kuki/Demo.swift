@@ -1,0 +1,62 @@
+#if DEBUG
+import SwiftUI
+import SwiftData
+
+/// Modo demo para capturas de la App Store. Solo existe en builds de desarrollo.
+/// Uso: xcrun simctl launch <sim> co.kuki.app -demo 1 -tab 0 [-add 1]
+enum Demo {
+    static let on = UserDefaults.standard.bool(forKey: "demo")
+    static var tab: Int { UserDefaults.standard.integer(forKey: "tab") }
+    static var openAdd: Bool { UserDefaults.standard.bool(forKey: "add") }
+
+    /// Base de datos en memoria con un mes creíble; no toca los datos reales.
+    static let container: ModelContainer = {
+        let c = try! ModelContainer(for: Movement.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let ctx = ModelContext(c)
+        let cal = Calendar.current
+        func ago(_ days: Int, _ hour: Int) -> Date {
+            cal.date(bySettingHour: hour, minute: 12, second: 0, of: cal.date(byAdding: .day, value: -days, to: .now)!)!
+        }
+        // Todo en el mes actual (horas de hoy) para que "Te quedan" se vea realista sin importar la fecha
+        let today = { (h: Int, m: Int) in cal.date(bySettingHour: h, minute: m, second: 0, of: .now)! }
+        let items: [(String, Category, Int, Date, String, String)] = [
+            ("Café", .food, -6_500, today(9, 40), "applepay", "Nequi"),
+            ("Uber", .transport, -14_200, today(9, 5), "sms", "Visa"),
+            ("Almuerzo", .food, -22_000, today(8, 50), "manual", "Efectivo"),
+            ("Netflix", .subscriptions, -26_900, today(8, 30), "sms", "Visa"),
+            ("Rappi", .food, -38_400, today(8, 10), "applepay", "Nequi"),
+            ("Gasolina", .transport, -90_000, today(7, 50), "sms", "Visa"),
+            ("Cine", .fun, -32_000, today(7, 30), "siri", ""),
+            ("Mercado", .food, -184_300, today(7, 10), "applepay", "Visa"),
+            ("Droguería", .health, -41_700, today(6, 50), "manual", "Efectivo"),
+            ("Arriendo", .home, -1_200_000, today(6, 30), "manual", "Visa"),
+            ("Salario", .income, 4_200_000, today(6, 0), "sms", "Visa"),
+        ]
+        for i in items {
+            ctx.insert(Movement(title: i.0, category: i.1, amount: i.2, date: i.3, source: i.4, paymentMethod: i.5))
+        }
+        // Racha de 12 días y nivel 3 (unos 25 registros en días anteriores)
+        for d in 1..<26 { ctx.insert(Movement(title: "Tinto", category: .food, amount: -3_000, date: ago(d, 10), source: "widget")) }
+        try? ctx.save()
+        return c
+    }()
+
+    static func prepare() {
+        let d = Store.defaults
+        d.set(true, forKey: "onboarded")
+        d.set(2_500_000, forKey: "budget")
+        d.set("COP", forKey: "currency")
+        d.set("🐷", forKey: "pet")
+        d.set("light", forKey: "appearance")
+        d.set(["Efectivo", "Nequi", "Visa"], forKey: "paymentMethods")
+    }
+
+    static let chat: [KukiChat.Item] = [
+        .init(kind: .user, text: "¿Cuánto llevo en comida este mes?"),
+        .init(kind: .kuki, text: "Este mes llevas **$251.200** en comida 🍽️. El mercado fue lo más grande ($184.300). Si bajas un par de domicilios, te ahorras unos $70.000 al mes."),
+        .init(kind: .user, text: "Anota 18 mil de almuerzo"),
+        .init(kind: .action, text: "✓ Anoté Almuerzo · -$18.000"),
+        .init(kind: .kuki, text: "¡Listo! Te quedan **$826.000** este mes, unos $26.600 al día. Vas muy bien 🐷"),
+    ]
+}
+#endif

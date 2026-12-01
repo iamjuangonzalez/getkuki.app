@@ -5,7 +5,14 @@ import SwiftData
 struct KukiApp: App {
     var body: some Scene {
         WindowGroup { AppGate() }
-            .modelContainer(Store.container)
+            .modelContainer(container)
+    }
+
+    private var container: ModelContainer {
+        #if DEBUG
+        if Demo.on { Demo.prepare(); return Demo.container }
+        #endif
+        return Store.container
     }
 }
 
@@ -29,7 +36,12 @@ struct AppGate: View {
         .animation(.snappy, value: onboarded)
         .animation(.snappy, value: auth.signedIn)
         .environment(auth)
-        .task { await Pro.refresh() }
+        .task {
+            #if DEBUG
+            if Demo.on { auth.devSignIn(); return }
+            #endif
+            await Pro.refresh()
+        }
         .task { await Pro.listen() }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
     }
@@ -38,6 +50,11 @@ struct AppGate: View {
 struct RootView: View {
     @State private var tab = 0
     @State private var showAdd = false
+    #if DEBUG
+    init() {
+        if Demo.on { _tab = State(initialValue: Demo.tab); _showAdd = State(initialValue: Demo.openAdd) }
+    }
+    #endif
     @Namespace private var ns
     @Environment(\.scenePhase) private var phase
     @State private var keyboardUp = false
