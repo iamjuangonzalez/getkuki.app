@@ -1,5 +1,5 @@
 // Arma las capturas de la App Store (1320x2868): título arriba + pantalla.
-// Uso: swiftc -O frame.swift -o frame && ./frame <carpeta brand/appstore>
+// Uso: swiftc -O frame.swift -o frame && ./frame <carpeta brand/appstore> [ancho alto carpetaSalida]
 import AppKit
 import CoreText
 
@@ -25,7 +25,10 @@ let slides = [
     Slide(file: "5-ajustes", line1: "Elige a tu", line2: "compañero", bg: hex(0xFBF4EA), fg: ink),
 ]
 
-let W: CGFloat = 1320, H: CGFloat = 2868
+let args = CommandLine.arguments
+let W: CGFloat = args.count > 3 ? CGFloat(Double(args[2])!) : 1320
+let H: CGFloat = args.count > 3 ? CGFloat(Double(args[3])!) : 2868
+let outDir = args.count > 4 ? args[4] : base
 for s in slides {
     let shot = NSImage(contentsOfFile: "\(base)/raw/\(s.file).png")!
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(W), pixelsHigh: Int(H), bitsPerSample: 8,
@@ -36,7 +39,7 @@ for s in slides {
     s.bg.setFill(); NSRect(x: 0, y: 0, width: W, height: H).fill()
 
     // Títulos (coordenadas con origen abajo-izquierda)
-    let f = nunito(118)
+    let f = nunito(118 * W / 1320)
     let p = NSMutableParagraphStyle(); p.alignment = .center
     let a1: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: s.fg, .paragraphStyle: p]
     NSAttributedString(string: s.line1, attributes: a1).draw(in: NSRect(x: 40, y: H - 330, width: W - 80, height: 170))
@@ -62,6 +65,6 @@ for s in slides {
     NSGraphicsContext.restoreGraphicsState()
 
     NSGraphicsContext.restoreGraphicsState()
-    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(base)/\(s.file).png"))
+    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(outDir)/\(s.file).png"))
     print("ok \(s.file)")
 }
