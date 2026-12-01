@@ -788,6 +788,8 @@ struct ProView: View {
         .subscriptionStoreControlStyle(.prominentPicker)
         .storeButton(.visible, for: .restorePurchases)
         .storeButton(.visible, for: .cancellation)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!, for: .termsOfService)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://getkuki.app/privacidad/")!, for: .privacyPolicy)
         .tint(K.button)
         .containerBackground(K.bg, for: .subscriptionStoreFullHeight)
         .onInAppPurchaseCompletion { _, result in

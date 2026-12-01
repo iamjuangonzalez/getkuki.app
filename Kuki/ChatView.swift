@@ -7,6 +7,9 @@ struct ChatView: View {
     @State private var draft = ""
     @FocusState private var focused: Bool
     @State private var showPro = false
+    @AppStorage("aiConsent", store: Store.defaults) private var aiConsent = false
+    @State private var askConsent = false
+    @State private var pending = ""
     @State private var keyboardUp = false
 
     private let suggestions = ["¿Cuánto gasté esta semana?", "Anota 20 mil de almuerzo",
@@ -31,6 +34,14 @@ struct ChatView: View {
         }
         .background(K.bg)
         .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: $askConsent) {
+            AIConsentView {
+                aiConsent = true
+                askConsent = false
+                submit(pending)
+            }
+            .presentationDetents([.medium, .large])
+        }
         // Con teclado físico iOS igual "muestra" una barrita pequeña: solo cuenta si ocupa espacio de verdad
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
@@ -69,8 +80,8 @@ struct ChatView: View {
     }
 
     private var subtitle: String {
-        if Store.isPro { return "Tu asistente de plata · PRO" }
-        guard let r = chat.remaining else { return "Tu asistente de plata" }
+        if Store.isPro { return "Asistente con IA · PRO" }
+        guard let r = chat.remaining else { return "Asistente con IA" }
         return r == 1 ? "Te queda 1 mensaje hoy" : "Te quedan \(r) mensajes hoy"
     }
 
@@ -95,7 +106,7 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                 }
             }
-            Text("Kuki envía tu pregunta y un resumen de tu mes para responder. No guardamos tus conversaciones.")
+            Text("Kuki es una IA: envía tu pregunta y un resumen de tu mes a OpenAI para responder. No guardamos tus conversaciones.")
                 .font(.kuki(12, .medium))
                 .foregroundStyle(K.muted)
         }
@@ -193,6 +204,8 @@ struct ChatView: View {
 
     private func submit(_ text: String) {
         guard !chat.busy, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        // Antes de que algo salga del iPhone, la persona acepta compartirlo con la IA (guía 5.1.2(i))
+        guard aiConsent else { pending = text; askConsent = true; return }
         draft = ""
         Task { await chat.send(text, context: context) }
     }
@@ -200,5 +213,35 @@ struct ChatView: View {
     private func markdown(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
+    }
+}
+
+/// Consentimiento para compartir datos con el asistente de IA. Se muestra una sola vez.
+struct AIConsentView: View {
+    let onAccept: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Kuki ✨ usa inteligencia artificial").font(.kuki(24, .black)).foregroundStyle(K.ink)
+            Text("Para responderte, Kuki envía a nuestro servidor (getkuki.app) y a **OpenAI**:")
+                .font(.kuki(16, .medium)).foregroundStyle(K.ink)
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Tu mensaje", systemImage: "text.bubble.fill")
+                Label("Un resumen de tu mes: presupuesto, totales por categoría y tus últimos movimientos", systemImage: "chart.bar.fill")
+            }
+            .font(.kuki(15, .semibold)).foregroundStyle(K.ink)
+            Text("No guardamos tus conversaciones. Las respuestas las genera una IA y pueden tener errores; no son asesoría financiera profesional.")
+                .font(.kuki(14, .medium)).foregroundStyle(K.muted)
+            Button("Leer la política de privacidad") { openURL(URL(string: "https://getkuki.app/privacidad/")!) }
+                .font(.kuki(14, .bold)).foregroundStyle(K.ink)
+            Spacer(minLength: 0)
+            Button("Acepto y continuar", action: onAccept).buttonStyle(PrimaryButton())
+            Button("Ahora no") { dismiss() }
+                .font(.kuki(15, .semibold)).foregroundStyle(K.muted).frame(maxWidth: .infinity)
+        }
+        .padding(24)
+        .background(K.bg)
     }
 }
