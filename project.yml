@@ -33,7 +33,7 @@ targets:
         com.apple.security.application-groups: [group.co.kuki.app]
         # Iniciar sesión con Apple: descomentar cuando tengas la cuenta de Apple Developer (US$99).
         # Con la cuenta gratuita, este permiso hace fallar la firma.
-        # com.apple.developer.applesignin: [Default]
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.kuki.app
