@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var showPro = false
     @State private var showMethods = false
     @State private var showCategories = false
+    @State private var showDiagnostics = false
     @State private var methodCount = Store.paymentMethods.count
     @State private var guide: Guide?
     @State private var manageSubscription = false
@@ -40,6 +41,12 @@ struct SettingsView: View {
                 appearanceSection
                 automationsSection
                 accountSection
+                if PurchaseDiagnostics.isTestBuild {
+                    Button("Diagnóstico de compras (solo pruebas)") { showDiagnostics = true }
+                        .font(.kuki(13, .semibold))
+                        .foregroundStyle(K.muted)
+                        .frame(maxWidth: .infinity)
+                }
                 Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone 🐷")
                     .font(.kuki(12, .medium))
                     .foregroundStyle(K.muted)
@@ -53,6 +60,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
         .sheet(isPresented: $showCategories) { CategoriesView() }
+        .sheet(isPresented: $showDiagnostics) { PurchaseDiagnostics() }
         .sheet(item: $guide) { GuideView(guide: $0) }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
         .task {
@@ -628,6 +636,93 @@ struct CategoriesView: View {
         withAnimation { customs.append(CustomCategory(name: String(clean.prefix(24)), emoji: emoji)) }
         name = ""
         typing = false
+    }
+}
+
+// MARK: - Diagnóstico de compras (solo TestFlight / Xcode)
+
+/// Muestra lo que Apple le responde a la app. No aparece en la versión de la App Store.
+struct PurchaseDiagnostics: View {
+    static var isTestBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
+    @State private var lines: [String] = ["Cargando…"]
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SheetHeader(title: "Diagnóstico")
+            ScrollView {
+                Text(lines.joined(separator: "\n"))
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(K.ink)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .kukiCard(radius: 18)
+            }
+            HStack(spacing: 10) {
+                Button("Restaurar compras") { Task { busy = true; try? await AppStore.sync(); await run(); busy = false } }
+                    .buttonStyle(PrimaryButton())
+                Button { UIPasteboard.general.string = lines.joined(separator: "\n") } label: {
+                    Image(systemName: "doc.on.doc").font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(K.onButton).frame(width: 60, height: 60).background(K.button, in: .circle)
+                }
+                .accessibilityLabel("Copiar")
+            }
+            .disabled(busy)
+        }
+        .padding(20)
+        .background(K.bg)
+        .task { await run() }
+    }
+
+    private func run() async {
+        var out: [String] = []
+        out.append("Recibo: \(Bundle.main.appStoreReceiptURL?.lastPathComponent ?? "ninguno")")
+        out.append("País de la tienda: \(await Storefront.current?.countryCode ?? "?")")
+        out.append("isPro guardado: \(Store.isPro)")
+        out.append("")
+        do {
+            let products = try await Product.products(for: Pro.products)
+            out.append("Productos que entrega Apple (\(products.count) de \(Pro.products.count)):")
+            for p in products { out.append("  ✓ \(p.id) · \(p.displayPrice) · \(p.displayName)") }
+            for id in Pro.products where !products.contains(where: { $0.id == id }) { out.append("  ✗ \(id) NO llegó") }
+        } catch {
+            out.append("Error cargando productos: \(error.localizedDescription)")
+        }
+        out.append("")
+        out.append("currentEntitlements:")
+        var any = false
+        for await r in Transaction.currentEntitlements {
+            any = true
+            out.append("  " + describe(r))
+        }
+        if !any { out.append("  (vacío)") }
+        out.append("")
+        out.append("Última transacción por producto:")
+        for id in Pro.products {
+            if let r = await Transaction.latest(for: id) { out.append("  " + describe(r)) }
+            else { out.append("  \(id): ninguna") }
+        }
+        out.append("")
+        out.append("JWS para el servidor: \(await Pro.signedTransaction() == nil ? "NO" : "sí")")
+        lines = out
+    }
+
+    private func describe(_ r: VerificationResult<StoreKit.Transaction>) -> String {
+        switch r {
+        case .verified(let t):
+            let exp = t.expirationDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "sin fecha"
+            return "✓ \(t.productID) · vence \(exp) · revocada: \(t.revocationDate != nil) · entorno: \(t.environment.rawValue)"
+        case .unverified(let t, let e):
+            return "⚠️ NO verificada \(t.productID): \(e.localizedDescription)"
+        }
     }
 }
 
