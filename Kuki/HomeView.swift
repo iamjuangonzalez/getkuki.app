@@ -2,7 +2,11 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
-    @Binding var tab: Int
+    #if DEBUG
+    @State private var showAll = Demo.on && Demo.openAll
+    #else
+    @State private var showAll = false
+    #endif
     @Binding var showAdd: Bool
     // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
@@ -25,6 +29,11 @@ struct HomeView: View {
         }
         .background(K.bg)
         .sheet(isPresented: $showAdd) { AddExpenseView() }
+        .sheet(isPresented: $showAll) {
+            MovementsView()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         .sensoryFeedback(.success, trigger: movements.count)
     }
 
@@ -121,7 +130,7 @@ struct HomeView: View {
                 Text("Últimos movimientos").font(.kuki(20, .heavy))
                 Spacer()
                 if !movements.isEmpty {
-                    Button("Ver todo") { withAnimation(.spring(duration: 0.3)) { tab = 1 } }
+                    Button("Ver todo") { showAll = true }
                         .font(.kuki(15))
                 }
             }

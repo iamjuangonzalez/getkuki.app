@@ -3,11 +3,13 @@ import SwiftUI
 import SwiftData
 
 /// Modo demo para capturas de la App Store. Solo existe en builds de desarrollo.
-/// Uso: xcrun simctl launch <sim> co.kuki.app -demo 1 -tab 0 [-add 1]
+/// Uso: xcrun simctl launch <sim> co.kuki.app -demo 1 -tab 0 [-add 1] [-all 1]
+/// Pestañas: 0 Inicio · 1 Kuki · 2 Metas · 3 Más
 enum Demo {
     static let on = UserDefaults.standard.bool(forKey: "demo")
     static var tab: Int { UserDefaults.standard.integer(forKey: "tab") }
     static var openAdd: Bool { UserDefaults.standard.bool(forKey: "add") }
+    static var openAll: Bool { UserDefaults.standard.bool(forKey: "all") }
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {

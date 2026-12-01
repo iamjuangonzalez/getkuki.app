@@ -58,16 +58,16 @@ struct RootView: View {
     @Namespace private var ns
     @Environment(\.scenePhase) private var phase
     @State private var keyboardUp = false
-    private let tabs = [("Inicio", "house.fill"), ("Movimientos", "list.bullet"),
-                        ("Kuki", "sparkles"), ("Más", "ellipsis")]
+    private let tabs = [("Inicio", "house.fill"), ("Kuki", "sparkles"),
+                        ("Metas", "target"), ("Más", "ellipsis")]
 
     var body: some View {
         ZStack(alignment: .bottom) {
             switch tab {
-            case 0: HomeView(tab: $tab, showAdd: $showAdd)
-            case 1: MovementsView()
+            case 1: ChatView()
+            case 2: GoalsPlaceholder()
             case 3: SettingsView()
-            default: ChatView()
+            default: HomeView(showAdd: $showAdd)
             }
 
             VStack(spacing: 10) {
