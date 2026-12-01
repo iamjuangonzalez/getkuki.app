@@ -14,7 +14,7 @@ Kuki Finanzas
 Tus gastos en orden, sin lío
 ```
 
-## Texto promocional (152/170)
+## Texto promocional (140/170)
 Se puede cambiar en cualquier momento sin enviar una versión nueva.
 ```
 Kuki anota tus gastos desde Apple Pay, los SMS de tu banco y Siri. Mira cuánto te queda cada día y pregúntale lo que quieras a tu asistente.
