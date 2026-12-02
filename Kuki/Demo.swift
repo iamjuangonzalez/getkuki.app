@@ -10,6 +10,7 @@ enum Demo {
     static var tab: Int { UserDefaults.standard.integer(forKey: "tab") }
     static var openAdd: Bool { UserDefaults.standard.bool(forKey: "add") }
     static var openAll: Bool { UserDefaults.standard.bool(forKey: "all") }
+    static var openStats: Bool { UserDefaults.standard.bool(forKey: "stats") }
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {
@@ -36,6 +37,17 @@ enum Demo {
         ]
         for i in items {
             ctx.insert(Movement(title: i.0, category: i.1, amount: i.2, date: i.3, source: i.4, paymentMethod: i.5))
+        }
+        // Meses anteriores para la tendencia de 6 meses y la comparación
+        let past: [(Int, Int, Int)] = [(1, 3_950_000, 3_420_000), (2, 3_800_000, 3_610_000), (3, 4_100_000, 3_150_000),
+                                       (4, 3_900_000, 3_700_000), (5, 3_700_000, 3_380_000)]
+        for (back, inc, out) in past {
+            let d = cal.date(byAdding: .month, value: -back, to: .now)!
+            ctx.insert(Movement(title: "Salario", category: .income, amount: inc, date: d, source: "sms"))
+            ctx.insert(Movement(title: "Arriendo", category: .home, amount: -1_200_000, date: d))
+            ctx.insert(Movement(title: "Mercado", category: .food, amount: -(out - 1_200_000) / 2, date: d))
+            ctx.insert(Movement(title: "Transporte", category: .transport, amount: -(out - 1_200_000) / 4, date: d))
+            ctx.insert(Movement(title: "Salidas", category: .fun, amount: -(out - 1_200_000) / 4, date: d))
         }
         // Racha de 12 días y nivel 3 (unos 25 registros en días anteriores)
         for d in 1..<26 { ctx.insert(Movement(title: "Tinto", category: .food, amount: -3_000, date: ago(d, 10), source: "widget")) }

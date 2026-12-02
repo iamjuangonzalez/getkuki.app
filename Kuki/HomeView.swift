@@ -4,9 +4,12 @@ import SwiftData
 struct HomeView: View {
     #if DEBUG
     @State private var showAll = Demo.on && Demo.openAll
+    @State private var showStats = Demo.on && Demo.openStats
     #else
     @State private var showAll = false
+    @State private var showStats = false
     #endif
+    @Namespace private var zoom
     @Binding var showAdd: Bool
     // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
@@ -29,6 +32,9 @@ struct HomeView: View {
         }
         .background(K.bg)
         .sheet(isPresented: $showAdd) { AddExpenseView() }
+        .fullScreenCover(isPresented: $showStats) {
+            AnalyticsView().navigationTransition(.zoom(sourceID: "stats", in: zoom))
+        }
         .sheet(isPresented: $showAll) {
             MovementsView()
                 .presentationDetents([.large])
@@ -70,7 +76,22 @@ struct HomeView: View {
                     .padding(.top, 4)
             }
             Spacer(minLength: 0)
-            Mascot()
+            // Tocar al compañero abre el análisis, que crece desde él
+            Button { showStats = true } label: {
+                Mascot()
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "chart.pie.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(K.inkDeep)
+                            .frame(width: 30, height: 30)
+                            .background(K.yellow, in: .circle)
+                            .overlay(Circle().stroke(K.mint, lineWidth: 3))
+                    }
+            }
+            .buttonStyle(.plain)
+            .matchedTransitionSource(id: "stats", in: zoom)
+            .accessibilityLabel("Ver análisis de tu mes")
+            .sensoryFeedback(.impact(weight: .medium), trigger: showStats)
         }
         .foregroundStyle(K.inkDeep)
         .padding(24)
