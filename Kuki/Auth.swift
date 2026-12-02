@@ -59,6 +59,7 @@ final class Auth {
     func deleteAccount(context: ModelContext) {
         try? context.delete(model: Movement.self)
         try? context.delete(model: Goal.self)
+        try? context.delete(model: FixedExpense.self)
         try? context.save()
         Store.defaults.removePersistentDomain(forName: Store.group)
         Store.defaults.set(false, forKey: "onboarded")

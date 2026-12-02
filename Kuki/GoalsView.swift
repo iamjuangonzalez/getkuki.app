@@ -5,6 +5,7 @@ import SwiftData
 
 struct GoalsView: View {
     @Query(sort: \Goal.createdAt) private var goals: [Goal]
+    @Query private var fixed: [FixedExpense]
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
     @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
@@ -77,7 +78,7 @@ struct GoalsView: View {
 
     private var plan: Planner.Plan {
         let limit = Stats.month(movements, budget: budget).limit
-        let surplus = limit - Insights.projectedSpend(movements)
+        let surplus = limit - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements))
         return Planner.plan(goals: goals.map { state($0) }, surplus: surplus)
     }
 

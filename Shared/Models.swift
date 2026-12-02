@@ -84,6 +84,7 @@ final class Movement {
         case "sms": "SMS"
         case "widget": "Widget"
         case "kuki": "Kuki"
+        case "fixed": "Gasto fijo"
         default: nil
         }
     }
@@ -282,5 +283,107 @@ final class Goal {
 
     func progress(_ movements: [Movement]) -> Int {
         initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
+    }
+}
+
+// MARK: - Gastos fijos
+
+/// Algo que se cobra cada mes o cada año: suscripciones (Netflix, Claude…) o servicios del hogar (arriendo, luz…).
+@Model
+final class FixedExpense {
+    enum Kind: String, Codable, CaseIterable { case subscription, home }
+    enum Cycle: String, Codable { case monthly, yearly }
+
+    var uid: String = UUID().uuidString
+    var kind: Kind = Kind.home
+    var name: String = ""
+    var amount: Int = 0
+    var cycle: Cycle = Cycle.monthly
+    var day: Int = 1          // día del mes en que se cobra
+    var month: Int = 1        // solo anual: mes del cobro
+    var icon: String = "repeat"
+    var hex: Int = 0xE8DFD2
+    var paymentMethod: String = ""
+    var cancelURL: String = ""
+    var createdAt: Date = Date.now
+    /// Último cobro que la persona ya resolvió (lo anotó o dijo que no se cobró), para no volver a preguntar.
+    var lastPaidDue: Date?
+
+    init(kind: Kind, name: String, amount: Int, day: Int, icon: String, hex: Int, cancelURL: String = "") {
+        self.kind = kind
+        self.name = name
+        self.amount = amount
+        self.day = day
+        self.icon = icon
+        self.hex = hex
+        self.cancelURL = cancelURL
+    }
+
+    var color: Color { Color(hex: UInt(hex)) }
+    var category: Category { kind == .subscription ? .subscriptions : .home }
+    /// Lo que pesa en un mes (los anuales se reparten en 12).
+    var perMonth: Int { cycle == .monthly ? amount : amount / 12 }
+    func nextDue(after now: Date = .now, cal: Calendar = .current) -> Date {
+        Self.nextDue(cycle: cycle, day: day, month: month, after: now, cal: cal)
+    }
+
+    /// Cobro más reciente que ya llegó (hoy incluido).
+    func lastDue(onOrBefore now: Date = .now, cal: Calendar = .current) -> Date {
+        let today = cal.startOfDay(for: now)
+        let back = cal.date(byAdding: .day, value: -1, to: cal.date(byAdding: cycle == .monthly ? .month : .year, value: -1, to: today)!)!
+        var d = nextDue(after: back, cal: cal)
+        while true {
+            let n = nextDue(after: cal.date(byAdding: .day, value: 1, to: d)!, cal: cal)
+            if n > today { return d }
+            d = n
+        }
+    }
+
+    /// Cobro de los últimos 5 días que aún no está anotado ni resuelto.
+    func pendingDue(_ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Date? {
+        let due = lastDue(onOrBefore: now, cal: cal)
+        guard (cal.dateComponents([.day], from: due, to: cal.startOfDay(for: now)).day ?? 99) <= 5,
+              lastPaidDue.map({ cal.isDate($0, inSameDayAs: due) }) != true else { return nil }
+        return isLogged(due, movements, cal: cal) ? nil : due
+    }
+
+    /// ¿Ya hay un gasto con este nombre desde 7 días antes del cobro? (pagó antes, llegó por SMS o Apple Pay)
+    func isLogged(_ due: Date, _ movements: [Movement], cal: Calendar = .current) -> Bool {
+        let name = self.name.lowercased()
+        let from = cal.date(byAdding: .day, value: -7, to: cal.startOfDay(for: due))!
+        return movements.contains { m in
+            let t = m.title.lowercased()
+            return m.amount < 0 && m.date >= from && !t.isEmpty && (t.contains(name) || name.contains(t))
+        }
+    }
+
+    /// Lo que falta por cobrar este mes: cobros que vienen y cobros recientes sin anotar.
+    static func stillToPay(_ items: [FixedExpense], _ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Int {
+        let today = cal.startOfDay(for: now)
+        return items.reduce(0) { sum, f in
+            let next = f.nextDue(after: now, cal: cal)
+            let coming = next > today && cal.isDate(next, equalTo: now, toGranularity: .month) && !f.isLogged(next, movements, cal: cal)
+            let pending = f.pendingDue(movements, now: now, cal: cal).map { cal.isDate($0, equalTo: now, toGranularity: .month) } ?? false
+            return sum + (coming || pending ? f.amount : 0)
+        }
+    }
+
+    /// Próxima fecha de cobro desde hoy (hoy incluido). Si el día no existe en el mes (31 en febrero), usa el último.
+    static func nextDue(cycle: Cycle, day: Int, month: Int, after now: Date, cal: Calendar = .current) -> Date {
+        let today = cal.startOfDay(for: now)
+        func date(year: Int, month: Int) -> Date {
+            let first = cal.date(from: DateComponents(year: year, month: month, day: 1))!
+            let last = cal.range(of: .day, in: .month, for: first)!.count
+            return cal.date(from: DateComponents(year: year, month: month, day: min(max(day, 1), last)))!
+        }
+        let y = cal.component(.year, from: today), m = cal.component(.month, from: today)
+        switch cycle {
+        case .monthly:
+            let this = date(year: y, month: m)
+            return this >= today ? this : date(year: m == 12 ? y + 1 : y, month: m == 12 ? 1 : m + 1)
+        case .yearly:
+            let this = date(year: y, month: month)
+            return this >= today ? this : date(year: y + 1, month: month)
+        }
     }
 }

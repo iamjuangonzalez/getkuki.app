@@ -8,7 +8,7 @@ enum Store {
     static let defaults = UserDefaults(suiteName: group) ?? .standard
 
     static let container: ModelContainer = {
-        let schema = Schema([Movement.self, Goal.self])
+        let schema = Schema([Movement.self, Goal.self, FixedExpense.self])
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
             let url = dir.appending(path: "kuki.store")
             migrateLegacyStore(to: url)

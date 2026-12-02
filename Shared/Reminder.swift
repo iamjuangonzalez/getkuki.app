@@ -8,6 +8,7 @@ enum Reminder {
 
     static var dailyOn: Bool { d.object(forKey: "reminderOn") as? Bool ?? true }
     static var budgetAlertsOn: Bool { d.object(forKey: "budgetAlerts") as? Bool ?? true }
+    static var chargeAlertsOn: Bool { d.object(forKey: "chargeAlerts") as? Bool ?? true }
     static var weeklyOn: Bool { d.object(forKey: "weeklySummary") as? Bool ?? true }
     /// Minutos desde medianoche; por defecto 21:00.
     static var minuteOfDay: Int { d.object(forKey: "reminderMinute") as? Int ?? 21 * 60 }
@@ -40,6 +41,37 @@ enum Reminder {
         guard weeklyOn else { return }
         send(id: "weekly", title: "Tu semana con Kuki 🐷", body: "Mira en qué se fue tu plata esta semana.",
              at: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 19, weekday: 1), repeats: true))
+    }
+
+    /// Aviso a las 10 am del día antes de cada cobro fijo (los dos próximos de cada uno).
+    static func scheduleCharges(_ items: [FixedExpense]) {
+        let cal = Calendar.current
+        var plans: [(id: String, title: String, body: String, fire: Date)] = []
+        if chargeAlertsOn {
+            for f in items {
+                var after = Date.now
+                for n in 0..<2 {
+                    let due = f.nextDue(after: after, cal: cal)
+                    after = cal.date(byAdding: .day, value: 1, to: due)!
+                    guard let eve = cal.date(byAdding: .day, value: -1, to: due),
+                          let fire = cal.date(bySettingHour: 10, minute: 0, second: 0, of: eve), fire > .now else { continue }
+                    let body = f.kind == .subscription
+                        ? "\(f.amount.money). ¿La sigues usando? Si no, cancélala desde Kuki."
+                        : "\(f.amount.money)\(f.paymentMethod.isEmpty ? "" : " con \(f.paymentMethod)"). Que no se te pase 🐷"
+                    plans.append(("charge-\(f.uid)-\(n)", "Mañana se cobra \(f.name) 🔔", body, fire))
+                }
+            }
+        }
+        // iOS guarda máximo 64 avisos pendientes; los diarios y el semanal usan 8
+        let next = plans.sorted { $0.fire < $1.fire }.prefix(40)
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("charge-") })
+            for p in next {
+                let when = cal.dateComponents([.year, .month, .day, .hour, .minute], from: p.fire)
+                send(id: p.id, title: p.title, body: p.body, at: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+            }
+        }
     }
 
     /// Avisa una sola vez por mes al llegar al 80% y al 100% del presupuesto.

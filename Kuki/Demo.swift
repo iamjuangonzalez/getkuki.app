@@ -11,10 +11,11 @@ enum Demo {
     static var openAdd: Bool { UserDefaults.standard.bool(forKey: "add") }
     static var openAll: Bool { UserDefaults.standard.bool(forKey: "all") }
     static var openStats: Bool { UserDefaults.standard.bool(forKey: "stats") }
+    static var openFixed: Bool { UserDefaults.standard.bool(forKey: "fixed") }
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {
-        let c = try! ModelContainer(for: Movement.self, Goal.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let c = try! ModelContainer(for: Movement.self, Goal.self, FixedExpense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let ctx = ModelContext(c)
         let cal = Calendar.current
         func ago(_ days: Int, _ hour: Int) -> Date {
@@ -51,6 +52,16 @@ enum Demo {
         }
         // Racha de 12 días y nivel 3 (unos 25 registros en días anteriores)
         for d in 1..<26 { ctx.insert(Movement(title: "Tinto", category: .food, amount: -3_000, date: ago(d, 10), source: "widget")) }
+        // Gastos fijos de ejemplo, con cobros repartidos en los próximos días
+        let day = { (offset: Int) in cal.component(.day, from: cal.date(byAdding: .day, value: offset, to: .now)!) }
+        for (t, amount, offset, method) in [("Arriendo", 1_200_000, 3, "Visa"), ("Netflix", 26_900, 1, "Visa"),
+                                            ("Spotify", 16_900, 9, "Nequi"), ("Claude Pro", 85_000, 0, "Visa"),
+                                            ("Internet", 95_000, 12, ""), ("Luz", 140_000, 18, "")] {
+            let tpl = FixedTemplate.all.first { $0.name == t }!
+            let f = FixedExpense(kind: tpl.kind, name: t, amount: amount, day: day(offset), icon: tpl.icon, hex: tpl.hex, cancelURL: tpl.cancelURL)
+            f.paymentMethod = method
+            ctx.insert(f)
+        }
         // Metas de ejemplo
         let card = Goal(kind: .debt, name: "Tarjeta Visa", emoji: "💳", target: 1_800_000, monthlyPayment: 250_000, interestRate: 28)
         let trip = Goal(kind: .saving, name: "Viaje a Cartagena", emoji: "✈️", target: 2_400_000, initial: 600_000,

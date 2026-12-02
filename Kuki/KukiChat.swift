@@ -254,6 +254,8 @@ enum KukiTools {
         Gastos por categoría este mes: \(byCategory.isEmpty ? "ninguno" : byCategory)
         Metas y deudas:
         \(goalsSummary(context, all))
+        Gastos fijos:
+        \(fixedSummary(context))
         Últimos movimientos:
         \(all.prefix(10).map(line).joined(separator: "\n"))
         """
@@ -270,6 +272,18 @@ enum KukiTools {
             if let d = g.deadline { s += ", fecha \(d.formatted(.dateTime.day().month().year()))" }
             return s
         }.joined(separator: "\n")
+    }
+
+    private static func fixedSummary(_ context: ModelContext) -> String {
+        let items = (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? []
+        guard !items.isEmpty else { return "ninguno" }
+        let total = items.reduce(0) { $0 + $1.perMonth }
+        let subs = items.filter { $0.kind == .subscription }.reduce(0) { $0 + $1.perMonth }
+        let lines = items.sorted { $0.nextDue() < $1.nextDue() }.map { f in
+            let next = f.nextDue().formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
+            return "- \(f.name) (\(f.kind == .subscription ? "suscripción" : "hogar/servicio")): \(f.amount.money) \(f.cycle == .monthly ? "al mes" : "al año"), próximo cobro \(next)"
+        }
+        return (lines + ["Total al mes: \(total.money); en suscripciones: \(subs.money) (\((subs * 12).money) al año)."]).joined(separator: "\n")
     }
 
     private static func line(_ m: Movement) -> String {

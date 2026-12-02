@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("reminderMinute", store: Store.defaults) private var reminderMinute = 21 * 60
     @AppStorage("budgetAlerts", store: Store.defaults) private var budgetAlerts = true
     @AppStorage("weeklySummary", store: Store.defaults) private var weekly = true
+    @AppStorage("chargeAlerts", store: Store.defaults) private var chargeAlerts = true
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
     @AppStorage("pet", store: Store.defaults) private var pet = Pet.pig.rawValue
     @Query private var movements: [Movement]
@@ -18,6 +19,8 @@ struct SettingsView: View {
     @State private var showPro = false
     @State private var showMethods = false
     @State private var showCategories = false
+    @State private var showFixed = Demo.on && Demo.openFixed
+    @Query private var fixed: [FixedExpense]
     @State private var showDiagnostics = false
     @State private var methodCount = Store.paymentMethods.count
     @State private var guide: Guide?
@@ -60,6 +63,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
         .sheet(isPresented: $showCategories) { CategoriesView() }
+        .sheet(isPresented: $showFixed) { FixedExpensesView() }
         .sheet(isPresented: $showDiagnostics) { PurchaseDiagnostics() }
         .sheet(item: $guide) { GuideView(guide: $0) }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
@@ -72,6 +76,7 @@ struct SettingsView: View {
         .onChange(of: reminderOn) { Store.didChange() }
         .onChange(of: reminderMinute) { Store.didChange() }
         .onChange(of: weekly) { Reminder.scheduleWeekly() }
+        .onChange(of: chargeAlerts) { Reminder.scheduleCharges(fixed) }
         .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive) { auth.signOut() }
         } message: {
@@ -234,6 +239,15 @@ struct SettingsView: View {
                 }
             }
             RowDivider()
+            Button { showFixed = true } label: {
+                SettingRow(icon: "repeat", color: Category.subscriptions.color, title: "Gastos fijos") {
+                    Text(fixed.isEmpty ? "Agregar" : "\(fixed.reduce(0) { $0 + $1.perMonth }.money)/mes")
+                        .font(.kuki(14, .medium)).foregroundStyle(K.muted).lineLimit(1)
+                    Chevron()
+                }
+            }
+            .buttonStyle(.plain)
+            RowDivider()
             Button { showCategories = true } label: {
                 SettingRow(icon: "square.grid.2x2.fill", color: Category.fun.color, title: "Categorías") { Chevron() }
             }
@@ -272,6 +286,10 @@ struct SettingsView: View {
             RowDivider()
             SettingRow(icon: "exclamationmark.triangle.fill", color: Category.subscriptions.color, title: "Alertas de presupuesto") {
                 Toggle("Alertas de presupuesto", isOn: $budgetAlerts).labelsHidden().tint(K.mint)
+            }
+            RowDivider()
+            SettingRow(icon: "repeat", color: Category.health.color, title: "Avisos de cobros") {
+                Toggle("Avisos de cobros", isOn: $chargeAlerts).labelsHidden().tint(K.mint)
             }
             RowDivider()
             SettingRow(icon: "calendar", color: Category.transport.color, title: "Resumen semanal") {

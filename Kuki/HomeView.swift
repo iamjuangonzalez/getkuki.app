@@ -13,6 +13,10 @@ struct HomeView: View {
     @Binding var showAdd: Bool
     // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
+    @Query private var fixed: [FixedExpense]
+    @State private var editingFixed: FixedDraft?
+    @State private var showFixed = false
+    @Environment(\.modelContext) private var context
     @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
     private var left: Int { Stats.month(movements, budget: budget).left }
@@ -22,6 +26,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 hero
+                upcoming
                 levelCard
                 Button { showAdd = true } label: { Label("Agregar gasto", systemImage: "plus") }
                     .buttonStyle(PrimaryButton())
@@ -40,7 +45,104 @@ struct HomeView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(item: $editingFixed) { FixedEditor(draft: $0) }
+        .sheet(isPresented: $showFixed) { FixedExpensesView() }
+        .onChange(of: fixed.map { "\($0.uid)\($0.name)\($0.amount)\($0.cycle)\($0.day)\($0.month)" }, initial: true) {
+            Reminder.scheduleCharges(fixed)
+        }
         .sensoryFeedback(.success, trigger: movements.count)
+    }
+
+    /// Cobros sin anotar ("¿Ya se pagó?") y los de los próximos 7 días. Si no hay nada, no ocupa espacio.
+    @ViewBuilder private var upcoming: some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let pending = fixed.compactMap { f in f.pendingDue(movements).map { (f: f, due: $0) } }.sorted { $0.due < $1.due }
+        let soon = fixed
+            .map { (f: $0, days: cal.dateComponents([.day], from: today, to: $0.nextDue()).day ?? 99) }
+            .filter { (1...7).contains($0.days) && !$0.f.isLogged($0.f.nextDue(), movements) }
+            .sorted { $0.days < $1.days }
+        if !pending.isEmpty || !soon.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Próximos cobros").font(.kuki(17, .heavy)).foregroundStyle(K.ink)
+                    Spacer()
+                    Button("Ver todos") { showFixed = true }.font(.kuki(14, .bold)).foregroundStyle(K.muted)
+                }
+                ForEach(pending.prefix(2), id: \.f.uid) { item in paidQuestion(item.f, due: item.due) }
+                if !soon.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(soon, id: \.f.uid) { item in
+                                Button { editingFixed = FixedDraft(item.f) } label: { upcomingChip(item.f, days: item.days) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 2)
+                    }
+                    .padding(.horizontal, -20)
+                }
+            }
+            .animation(.snappy, value: pending.count)
+        }
+    }
+
+    private func paidQuestion(_ f: FixedExpense, due: Date) -> some View {
+        let cal = Calendar.current
+        let when = cal.isDateInToday(due) ? "se cobra hoy" : cal.isDateInYesterday(due) ? "tocaba ayer"
+            : "tocaba el " + due.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "es_CO")))
+        return HStack(spacing: 12) {
+            FixedGlyph(icon: f.icon, size: 15)
+                .frame(width: 38, height: 38).background(f.color, in: .rect(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("¿Ya se pagó \(f.name)?").font(.kuki(15, .heavy)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Text("\(f.amount.money) · \(when)").font(.kuki(13, .semibold)).foregroundStyle(K.muted).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button { resolve(f, due: due, paid: false) } label: {
+                Text("No").font(.kuki(14, .bold)).foregroundStyle(K.ink)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(K.line, in: .capsule)
+            }
+            .accessibilityLabel("No se ha cobrado")
+            Button { resolve(f, due: due, paid: true) } label: {
+                Text("Sí").font(.kuki(14, .bold)).foregroundStyle(K.onButton)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(K.button, in: .capsule)
+            }
+            .accessibilityLabel("Sí, anotar el pago")
+        }
+        .buttonStyle(.plain)
+        .padding(12)
+        .kukiCard(radius: 20)
+    }
+
+    /// Sí: anota el gasto con la fecha del cobro. No: deja de preguntar por ese cobro.
+    private func resolve(_ f: FixedExpense, due: Date, paid: Bool) {
+        if paid {
+            let cal = Calendar.current
+            let date = cal.isDateInToday(due) ? Date.now : cal.date(bySettingHour: 12, minute: 0, second: 0, of: due)!
+            context.insert(Movement(title: f.name, category: f.category, amount: -f.amount, date: date,
+                                    source: "fixed", paymentMethod: f.paymentMethod))
+        }
+        withAnimation(.snappy) { f.lastPaidDue = due }
+        try? context.save()
+        if paid { Store.didChange() }
+    }
+
+    private func upcomingChip(_ f: FixedExpense, days: Int) -> some View {
+        HStack(spacing: 10) {
+            FixedGlyph(icon: f.icon, size: 14)
+                .frame(width: 34, height: 34).background(f.color, in: .rect(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(f.name).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                Text("\(days == 0 ? "Hoy" : days == 1 ? "Mañana" : "En \(days) días") · \(f.amount.money)")
+                    .font(.kuki(13, .semibold)).foregroundStyle(days <= 1 ? K.coral : K.muted).lineLimit(1)
+            }
+        }
+        .padding(.leading, 8).padding(.trailing, 14).padding(.vertical, 8)
+        .kukiCard(radius: 18)
     }
 
     private var header: some View {

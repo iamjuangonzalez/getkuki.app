@@ -43,7 +43,8 @@ enum Insights {
 
     /// Gasto proyectado a fin de mes: lo gastado + ritmo diario de gastos variables × días que faltan.
     /// Al inicio del mes (menos de 7 días) usa el ritmo de los últimos 30 días, si hay historia.
-    static func projectedSpend(_ all: [Movement], now: Date = .now, cal: Calendar = .current) -> Int {
+    /// `fixedToPay`: gastos fijos que faltan por cobrar este mes (ver `FixedExpense.stillToPay`).
+    static func projectedSpend(_ all: [Movement], fixedToPay: Int = 0, now: Date = .now, cal: Calendar = .current) -> Int {
         let month = inMonth(all, now, cal: cal)
         let spentSoFar = spent(month)
         let day = cal.component(.day, from: now)
@@ -57,7 +58,7 @@ enum Insights {
             let hasHistory = all.contains { $0.date < cal.dateInterval(of: .month, for: now)!.start }
             if hasHistory { rate = Double(variable(lastDays)) / 30 }
         }
-        return spentSoFar + Int((rate * Double(remaining)).rounded())
+        return spentSoFar + fixedToPay + Int((rate * Double(remaining)).rounded())
     }
 
     /// Cambios por categoría vs. los mismos días del mes anterior (del 1 al día de hoy), los más grandes primero.
@@ -87,6 +88,7 @@ enum Insights {
 
 struct AnalyticsView: View {
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
+    @Query private var fixed: [FixedExpense]
     @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
     @Environment(\.dismiss) private var dismiss
 
@@ -163,12 +165,17 @@ struct AnalyticsView: View {
     }
 
     private func projection(spent: Int, income: Int) -> some View {
-        let projected = Insights.projectedSpend(movements)
+        let toPay = FixedExpense.stillToPay(fixed, movements)
+        let projected = Insights.projectedSpend(movements, fixedToPay: toPay)
         let limit = budget > 0 ? budget : income
         let diff = limit - projected
         return card(title: "Proyección a fin de mes", icon: "chart.line.uptrend.xyaxis") {
             Text("A este ritmo terminarás el mes gastando **\(projected.money)**.")
                 .font(.kuki(16, .semibold))
+            if toPay > 0 {
+                Text("Incluye \(toPay.money) de gastos fijos que faltan por cobrar.")
+                    .font(.kuki(13, .medium)).foregroundStyle(K.muted)
+            }
             if limit > 0 {
                 Text(diff >= 0 ? "Te sobrarían unos **\(diff.money)** 🎉" : "Te faltarían unos **\(abs(diff).money)**. Todavía puedes frenar 💪")
                     .font(.kuki(16, .semibold))
