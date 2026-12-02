@@ -19,7 +19,11 @@ struct SettingsView: View {
     @State private var showPro = false
     @State private var showMethods = false
     @State private var showCategories = false
+    #if DEBUG
     @State private var showFixed = Demo.on && Demo.openFixed
+    #else
+    @State private var showFixed = false
+    #endif
     @Query private var fixed: [FixedExpense]
     @State private var showDiagnostics = false
     @State private var methodCount = Store.paymentMethods.count
