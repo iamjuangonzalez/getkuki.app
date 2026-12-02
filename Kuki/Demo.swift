@@ -67,6 +67,7 @@ enum Demo {
         let trip = Goal(kind: .saving, name: "Viaje a Cartagena", emoji: "✈️", target: 2_400_000, initial: 600_000,
                         deadline: cal.date(byAdding: .month, value: 4, to: .now))
         let fund = Goal(kind: .saving, name: "Fondo de emergencia", emoji: "🛟", target: 5_000_000, initial: 1_350_000)
+        card.icon = "creditcard.fill"; trip.icon = "airplane"; trip.hex = 0x9CC3FF; fund.icon = "lifepreserver.fill"
         [card, trip, fund].forEach { ctx.insert($0) }
         for (g, amount, days) in [(card, 400_000, 40), (card, 250_000, 10), (trip, 300_000, 20)] {
             let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, date: ago(days, 12), source: "goal")

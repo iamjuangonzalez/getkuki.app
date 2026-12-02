@@ -256,7 +256,9 @@ final class Goal {
     var uid: String = UUID().uuidString
     var kind: Kind = Kind.saving
     var name: String = ""
-    var emoji: String = "🎯"
+    var emoji: String = "🎯"   // metas creadas antes de los íconos SF
+    var icon: String = ""       // SF Symbol; vacío = se deduce del emoji
+    var hex: Int = 0            // color de fondo; 0 = el de su tipo
     /// Ahorro: monto objetivo. Deuda: saldo pendiente al crearla.
     var target: Int = 0
     /// Ahorro: lo que ya tenías. Deuda: lo que ya pagaste antes de crearla (normalmente 0).
@@ -280,6 +282,23 @@ final class Goal {
         self.interestRate = interestRate
         self.deadline = deadline
     }
+
+    var symbol: String { icon.isEmpty ? (Self.fromEmoji[emoji] ?? "target") : icon }
+    var color: Color { hex != 0 ? Color(hex: UInt(hex)) : (kind == .debt ? Color(hex: 0xFFB8A3) : K.mintSoft) }
+
+    private static let fromEmoji = ["✈️": "airplane", "🛟": "lifepreserver.fill", "💻": "laptopcomputer", "🏠": "house.fill",
+        "🚗": "car.fill", "🎓": "graduationcap.fill", "💍": "heart.fill", "🎁": "gift.fill", "🏍️": "motorcycle", "📱": "iphone",
+        "💳": "creditcard.fill", "🏦": "building.columns.fill", "🧾": "doc.text.fill", "🩺": "cross.case.fill", "🐾": "pawprint.fill"]
+
+    static let symbols = [
+        "target", "star.fill", "trophy.fill", "flag.checkered", "chart.line.uptrend.xyaxis", "banknote.fill", "dollarsign.circle.fill", "building.columns.fill",
+        "lifepreserver.fill", "shield.fill", "creditcard.fill", "percent", "doc.text.fill", "calendar", "person.2.fill", "hand.raised.fill",
+        "airplane", "beach.umbrella.fill", "suitcase.fill", "globe.americas.fill", "tent.fill", "mountain.2.fill", "ferry.fill", "map.fill",
+        "house.fill", "key.fill", "building.2.fill", "sofa.fill", "bed.double.fill", "wrench.and.screwdriver.fill", "leaf.fill", "pawprint.fill",
+        "car.fill", "bicycle", "scooter", "motorcycle", "laptopcomputer", "iphone", "gamecontroller.fill", "camera.fill",
+        "graduationcap.fill", "book.fill", "briefcase.fill", "heart.fill", "gift.fill", "birthday.cake.fill", "party.popper.fill", "stroller.fill",
+        "figure.2.and.child.holdinghands", "cross.case.fill", "dumbbell.fill", "tshirt.fill", "bag.fill", "tv.fill", "headphones", "music.note",
+    ]
 
     func progress(_ movements: [Movement]) -> Int {
         initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }

@@ -5,7 +5,6 @@ enum Planner {
     struct GoalState: Equatable {
         let id: String
         let name: String
-        let emoji: String
         let kind: Goal.Kind
         let remaining: Int        // lo que falta (ahorro) o el saldo (deuda)
         let monthlyPayment: Int
@@ -58,7 +57,7 @@ enum Planner {
             let why = i == 0 && d.interestRate > 0
                 ? "es la de mayor interés (\(format(d.interestRate))% EA)"
                 : amount >= d.remaining ? "¡con esto la terminas de pagar! 🎉" : "así sales antes de ella"
-            out.append(Suggestion(goalID: d.id, amount: amount, text: "Abona \(amount.money) a \(d.emoji) \(d.name): \(why)."))
+            out.append(Suggestion(goalID: d.id, amount: amount, text: "Abona \(amount.money) a \(d.name): \(why)."))
             available -= amount
         }
 
@@ -68,14 +67,14 @@ enum Planner {
             let need = neededPerMonth(g, now: now, cal: cal) ?? g.remaining
             let amount = min(need, g.remaining, available)
             let date = g.deadline!.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "es_CO")))
-            out.append(Suggestion(goalID: g.id, amount: amount, text: "Aparta \(amount.money) para \(g.emoji) \(g.name): así llegas a tiempo para el \(date)."))
+            out.append(Suggestion(goalID: g.id, amount: amount, text: "Aparta \(amount.money) para \(g.name): así llegas a tiempo para el \(date)."))
             available -= amount
         }
 
         // 3. Otros ahorros
         for g in open where g.kind == .saving && g.deadline == nil && available > 0 {
             let amount = min(g.remaining, available)
-            out.append(Suggestion(goalID: g.id, amount: amount, text: "Aparta \(amount.money) para \(g.emoji) \(g.name)."))
+            out.append(Suggestion(goalID: g.id, amount: amount, text: "Aparta \(amount.money) para \(g.name)."))
             available -= amount
         }
 

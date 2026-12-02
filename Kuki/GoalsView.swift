@@ -83,7 +83,7 @@ struct GoalsView: View {
     }
 
     private func state(_ g: Goal) -> Planner.GoalState {
-        Planner.GoalState(id: g.uid, name: g.name, emoji: g.emoji, kind: g.kind,
+        Planner.GoalState(id: g.uid, name: g.name, kind: g.kind,
                           remaining: max(0, g.target - g.progress(movements)),
                           monthlyPayment: g.monthlyPayment, interestRate: g.interestRate, deadline: g.deadline)
     }
@@ -139,15 +139,17 @@ struct GoalsView: View {
     private var templates: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("¿Para qué quieres ahorrar o qué quieres pagar?").font(.kuki(17, .heavy)).foregroundStyle(K.ink)
-            let options: [(String, String, Goal.Kind)] = [
-                ("✈️", "Viaje", .saving), ("🛟", "Fondo de emergencia", .saving), ("💻", "Computador", .saving),
-                ("💳", "Tarjeta de crédito", .debt), ("🏦", "Préstamo", .debt), ("🏍️", "Cuota de la moto", .debt),
+            let options: [(String, String, Goal.Kind, Int)] = [
+                ("airplane", "Viaje", .saving, 0x9CC3FF), ("lifepreserver.fill", "Fondo de emergencia", .saving, 0x8BE5B6),
+                ("laptopcomputer", "Computador", .saving, 0xC9B6FF), ("creditcard.fill", "Tarjeta de crédito", .debt, 0xFFB8A3),
+                ("building.columns.fill", "Préstamo", .debt, 0xFFD43B), ("motorcycle", "Cuota de la moto", .debt, 0xFFC2DD),
             ]
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 ForEach(options, id: \.1) { o in
-                    Button { newGoal(GoalDraft(kind: o.2, name: o.1, emoji: o.0)) } label: {
+                    Button { newGoal(GoalDraft(kind: o.2, name: o.1, icon: o.0, hex: o.3)) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(o.0).font(.system(size: 28))
+                            Image(systemName: o.0).font(.system(size: 18, weight: .bold)).foregroundStyle(K.inkDeep)
+                                .frame(width: 40, height: 40).background(Color(hex: UInt(o.3)), in: .rect(cornerRadius: 13))
                             Text(o.1).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(2)
                             Text(o.2 == .debt ? "Deuda" : "Ahorro").font(.kuki(12, .semibold)).foregroundStyle(K.muted)
                         }
@@ -175,9 +177,9 @@ struct GoalCard: View {
         let remaining = max(0, goal.target - progress)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Text(goal.emoji).font(.system(size: 26))
+                Image(systemName: goal.symbol).font(.system(size: 20, weight: .bold)).foregroundStyle(K.inkDeep)
                     .frame(width: 48, height: 48)
-                    .background(goal.kind == .debt ? Color(hex: 0xFFB8A3) : K.mintSoft, in: .rect(cornerRadius: 15))
+                    .background(goal.color, in: .rect(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(goal.name).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                     Text(subtitle(remaining: remaining)).font(.kuki(13, .medium)).foregroundStyle(K.muted).lineLimit(2)
@@ -233,7 +235,7 @@ struct GoalDetail: View {
         let abonos = movements.filter { $0.goalID == goal.uid }
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: "\(goal.emoji) \(goal.name)")
+                SheetHeader(title: goal.name)
                 GoalCard(goal: goal, progress: goal.progress(movements))
                 Button(goal.kind == .debt ? "Abonar a la deuda" : "Abonar a la meta") {
                     contributing = Contribution(goal: goal, suggested: goal.monthlyPayment > 0 ? goal.monthlyPayment : nil)
@@ -294,7 +296,7 @@ struct ContributeSheet: View {
         let remaining = max(0, g.target - g.progress(movements))
         VStack(alignment: .leading, spacing: 16) {
             SheetHeader(title: "Abonar")
-            Text("\(g.emoji) \(g.name) · faltan \(remaining.money)").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+            Text("\(g.name) · faltan \(remaining.money)").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
             HStack(spacing: 6) {
                 Text(Currency.current.symbol).font(.kuki(34, .black))
                 TextField("0", value: $amount, format: .number.locale(Currency.current.locale))
@@ -356,7 +358,8 @@ struct GoalDraft: Identifiable {
     var goal: Goal?
     var kind: Goal.Kind = .saving
     var name = ""
-    var emoji = "🎯"
+    var icon = "target"
+    var hex = 0x8BE5B6
     var target = 0
     var initial = 0
     var monthlyPayment = 0
@@ -365,9 +368,9 @@ struct GoalDraft: Identifiable {
     var deadline = Calendar.current.date(byAdding: .month, value: 6, to: .now)!
 
     init() {}
-    init(kind: Goal.Kind, name: String, emoji: String) { self.kind = kind; self.name = name; self.emoji = emoji }
+    init(kind: Goal.Kind, name: String, icon: String, hex: Int) { self.kind = kind; self.name = name; self.icon = icon; self.hex = hex }
     init(_ g: Goal) {
-        goal = g; kind = g.kind; name = g.name; emoji = g.emoji; target = g.target; initial = g.initial
+        goal = g; kind = g.kind; name = g.name; icon = g.symbol; hex = g.hex != 0 ? g.hex : (g.kind == .debt ? 0xFFB8A3 : 0x8BE5B6); target = g.target; initial = g.initial
         monthlyPayment = g.monthlyPayment; interestRate = g.interestRate
         hasDeadline = g.deadline != nil; deadline = g.deadline ?? deadline
     }
@@ -377,7 +380,6 @@ struct GoalEditor: View {
     @State var draft: GoalDraft
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    private let emojis = ["✈️", "🛟", "💻", "🏠", "🚗", "🎓", "💍", "🎁", "🏍️", "📱", "💳", "🏦", "🧾", "🩺", "🐾", "🎯"]
 
     var body: some View {
         ScrollView {
@@ -395,15 +397,38 @@ struct GoalEditor: View {
                         .font(.kuki(17, .semibold))
                 }
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                    ForEach(emojis, id: \.self) { e in
-                        Button { draft.emoji = e } label: {
-                            Text(e).font(.system(size: 24)).frame(width: 38, height: 38)
-                                .background(draft.emoji == e ? K.mintSoft : .clear, in: .rect(cornerRadius: 10))
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        Image(systemName: draft.icon).font(.system(size: 22, weight: .bold)).foregroundStyle(K.inkDeep)
+                            .frame(width: 52, height: 52).background(Color(hex: UInt(draft.hex)), in: .rect(cornerRadius: 16))
+                        HStack {
+                            ForEach(CustomCategory.palette, id: \.self) { h in
+                                Button { draft.hex = Int(h) } label: {
+                                    Circle().fill(Color(hex: h)).frame(width: 24, height: 24)
+                                        .overlay(Circle().stroke(K.ink, lineWidth: draft.hex == Int(h) ? 2.5 : 0).padding(-3))
+                                }
+                                .buttonStyle(.plain)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityLabel("Color")
+                                .accessibilityAddTraits(draft.hex == Int(h) ? .isSelected : [])
+                            }
                         }
-                        .buttonStyle(.plain)
+                    }
+                    RowDivider().padding(.leading, -64)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
+                        ForEach(Goal.symbols, id: \.self) { sym in
+                            Button { draft.icon = sym } label: {
+                                Image(systemName: sym).font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(draft.icon == sym ? K.inkDeep : K.ink)
+                                    .frame(width: 36, height: 36)
+                                    .background(draft.icon == sym ? Color(hex: UInt(draft.hex)) : .clear, in: .rect(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
+                .padding(14)
+                .kukiCard(radius: 20)
 
                 field(draft.kind == .debt ? "Cuánto debes hoy" : "Cuánto quieres juntar") { money($draft.target) }
                 field(draft.kind == .debt ? "Ya pagado (opcional)" : "Ya tienes ahorrado (opcional)") { money($draft.initial) }
@@ -458,10 +483,11 @@ struct GoalEditor: View {
 
     private func save() {
         let name = String(draft.name.trimmingCharacters(in: .whitespaces).prefix(40))
-        let g = draft.goal ?? Goal(kind: draft.kind, name: name, emoji: draft.emoji, target: draft.target)
+        let g = draft.goal ?? Goal(kind: draft.kind, name: name, emoji: "🎯", target: draft.target)
         g.kind = draft.kind
         g.name = name
-        g.emoji = draft.emoji
+        g.icon = draft.icon
+        g.hex = draft.hex
         g.target = draft.target
         g.initial = draft.initial
         g.monthlyPayment = draft.kind == .debt ? draft.monthlyPayment : 0
