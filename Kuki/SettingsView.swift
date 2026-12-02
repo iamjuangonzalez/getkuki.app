@@ -540,9 +540,9 @@ struct CategoriesView: View {
     @State private var customs = CustomCategory.all
     @State private var hidden = CustomCategory.hidden
     @State private var name = ""
-    @State private var emoji = "🛍️"
+    @State private var icon = CustomCategory.symbols[0]
+    @State private var hex = CustomCategory.palette[5]
     @FocusState private var typing: Bool
-    private let emojis = ["🛍️", "🐾", "🎓", "✈️", "🎁", "🍺", "👶", "🏋️", "💄", "📚", "💼", "⚽️", "🎮", "🚲", "💡", "🧾"]
 
     var body: some View {
         ScrollView {
@@ -552,9 +552,10 @@ struct CategoriesView: View {
                 Text("CREAR UNA").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 10) {
-                        Text(emoji).font(.system(size: 26))
+                        Image(systemName: icon).font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(K.inkDeep)
                             .frame(width: 48, height: 48)
-                            .background(K.mintSoft, in: .rect(cornerRadius: 15))
+                            .background(Color(hex: hex), in: .rect(cornerRadius: 15))
                         TextField("Nombre, ej. Mascotas", text: $name)
                             .font(.kuki(17, .semibold))
                             .foregroundStyle(K.ink)
@@ -570,15 +571,32 @@ struct CategoriesView: View {
                         .accessibilityLabel("Crear categoría")
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                        ForEach(emojis, id: \.self) { e in
-                            Button { emoji = e } label: {
-                                Text(e).font(.system(size: 22))
+                        ForEach(CustomCategory.symbols, id: \.self) { s in
+                            Button { icon = s } label: {
+                                Image(systemName: s).font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(icon == s ? K.inkDeep : K.ink)
                                     .frame(width: 36, height: 36)
-                                    .background(emoji == e ? K.mintSoft : .clear, in: .rect(cornerRadius: 10))
+                                    .background(icon == s ? Color(hex: hex) : .clear, in: .rect(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(s)
                         }
                     }
+                    RowDivider()
+                    HStack {
+                        ForEach(CustomCategory.palette, id: \.self) { h in
+                            Button { hex = h } label: {
+                                Circle().fill(Color(hex: h))
+                                    .frame(width: 30, height: 30)
+                                    .overlay(Circle().stroke(K.ink, lineWidth: hex == h ? 2.5 : 0).padding(-4))
+                            }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Color")
+                            .accessibilityAddTraits(hex == h ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
                 .padding(16)
                 .kukiCard()
@@ -589,8 +607,8 @@ struct CategoriesView: View {
                         ForEach(customs) { c in
                             if c != customs.first { RowDivider() }
                             HStack(spacing: 14) {
-                                Text(c.emoji).font(.system(size: 20))
-                                    .frame(width: 34, height: 34).background(K.mintSoft, in: .rect(cornerRadius: 11))
+                                Image(systemName: c.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                                    .frame(width: 34, height: 34).background(c.color, in: .rect(cornerRadius: 11))
                                 Text(c.name).font(.kuki(16)).foregroundStyle(K.ink)
                                 Spacer()
                                 Button { withAnimation { customs.removeAll { $0 == c } } } label: {
@@ -633,7 +651,7 @@ struct CategoriesView: View {
     private func add() {
         let clean = name.trimmingCharacters(in: .whitespaces)
         guard !clean.isEmpty, !customs.contains(where: { $0.name.lowercased() == clean.lowercased() }) else { return }
-        withAnimation { customs.append(CustomCategory(name: String(clean.prefix(24)), emoji: emoji)) }
+        withAnimation { customs.append(CustomCategory(name: String(clean.prefix(24)), icon: icon, hex: hex)) }
         name = ""
         typing = false
     }

@@ -112,7 +112,7 @@ struct MovementsView: View {
                     }
                     if !customs.isEmpty {
                         Divider()
-                        ForEach(customs) { c in Button("\(c.emoji) \(c.name)") { category = c.id } }
+                        ForEach(customs) { c in Button { category = c.id } label: { Label(c.name, systemImage: c.symbol) } }
                     }
                 } label: { chip(icon: "square.grid.2x2", text: categoryName ?? "Categoría", active: category != nil) }
 
@@ -250,7 +250,7 @@ struct MovementsView: View {
     private var categoryName: String? {
         guard let category else { return nil }
         if let c = Category(rawValue: category) { return c.name }
-        return customs.first { $0.id == category }.map { "\($0.emoji) \($0.name)" }
+        return customs.first { $0.id == category }?.name
     }
 
     private func clear() {

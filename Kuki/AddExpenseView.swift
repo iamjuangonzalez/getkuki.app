@@ -114,8 +114,8 @@ struct AddExpenseView: View {
                     } action: { category = c; custom = nil }
                 }
                 ForEach(customs) { c in
-                    chip(selected: custom == c, color: K.mintSoft, name: c.name) {
-                        Text(c.emoji).font(.system(size: 16))
+                    chip(selected: custom == c, color: c.color, name: c.name) {
+                        Image(systemName: c.symbol).font(.system(size: 14, weight: .bold))
                     } action: { custom = c; category = .other }
                 }
             }

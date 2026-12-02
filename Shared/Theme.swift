@@ -107,10 +107,11 @@ extension View {
 struct Highlight: View {
     let text: String
     var color = K.yellow
+    var tight = false
     var body: some View {
         Text(text)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 2)
+            .padding(.horizontal, tight ? 7 : 10)
+            .padding(.vertical, tight ? 1 : 2)
             .background(color, in: .rect(cornerRadius: 12))
     }
 }

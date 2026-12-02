@@ -66,8 +66,10 @@ struct HomeView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 6) {
                 Text(ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
-                Highlight(text: abs(left).money, color: ok ? K.yellow : K.coral)
+                Highlight(text: abs(left).money.replacingOccurrences(of: "$ ", with: "$").replacingOccurrences(of: "$\u{00A0}", with: "$"),
+                          color: ok ? K.yellow : K.coral, tight: true)
                     .font(.kuki(32, .black))
+                    .tracking(-1) // la letra redonda separa mucho los dígitos
                     .lineLimit(1)
                     .minimumScaleFactor(0.5) // en pantallas angostas se achica en vez de partirse
                     .contentTransition(.numericText())
@@ -97,10 +99,10 @@ struct HomeView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: showStats)
         }
         .foregroundStyle(K.inkDeep)
-        .padding(.vertical, 24)
-        .padding(.leading, 18)
-        .padding(.trailing, 14)
-        .frame(maxWidth: .infinity, minHeight: 190)
+        .padding(.vertical, 18)
+        .padding(.leading, 16)
+        .padding(.trailing, 10)
+        .frame(maxWidth: .infinity, minHeight: 170)
         .background {
             ZStack(alignment: .trailing) {
                 K.mint
@@ -319,13 +321,10 @@ struct MovementRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Group {
-                if let emoji = m.categoryEmoji { Text(emoji).font(.system(size: 24)) }
-                else { Image(systemName: m.category.icon).font(.system(size: 20, weight: .bold)) }
-            }
-            .foregroundStyle(K.inkDeep)
-            .frame(width: 48, height: 48)
-            .background(m.categoryEmoji == nil ? m.category.color : K.mintSoft, in: .rect(cornerRadius: 15))
+            Image(systemName: m.categoryIcon).font(.system(size: 20, weight: .bold))
+                .foregroundStyle(K.inkDeep)
+                .frame(width: 48, height: 48)
+                .background(m.categoryColor, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))

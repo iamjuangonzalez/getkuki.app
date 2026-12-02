@@ -23,7 +23,7 @@ enum Insights {
         Dictionary(grouping: ms.filter { $0.amount < 0 }, by: \.categoryName)
             .map { name, items in
                 Slice(name: name, amount: items.reduce(0) { $0 - $1.amount },
-                      color: items[0].categoryEmoji == nil ? items[0].category.color : K.mintSoft)
+                      color: items[0].categoryColor)
             }
             .sorted { $0.amount > $1.amount }
     }

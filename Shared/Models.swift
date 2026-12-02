@@ -74,7 +74,8 @@ final class Movement {
 
     private var custom: CustomCategory? { customCategory.isEmpty ? nil : CustomCategory.find(customCategory) }
     var categoryName: String { custom?.name ?? category.name }
-    var categoryEmoji: String? { custom?.emoji }
+    var categoryIcon: String { custom?.symbol ?? category.icon }
+    var categoryColor: Color { custom?.color ?? category.color }
 
     var sourceLabel: String? {
         switch source {
@@ -158,7 +159,23 @@ enum Stats {
 struct CustomCategory: Codable, Identifiable, Hashable {
     var id = UUID().uuidString
     var name: String
-    var emoji: String
+    var emoji: String? = nil   // categorías creadas antes de los íconos SF
+    var icon: String? = nil    // SF Symbol
+    var hex: UInt? = nil       // color de fondo
+
+    var symbol: String { icon ?? "tag.fill" }
+    var color: Color { hex.map { Color(hex: $0) } ?? K.mintSoft }
+
+    static let symbols = [
+        "bag.fill", "cart.fill", "tshirt.fill", "sparkles", "cup.and.saucer.fill", "wineglass.fill", "takeoutbag.and.cup.and.straw.fill", "birthday.cake.fill",
+        "carrot.fill", "fish.fill", "pawprint.fill", "cat.fill", "dog.fill", "stroller.fill", "teddybear.fill", "gift.fill",
+        "party.popper.fill", "film.fill", "tv.fill", "headphones", "music.note", "camera.fill", "theatermasks.fill", "ticket.fill",
+        "dumbbell.fill", "figure.run", "soccerball", "basketball.fill", "airplane", "beach.umbrella.fill", "tent.fill", "globe.americas.fill",
+        "bicycle", "bus.fill", "tram.fill", "fuelpump.fill", "bed.double.fill", "sofa.fill", "washer.fill", "leaf.fill",
+        "bolt.fill", "flame.fill", "wifi", "iphone", "laptopcomputer", "wrench.and.screwdriver.fill", "paintbrush.fill", "book.fill",
+        "graduationcap.fill", "briefcase.fill", "pills.fill", "stethoscope", "heart.fill", "creditcard.fill", "banknote.fill", "building.columns.fill",
+    ]
+    static let palette: [UInt] = [0xFFD43B, 0xFFB8A3, 0xFFC2DD, 0xC9B6FF, 0x9CC3FF, 0x8BE5B6, 0xB5EAD7, 0xE8DFD2]
 
     static var all: [CustomCategory] {
         get { (try? JSONDecoder().decode([CustomCategory].self, from: Store.defaults.data(forKey: "customCategories") ?? Data())) ?? [] }
