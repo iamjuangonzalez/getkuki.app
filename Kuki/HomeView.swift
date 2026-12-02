@@ -68,6 +68,8 @@ struct HomeView: View {
                 Text(ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
                 Highlight(text: abs(left).money, color: ok ? K.yellow : K.coral)
                     .font(.kuki(32, .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5) // en pantallas angostas se achica en vez de partirse
                     .contentTransition(.numericText())
                     .animation(.snappy, value: left)
                 Text(subtitle(ok: ok, days: days))
@@ -75,10 +77,11 @@ struct HomeView: View {
                     .opacity(0.75)
                     .padding(.top, 4)
             }
+            .layoutPriority(1) // el texto manda; el compañero cede espacio
             Spacer(minLength: 0)
             // Tocar al compañero abre el análisis, que crece desde él
             Button { showStats = true } label: {
-                Mascot()
+                Mascot(size: UIScreen.main.bounds.width < 400 ? 92 : 110)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "chart.pie.fill")
                             .font(.system(size: 13, weight: .bold))
