@@ -28,7 +28,7 @@ struct ChatView: View {
                 .padding(.vertical, 12)
             }
             .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .followsNewMessages()
             .scrollDismissesKeyboard(.interactively)
             inputBar
         }
@@ -243,5 +243,12 @@ struct AIConsentView: View {
         }
         .padding(24)
         .background(K.bg)
+    }
+}
+
+private extension View {
+    /// En iOS 18+ el chat baja solo mientras llega la respuesta; en iOS 17 se queda en el último mensaje.
+    @ViewBuilder func followsNewMessages() -> some View {
+        if #available(iOS 18.0, *) { defaultScrollAnchor(.bottom, for: .sizeChanges) } else { self }
     }
 }

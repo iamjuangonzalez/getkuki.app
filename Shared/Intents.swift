@@ -26,11 +26,11 @@ struct AddExpenseIntent: AppIntent {
         Summary("Anotar \(\.$amount) en \(\.$category)") { \.$note }
     }
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         let text = note?.trimmingCharacters(in: .whitespaces) ?? ""
         let cat = category ?? Categorizer.guess(text) ?? .other
         let uid = try Store.add(title: text.isEmpty ? cat.name : text, category: cat, amount: -amount, source: "siri")
-        return .result(dialog: "Listo, anoté \(amount.money) en \(cat.name)", snippetIntent: SavedCard(uid: uid ?? ""))
+        return .result(dialog: "Listo, anoté \(amount.money) en \(cat.name)", view: SavedSnippet(uid: uid ?? ""))
     }
 }
 
@@ -49,16 +49,16 @@ struct ApplePayIntent: AppIntent {
         Summary("Registrar \(\.$amount) en \(\.$merchant)") { \.$card }
     }
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         let value = Int(amount.rounded())
-        guard value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", snippetIntent: EmptySnippetIntent()) }
+        guard value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", view: SavedSnippet(uid: nil)) }
         let known = Store.paymentMethod(in: card)
         let cat = Categorizer.guess(merchant) ?? .other
         guard let uid = try Store.add(title: merchant, category: cat, amount: -value, source: "applepay",
                                       paymentMethod: known.isEmpty ? (card ?? "") : known) else {
-            return .result(dialog: "Ya estaba anotado 👍", snippetIntent: EmptySnippetIntent())
+            return .result(dialog: "Ya estaba anotado 👍", view: SavedSnippet(uid: nil))
         }
-        return .result(dialog: "Kuki anotó \(merchant): \(value.money)", snippetIntent: SavedCard(uid: uid))
+        return .result(dialog: "Kuki anotó \(merchant): \(value.money)", view: SavedSnippet(uid: uid))
     }
 }
 
@@ -71,17 +71,17 @@ struct BankSMSIntent: AppIntent {
 
     @Parameter(title: "Mensaje") var message: String
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         guard let r = SMSParser.parse(message) else {
-            return .result(dialog: "No parece un movimiento, lo ignoré.", snippetIntent: EmptySnippetIntent())
+            return .result(dialog: "No parece un movimiento, lo ignoré.", view: SavedSnippet(uid: nil))
         }
         let cat: Category = r.isIncome ? .income : (Categorizer.guess(r.title) ?? Categorizer.guess(message) ?? .other)
         guard let uid = try Store.add(title: r.title, category: cat,
                                       amount: r.isIncome ? r.amount : -r.amount, source: "sms",
                                       paymentMethod: Store.paymentMethod(in: message)) else {
-            return .result(dialog: "Ya estaba anotado 👍", snippetIntent: EmptySnippetIntent())
+            return .result(dialog: "Ya estaba anotado 👍", view: SavedSnippet(uid: nil))
         }
-        return .result(dialog: "Kuki anotó \(r.title): \(r.isIncome ? "+" : "-")\(r.amount.money)", snippetIntent: SavedCard(uid: uid))
+        return .result(dialog: "Kuki anotó \(r.title): \(r.isIncome ? "+" : "-")\(r.amount.money)", view: SavedSnippet(uid: uid))
     }
 }
 
@@ -130,132 +130,32 @@ enum QuickAdd {
     ]
 }
 
-// MARK: - Tarjeta interactiva que muestran Siri y Atajos al anotar (iOS 26)
+// MARK: - Tarjeta que muestran Siri y Atajos al anotar
 
-/// La tarjeta se vuelve a pedir cada vez que se toca un botón, así refleja el cambio.
-struct SavedCard: SnippetIntent {
-    static let title: LocalizedStringResource = "Movimiento anotado"
-    static let isDiscoverable = false
-
-    @Parameter(title: "Movimiento") var uid: String
-
-    init() {}
-    init(uid: String) { self.uid = uid }
-
-    func perform() async throws -> some IntentResult & ShowsSnippetView {
-        let ctx = ModelContext(Store.container)
-        guard let m = Store.movement(uid, in: ctx) else { return .result(view: DeletedCard()) }
-        return .result(view: SavedCardView(uid: uid, title: m.title, categoryName: m.categoryName,
-                                           category: m.category, amount: m.amount, left: Store.summary().left))
-    }
-}
-
-struct SavedCardView: View {
-    let uid: String
-    let title: String
-    let categoryName: String
-    let category: Category
-    let amount: Int
-    let left: Int
-    private let quick: [Category] = [.food, .transport, .home, .fun, .other]
+/// Tarjeta fija (iOS 17+). La versión con botones (deshacer / cambiar categoría) exige iOS 26
+/// y otro tipo de resultado en cada acción; se quitó al bajar el mínimo a iOS 17.
+// ponytail: si algún día el mínimo es iOS 26, volver a SnippetIntent (está en el historial de git, build 5)
+struct SavedSnippet: View {
+    let uid: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        if let uid, let m = Store.movement(uid, in: ModelContext(Store.container)) {
+            let left = Store.summary().left
             HStack(spacing: 12) {
                 Text(Pet.current.emoji)
                     .font(.system(size: 28))
                     .frame(width: 48, height: 48)
                     .background(K.mint, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(title) · \(categoryName)").font(.kuki(15)).lineLimit(1)
-                    Text(amount > 0 ? "+" + amount.money : amount.money).font(.kuki(22, .black))
+                    Text("\(m.title) · \(m.categoryName)").font(.kuki(15)).lineLimit(1)
+                    Text(m.amount > 0 ? "+" + m.amount.money : m.amount.money).font(.kuki(22, .black))
                     Text(left >= 0 ? "Te quedan \(left.money) este mes" : "Te pasaste por \(abs(left).money)")
                         .font(.kuki(12, .semibold)).opacity(0.75)
                 }
                 Spacer(minLength: 0)
-                Button(intent: UndoMovementIntent(uid: uid)) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(K.inkDeep)
-                        .frame(width: 40, height: 40)
-                        .background(K.yellow, in: .circle)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Deshacer")
             }
-            if amount < 0 {
-                HStack(spacing: 6) {
-                    ForEach(quick, id: \.self) { c in
-                        Button(intent: ChangeCategoryIntent(uid: uid, category: c)) {
-                            Image(systemName: c.icon)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(K.inkDeep)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 36)
-                                .background(c.color.opacity(c == category ? 1 : 0.45), in: .capsule)
-                                .overlay(Capsule().stroke(K.inkDeep, lineWidth: c == category ? 2 : 0))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Cambiar a \(c.name)")
-                    }
-                }
-            }
+            .foregroundStyle(K.ink)
+            .padding(16)
         }
-        .foregroundStyle(K.ink)
-        .padding(16)
-    }
-}
-
-struct DeletedCard: View {
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(Pet.current.emoji).font(.system(size: 26))
-            Text("Listo, lo borré").font(.kuki(16))
-            Spacer()
-        }
-        .foregroundStyle(K.ink)
-        .padding(16)
-    }
-}
-
-struct UndoMovementIntent: AppIntent {
-    static let title: LocalizedStringResource = "Deshacer movimiento"
-    static let isDiscoverable = false
-    @Parameter(title: "Movimiento") var uid: String
-    init() {}
-    init(uid: String) { self.uid = uid }
-
-    func perform() async throws -> some IntentResult {
-        let ctx = ModelContext(Store.container)
-        if let m = Store.movement(uid, in: ctx) {
-            ctx.delete(m)
-            try ctx.save()
-            Store.didChange()
-        }
-        return .result()
-    }
-}
-
-struct ChangeCategoryIntent: AppIntent {
-    static let title: LocalizedStringResource = "Cambiar categoría"
-    static let isDiscoverable = false
-    @Parameter(title: "Movimiento") var uid: String
-    @Parameter(title: "Categoría") var category: Category
-    init() {}
-    init(uid: String, category: Category) {
-        self.uid = uid
-        self.category = category
-    }
-
-    func perform() async throws -> some IntentResult {
-        let ctx = ModelContext(Store.container)
-        if let m = Store.movement(uid, in: ctx) {
-            if m.title == m.categoryName { m.title = category.name } // título automático: que siga a la categoría
-            m.category = category
-            m.customCategory = ""
-            try ctx.save()
-            Store.didChange()
-        }
-        return .result()
     }
 }

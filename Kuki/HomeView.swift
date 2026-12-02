@@ -33,7 +33,7 @@ struct HomeView: View {
         .background(K.bg)
         .sheet(isPresented: $showAdd) { AddExpenseView() }
         .fullScreenCover(isPresented: $showStats) {
-            AnalyticsView().navigationTransition(.zoom(sourceID: "stats", in: zoom))
+            AnalyticsView().zoomTransition(from: "stats", in: zoom)
         }
         .sheet(isPresented: $showAll) {
             MovementsView()
@@ -92,12 +92,14 @@ struct HomeView: View {
                     }
             }
             .buttonStyle(.plain)
-            .matchedTransitionSource(id: "stats", in: zoom)
+            .zoomSource("stats", in: zoom)
             .accessibilityLabel("Ver análisis de tu mes")
             .sensoryFeedback(.impact(weight: .medium), trigger: showStats)
         }
         .foregroundStyle(K.inkDeep)
-        .padding(24)
+        .padding(.vertical, 24)
+        .padding(.leading, 18)
+        .padding(.trailing, 14)
         .frame(maxWidth: .infinity, minHeight: 190)
         .background {
             ZStack(alignment: .trailing) {
@@ -360,4 +362,14 @@ struct EmptyMovements: View {
 
 #Preview {
     RootView().modelContainer(for: Movement.self, inMemory: true)
+}
+
+/// Transición "zoom" desde el compañero (iOS 18+). En iOS 17 se abre con la animación normal.
+private extension View {
+    @ViewBuilder func zoomSource(_ id: String, in ns: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) { matchedTransitionSource(id: id, in: ns) } else { self }
+    }
+    @ViewBuilder func zoomTransition(from id: String, in ns: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) { navigationTransition(.zoom(sourceID: id, in: ns)) } else { self }
+    }
 }

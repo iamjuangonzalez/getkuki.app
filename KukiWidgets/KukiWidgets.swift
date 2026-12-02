@@ -6,7 +6,7 @@ import AppIntents
 struct KukiWidgetBundle: WidgetBundle {
     var body: some Widget {
         KukiWidget()
-        AddExpenseControl()
+        if #available(iOS 18.0, *) { AddExpenseControl() } // botón de Acción y Centro de Control
     }
 }
 
@@ -121,6 +121,7 @@ struct KukiWidgetView: View {
 
 // MARK: - Centro de Control y botón de Acción
 
+@available(iOS 18.0, *)
 struct AddExpenseControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "co.kuki.app.add") {
