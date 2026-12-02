@@ -134,7 +134,7 @@ struct SettingsView: View {
                 Spacer()
                 Text(Pet.current.emoji).font(.system(size: 34))
             }
-            Text(isPro ? "Gracias por apoyar a Kuki." : "Kuki ✨ sin límite y todos los compañeros desde el primer día.")
+            Text(isPro ? "Gracias por apoyar a Kuki." : "Kuki ✨ sin límite, metas ilimitadas y todos los compañeros.")
                 .font(.kuki(14, .semibold))
                 .opacity(0.8)
             Button(isPro ? "Gestionar suscripción" : "Ver planes") {
@@ -778,6 +778,7 @@ struct ProView: View {
                 Text("Kuki PRO").font(.kuki(34, .black))
                 VStack(alignment: .leading, spacing: 12) {
                     benefit("sparkles", "Kuki ✨ sin límite (gratis: \(Pro.freeDailyMessages) mensajes al día)")
+                    benefit("target", "Metas y deudas ilimitadas (gratis: \(Pro.freeGoals))")
                     benefit("pawprint.fill", "Todos los compañeros desde el primer día")
                     benefit("heart.fill", "Ayudas a que Kuki siga creciendo")
                 }

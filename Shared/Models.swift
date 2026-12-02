@@ -179,6 +179,7 @@ import StoreKit
 enum Pro {
     static let products = ["co.kuki.pro.yearly", "co.kuki.pro.monthly"]
     static let freeDailyMessages = 15
+    static let freeGoals = 2
 
     /// Compra vigente firmada por Apple, para que el servidor la verifique.
     static func signedTransaction() async -> String? {

@@ -11,6 +11,14 @@ struct GoalsView: View {
     @State private var editing: GoalDraft?
     @State private var contributing: Contribution?
     @State private var detail: Goal?
+    @State private var showPro = false
+    @AppStorage("isPro", store: Store.defaults) private var isPro = false
+
+    /// Plan gratis: hasta 2 metas. PRO: ilimitadas.
+    private var canAdd: Bool { isPro || goals.count < Pro.freeGoals }
+    private func newGoal(_ draft: GoalDraft = GoalDraft()) {
+        if canAdd { editing = draft } else { showPro = true }
+    }
 
     var body: some View {
         ScrollView {
@@ -18,7 +26,7 @@ struct GoalsView: View {
                 HStack {
                     Text("Metas").font(.kuki(32, .black)).foregroundStyle(K.ink)
                     Spacer()
-                    Button { editing = GoalDraft() } label: {
+                    Button { newGoal() } label: {
                         Image(systemName: "plus").font(.system(size: 18, weight: .heavy))
                             .foregroundStyle(K.onButton).frame(width: 44, height: 44).background(K.button, in: .circle)
                     }
@@ -33,6 +41,7 @@ struct GoalsView: View {
                 } else {
                     section("Deudas", goals.filter { $0.kind == .debt })
                     section("Ahorros", goals.filter { $0.kind == .saving })
+                    if !isPro { freeLimitNote }
                 }
             }
             .padding(.horizontal, 20)
@@ -42,6 +51,26 @@ struct GoalsView: View {
         .sheet(item: $editing) { GoalEditor(draft: $0) }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
         .sheet(item: $detail) { GoalDetail(goal: $0) }
+        .sheet(isPresented: $showPro) { ProView() }
+    }
+
+    private var freeLimitNote: some View {
+        Button { showPro = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: canAdd ? "target" : "lock.fill").font(.system(size: 15, weight: .bold))
+                Text(canAdd
+                     ? "Plan gratis: \(goals.count) de \(Pro.freeGoals) metas. Con PRO son ilimitadas."
+                     : "Usaste tus \(Pro.freeGoals) metas gratis. Con Kuki PRO creas todas las que quieras ✨")
+                    .font(.kuki(13, .semibold))
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+            }
+            .foregroundStyle(K.inkDeep)
+            .padding(14)
+            .background(K.yellow.opacity(canAdd ? 0.45 : 1), in: .rect(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Sugerencias de Kuki
@@ -115,7 +144,7 @@ struct GoalsView: View {
             ]
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 ForEach(options, id: \.1) { o in
-                    Button { editing = GoalDraft(kind: o.2, name: o.1, emoji: o.0) } label: {
+                    Button { newGoal(GoalDraft(kind: o.2, name: o.1, emoji: o.0)) } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(o.0).font(.system(size: 28))
                             Text(o.1).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(2)

@@ -39,6 +39,14 @@ SABE CUÁNTO TE QUEDA
 • Alertas al llegar al 80% y al 100% de tu presupuesto.
 • Recordatorio a la hora que elijas si se te olvidó anotar.
 
+METAS Y DEUDAS
+• Crea metas de ahorro (un viaje, tu fondo de emergencia) o registra tus deudas (tarjeta, préstamo).
+• Kuki proyecta cuánto te va a sobrar en el mes y te sugiere a dónde moverlo: primero la deuda que más interés te cobra, luego lo que necesitas para llegar a tus metas a tiempo.
+• Abona con un toque y mira cómo avanza cada meta.
+
+TU MES, DE UN VISTAZO
+• Toca a tu compañero y mira tu análisis: ingresos, gastos, ahorro, proyección a fin de mes, gasto por categoría y tus últimos 6 meses.
+
 KUKI, TU ASISTENTE
 • Pregúntale "¿cuánto llevo en domicilios este mes?" o pídele "anota 20 mil de almuerzo".
 • Consejos claros para cuidar tu plata, sin regaños.
@@ -51,7 +59,7 @@ TUS DATOS, EN TU IPHONE
 Tus movimientos se guardan en tu iPhone. Solo cuando chateas con Kuki se envía tu pregunta y un resumen de tu mes para responderte, y no guardamos tus conversaciones.
 
 KUKI PRO
-Gratis tienes todo para anotar y controlar tus gastos, más 15 mensajes diarios con Kuki. Con Kuki PRO hablas con Kuki sin límite y tienes todos los compañeros desde el primer día.
+Gratis tienes todo para anotar y controlar tus gastos, 2 metas y 15 mensajes diarios con Kuki. Con Kuki PRO hablas con Kuki sin límite, creas metas ilimitadas y tienes todos los compañeros desde el primer día.
 • Mensual o anual (el anual equivale a 10 meses: 2 meses gratis).
 • La suscripción se renueva automáticamente salvo que la canceles al menos 24 horas antes del fin del periodo, desde Ajustes > tu nombre > Suscripciones.
 
@@ -92,7 +100,7 @@ Kuki es una app de finanzas personales. Para entrar, use "Continuar con Apple" (
 
 Los movimientos se guardan en el dispositivo. El asistente Kuki (pestaña "Kuki") envía la pregunta y un resumen del mes a nuestro servidor (getkuki.app), que usa OpenAI para responder; no se guardan conversaciones.
 
-Kuki PRO (suscripción mensual/anual) quita el límite de 15 mensajes diarios del asistente y desbloquea todos los compañeros en Más > Tu Kuki. Se compra en Más > Ver planes.
+Kuki PRO (suscripción mensual/anual) quita el límite de 15 mensajes diarios del asistente y de 2 metas, y desbloquea todos los compañeros en Más > Tu Kuki. Se compra en Más > Ver planes o al intentar crear una tercera meta.
 
 Las automatizaciones (Apple Pay, SMS del banco) se configuran en la app Atajos; hay guías en Más > Automatizaciones.
 ```
