@@ -39,7 +39,7 @@ enum Insights {
     }
 
     /// Gastos que se pagan una vez al mes: no se proyectan por día.
-    static let fixed: Set<Category> = [.home, .subscriptions]
+    static let fixed: Set<Category> = [.home, .subscriptions, .goals]
 
     /// Gasto proyectado a fin de mes: lo gastado + ritmo diario de gastos variables × días que faltan.
     /// Al inicio del mes (menos de 7 días) usa el ritmo de los últimos 30 días, si hay historia.

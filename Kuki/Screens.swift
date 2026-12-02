@@ -273,19 +273,3 @@ struct MovementsView: View {
             .compactMap { $0 }.joined(separator: "  ")
     }
 }
-
-// MARK: - Metas (llega en el paso 3)
-
-struct GoalsPlaceholder: View {
-    var body: some View {
-        VStack(spacing: 10) {
-            Text("🎯").font(.system(size: 52))
-            Text("Tus metas llegan pronto").font(.kuki(20)).foregroundStyle(K.ink)
-            Text("Ahorros, deudas y sugerencias de Kuki para tu plata.")
-                .font(.kuki(14, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
-        }
-        .padding(30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(K.bg)
-    }
-}

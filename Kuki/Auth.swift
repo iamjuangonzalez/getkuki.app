@@ -58,6 +58,7 @@ final class Auth {
     // ponytail: no revoca el token de Apple (requiere llave privada del servidor); agregar al publicar si Apple lo pide
     func deleteAccount(context: ModelContext) {
         try? context.delete(model: Movement.self)
+        try? context.delete(model: Goal.self)
         try? context.save()
         Store.defaults.removePersistentDomain(forName: Store.group)
         Store.defaults.set(false, forKey: "onboarded")

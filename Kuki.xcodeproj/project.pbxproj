@@ -14,6 +14,7 @@
 		0DA428DDD7206E99752572D8 /* AddExpenseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF0DE8DA6CE8B9024228E4F /* AddExpenseView.swift */; };
 		1FEA476455F90993D93198CA /* Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D84CD776139F19A959086C /* Auth.swift */; };
 		21C2650BAC90A58C881BA475 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F8F6A191F0D78EA40B5AEB16 /* PrivacyInfo.xcprivacy */; };
+		2D23194EFD8336223D1EE9D2 /* PlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2ACA1E704479F107D6A12C /* PlannerTests.swift */; };
 		2EBB0763BAE7F066FAB4A046 /* AnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3456012001AE5000F1FA4683 /* AnalyticsView.swift */; };
 		36535180D121C26524E4BF8D /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
 		3B6A3EEA85EB15E7B42B2E11 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
@@ -27,6 +28,7 @@
 		7255D61DAC02AAB228EC1623 /* KukiChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */; };
 		752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28817C596DAFD700C9695A04 /* SMSParserTests.swift */; };
 		76A9BD8B7D5B584D2E235B37 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */; };
+		79B347EFD2E99C9D59E2BA9C /* GoalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53E11173AECB064261E4563A /* GoalsView.swift */; };
 		7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56875B49B2CA7D5EEE397A1D /* KukiApp.swift */; };
 		7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C6C80E1C04798C68B97EEE /* StatsTests.swift */; };
 		80266FCDB9A39EDB32B1E794 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B621C77AEF74E44B50BB34 /* Theme.swift */; };
@@ -35,6 +37,7 @@
 		9AA097E42363B86323133E3B /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */; };
 		9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
 		B67B9746D73044569BA38F19 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ACEEA652476847B61D2FF9 /* SettingsView.swift */; };
+		B80376EA6364D19933817AFB /* Planner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3193A2C8A9CAD56CC1A402 /* Planner.swift */; };
 		C1626AA44238D0237F638BCC /* KukiWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */; };
 		D982226A91C8CE3EDD02BD3D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
 		EB91AE9B8889E8292290BBCF /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CFA11DDF7D5A68D85C6279B /* Reminder.swift */; };
@@ -86,9 +89,11 @@
 		3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiChat.swift; sourceTree = "<group>"; };
 		4CFA11DDF7D5A68D85C6279B /* Reminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminder.swift; sourceTree = "<group>"; };
 		5372F429688FF40D035B4462 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		53E11173AECB064261E4563A /* GoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsView.swift; sourceTree = "<group>"; };
 		56875B49B2CA7D5EEE397A1D /* KukiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiApp.swift; sourceTree = "<group>"; };
 		5721ED484D30EE67C9B8B823 /* InsightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsTests.swift; sourceTree = "<group>"; };
 		78ACEEA652476847B61D2FF9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		7F3193A2C8A9CAD56CC1A402 /* Planner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planner.swift; sourceTree = "<group>"; };
 		81BCF4C340E04DCF5D58E644 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		84E6C2F7A982BB1E63BD5CFE /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		87AB753DD279D0854405B9AA /* KukiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KukiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -99,6 +104,7 @@
 		9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 		A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiWidgets.swift; sourceTree = "<group>"; };
 		A2C6C80E1C04798C68B97EEE /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
+		AC2ACA1E704479F107D6A12C /* PlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerTests.swift; sourceTree = "<group>"; };
 		B9622E7F2708604AE7289191 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		BB9E9726C3B6C2080C03C9DC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C2E54D06DD1469EEF16FC04C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -133,6 +139,7 @@
 				88D84CD776139F19A959086C /* Auth.swift */,
 				01D38671561281B543998ED8 /* ChatView.swift */,
 				EF10945D288AFCB01F85D203 /* Demo.swift */,
+				53E11173AECB064261E4563A /* GoalsView.swift */,
 				C2E54D06DD1469EEF16FC04C /* HomeView.swift */,
 				BB9E9726C3B6C2080C03C9DC /* Info.plist */,
 				1258555E1CD1D2694571FFE9 /* Kuki.entitlements */,
@@ -140,6 +147,7 @@
 				3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */,
 				8AD56B380426983891CFDC69 /* LoginView.swift */,
 				F884769992A94199F70228F9 /* OnboardingView.swift */,
+				7F3193A2C8A9CAD56CC1A402 /* Planner.swift */,
 				1009B9721A8B14DBE09ED574 /* PrivacyInfo.xcprivacy */,
 				81BCF4C340E04DCF5D58E644 /* Screens.swift */,
 				78ACEEA652476847B61D2FF9 /* SettingsView.swift */,
@@ -152,6 +160,7 @@
 			isa = PBXGroup;
 			children = (
 				5721ED484D30EE67C9B8B823 /* InsightsTests.swift */,
+				AC2ACA1E704479F107D6A12C /* PlannerTests.swift */,
 				28817C596DAFD700C9695A04 /* SMSParserTests.swift */,
 				A2C6C80E1C04798C68B97EEE /* StatsTests.swift */,
 			);
@@ -328,6 +337,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7180CB16DE6FD017F1B17930 /* InsightsTests.swift in Sources */,
+				2D23194EFD8336223D1EE9D2 /* PlannerTests.swift in Sources */,
 				752FB1337A76A0E81D8B8D31 /* SMSParserTests.swift in Sources */,
 				7E9959B3296FE445F4256FE7 /* StatsTests.swift in Sources */,
 			);
@@ -356,6 +366,7 @@
 				1FEA476455F90993D93198CA /* Auth.swift in Sources */,
 				4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */,
 				3FDAC998A31E6CBA17EB30AE /* Demo.swift in Sources */,
+				79B347EFD2E99C9D59E2BA9C /* GoalsView.swift in Sources */,
 				90323EF2B6A734E5BCF92F37 /* HomeView.swift in Sources */,
 				36535180D121C26524E4BF8D /* Intents.swift in Sources */,
 				7A18195C8A7EFD45BC88D634 /* KukiApp.swift in Sources */,
@@ -363,6 +374,7 @@
 				5C5987E1CCDE11410B63766B /* LoginView.swift in Sources */,
 				9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */,
 				00C9F091221576423FF3ED92 /* OnboardingView.swift in Sources */,
+				B80376EA6364D19933817AFB /* Planner.swift in Sources */,
 				00D145A316DFE5F6D7B4FA2C /* Reminder.swift in Sources */,
 				624371D9A756501A28E66681 /* SMSParser.swift in Sources */,
 				039FE04D5A80AAFDC8C7A795 /* Screens.swift in Sources */,
@@ -465,7 +477,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -526,7 +538,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

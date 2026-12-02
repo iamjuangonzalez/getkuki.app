@@ -1,0 +1,444 @@
+import SwiftUI
+import SwiftData
+
+// MARK: - Pestaña Metas
+
+struct GoalsView: View {
+    @Query(sort: \Goal.createdAt) private var goals: [Goal]
+    @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
+    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
+
+    @State private var editing: GoalDraft?
+    @State private var contributing: Contribution?
+    @State private var detail: Goal?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text("Metas").font(.kuki(32, .black)).foregroundStyle(K.ink)
+                    Spacer()
+                    Button { editing = GoalDraft() } label: {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .heavy))
+                            .foregroundStyle(K.onButton).frame(width: 44, height: 44).background(K.button, in: .circle)
+                    }
+                    .accessibilityLabel("Nueva meta")
+                }
+                .padding(.top, 8)
+
+                suggestions
+
+                if goals.isEmpty {
+                    templates
+                } else {
+                    section("Deudas", goals.filter { $0.kind == .debt })
+                    section("Ahorros", goals.filter { $0.kind == .saving })
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 120)
+        }
+        .background(K.bg)
+        .sheet(item: $editing) { GoalEditor(draft: $0) }
+        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(item: $detail) { GoalDetail(goal: $0) }
+    }
+
+    // MARK: Sugerencias de Kuki
+
+    private var plan: Planner.Plan {
+        let limit = Stats.month(movements, budget: budget).limit
+        let surplus = limit - Insights.projectedSpend(movements)
+        return Planner.plan(goals: goals.map { state($0) }, surplus: surplus)
+    }
+
+    private func state(_ g: Goal) -> Planner.GoalState {
+        Planner.GoalState(id: g.uid, name: g.name, emoji: g.emoji, kind: g.kind,
+                          remaining: max(0, g.target - g.progress(movements)),
+                          monthlyPayment: g.monthlyPayment, interestRate: g.interestRate, deadline: g.deadline)
+    }
+
+    private var suggestions: some View {
+        let p = plan
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Mascot(size: 54).background(Circle().fill(K.mintSoft))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Kuki sugiere").font(.kuki(13, .heavy)).opacity(0.7)
+                    Text(p.headline).font(.kuki(16, .bold)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(p.suggestions) { s in
+                HStack(spacing: 10) {
+                    Text(s.text).font(.kuki(14, .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if let g = goals.first(where: { $0.uid == s.goalID }) {
+                        Button("Abonar") { contributing = Contribution(goal: g, suggested: s.amount) }
+                            .font(.kuki(14, .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(K.inkDeep, in: .capsule)
+                    }
+                }
+                .padding(12)
+                .background(.white.opacity(0.55), in: .rect(cornerRadius: 16))
+            }
+            Text("Según cómo vas este mes. Son sugerencias, no asesoría financiera.")
+                .font(.kuki(11, .medium)).opacity(0.6)
+        }
+        .foregroundStyle(K.inkDeep)
+        .padding(18)
+        .background(K.mint, in: .rect(cornerRadius: 26))
+    }
+
+    // MARK: Listas
+
+    @ViewBuilder
+    private func section(_ title: String, _ items: [Goal]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title.uppercased()).font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.leading, 4)
+                ForEach(items) { g in
+                    Button { detail = g } label: { GoalCard(goal: g, progress: g.progress(movements)) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var templates: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("¿Para qué quieres ahorrar o qué quieres pagar?").font(.kuki(17, .heavy)).foregroundStyle(K.ink)
+            let options: [(String, String, Goal.Kind)] = [
+                ("✈️", "Viaje", .saving), ("🛟", "Fondo de emergencia", .saving), ("💻", "Computador", .saving),
+                ("💳", "Tarjeta de crédito", .debt), ("🏦", "Préstamo", .debt), ("🏍️", "Cuota de la moto", .debt),
+            ]
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(options, id: \.1) { o in
+                    Button { editing = GoalDraft(kind: o.2, name: o.1, emoji: o.0) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(o.0).font(.system(size: 28))
+                            Text(o.1).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(2)
+                            Text(o.2 == .debt ? "Deuda" : "Ahorro").font(.kuki(12, .semibold)).foregroundStyle(K.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .kukiCard(radius: 20)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text("Kuki te dirá cuánto abonar cada mes según lo que te vaya sobrando.")
+                .font(.kuki(13, .medium)).foregroundStyle(K.muted)
+        }
+    }
+}
+
+// MARK: - Tarjeta de una meta
+
+struct GoalCard: View {
+    let goal: Goal
+    let progress: Int
+
+    var body: some View {
+        let pct = goal.target > 0 ? min(1, Double(progress) / Double(goal.target)) : 0
+        let remaining = max(0, goal.target - progress)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text(goal.emoji).font(.system(size: 26))
+                    .frame(width: 48, height: 48)
+                    .background(goal.kind == .debt ? Color(hex: 0xFFB8A3) : K.mintSoft, in: .rect(cornerRadius: 15))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(goal.name).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
+                    Text(subtitle(remaining: remaining)).font(.kuki(13, .medium)).foregroundStyle(K.muted).lineLimit(2)
+                }
+                Spacer()
+                Text("\(Int(pct * 100))%").font(.kuki(18, .black)).foregroundStyle(K.ink)
+            }
+            KukiProgress(value: pct)
+            HStack {
+                Text(goal.kind == .debt ? "Pagado \(progress.money)" : "Llevas \(progress.money)")
+                Spacer()
+                Text(goal.kind == .debt ? "de \(goal.target.money)" : "meta \(goal.target.money)")
+            }
+            .font(.kuki(13, .semibold)).foregroundStyle(K.muted)
+        }
+        .padding(16)
+        .kukiCard()
+    }
+
+    private func subtitle(remaining: Int) -> String {
+        if remaining == 0 { return goal.kind == .debt ? "¡Pagada! 🎉" : "¡Lograda! 🎉" }
+        switch goal.kind {
+        case .debt:
+            var parts = ["Faltan \(remaining.money)"]
+            if goal.interestRate > 0 { parts.append("\(goal.interestRate.formatted(.number.precision(.fractionLength(0...1))))% EA") }
+            if goal.monthlyPayment > 0 {
+                let months = Int((Double(remaining) / Double(goal.monthlyPayment)).rounded(.up))
+                parts.append(months == 1 ? "1 cuota más" : "~\(months) cuotas")
+            }
+            return parts.joined(separator: " · ")
+        case .saving:
+            if let d = goal.deadline {
+                let need = Int((Double(remaining) / Double(Planner.monthsLeft(to: d, now: .now))).rounded(.up))
+                return "\(need.money)/mes para el \(d.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO"))))"
+            }
+            return "Faltan \(remaining.money)"
+        }
+    }
+}
+
+// MARK: - Detalle
+
+struct GoalDetail: View {
+    let goal: Goal
+    @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var contributing: Contribution?
+    @State private var editing: GoalDraft?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        let abonos = movements.filter { $0.goalID == goal.uid }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: "\(goal.emoji) \(goal.name)")
+                GoalCard(goal: goal, progress: goal.progress(movements))
+                Button(goal.kind == .debt ? "Abonar a la deuda" : "Abonar a la meta") {
+                    contributing = Contribution(goal: goal, suggested: goal.monthlyPayment > 0 ? goal.monthlyPayment : nil)
+                }
+                .buttonStyle(PrimaryButton())
+
+                Text("ABONOS").font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.leading, 4)
+                if abonos.isEmpty {
+                    Text("Todavía no hay abonos. Cada abono baja «Te quedan» porque esa plata ya está apartada.")
+                        .font(.kuki(14, .medium)).foregroundStyle(K.muted)
+                } else {
+                    MovementList(items: abonos)
+                }
+
+                HStack {
+                    Button("Editar") { editing = GoalDraft(goal) }.font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                    Spacer()
+                    Button("Eliminar meta") { confirmDelete = true }.font(.kuki(15, .bold)).foregroundStyle(K.coral)
+                }
+                .padding(.top, 6)
+            }
+            .padding(20)
+        }
+        .background(K.bg)
+        .overlay(alignment: .bottom) { UndoToastView().padding(.bottom, 12) }
+        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(item: $editing) { GoalEditor(draft: $0) }
+        .confirmationDialog("¿Eliminar «\(goal.name)»?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Eliminar", role: .destructive) {
+                context.delete(goal)
+                try? context.save()
+                dismiss()
+            }
+        } message: {
+            Text("Los abonos que hiciste se quedan en tus movimientos.")
+        }
+    }
+}
+
+// MARK: - Abonar
+
+struct Contribution: Identifiable {
+    let goal: Goal
+    let suggested: Int?
+    var id: String { goal.uid }
+}
+
+struct ContributeSheet: View {
+    let contribution: Contribution
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query private var movements: [Movement]
+    @State private var amount = 0
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let g = contribution.goal
+        let remaining = max(0, g.target - g.progress(movements))
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: "Abonar")
+            Text("\(g.emoji) \(g.name) · faltan \(remaining.money)").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+            HStack(spacing: 6) {
+                Text(Currency.current.symbol).font(.kuki(34, .black))
+                TextField("0", value: $amount, format: .number.locale(Currency.current.locale))
+                    .keyboardType(.numberPad)
+                    .focused($focused)
+                    .font(.kuki(34, .black))
+            }
+            .foregroundStyle(K.ink)
+            .padding(16)
+            .kukiCard(radius: 22)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(quickAmounts(remaining: remaining), id: \.1) { label, value in
+                        Button { amount = value } label: {
+                            Text(label).font(.kuki(14, .bold)).foregroundStyle(K.ink)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(amount == value ? K.mintSoft : K.card, in: .capsule)
+                                .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            Button("Abonar \(amount > 0 ? amount.money : "")") { save(remaining: remaining) }
+                .buttonStyle(PrimaryButton())
+                .disabled(amount <= 0)
+                .opacity(amount <= 0 ? 0.4 : 1)
+        }
+        .padding(20)
+        .background(K.bg)
+        .onAppear { amount = min(contribution.suggested ?? 0, remaining) }
+    }
+
+    private func quickAmounts(remaining: Int) -> [(String, Int)] {
+        var out: [(String, Int)] = []
+        if let s = contribution.suggested, s > 0 { out.append(("Sugerido \(min(s, remaining).money)", min(s, remaining))) }
+        for v in [50_000, 100_000, 200_000] where v < remaining { out.append((v.money, v)) }
+        if remaining > 0 { out.append(("Todo \(remaining.money)", remaining)) }
+        return out
+    }
+
+    private func save(remaining: Int) {
+        let g = contribution.goal
+        let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, source: "goal")
+        m.goalID = g.uid // el abono queda enlazado a la meta
+        context.insert(m)
+        try? context.save()
+        Store.didChange(recordedToday: true)
+        dismiss()
+    }
+}
+
+// MARK: - Crear / editar
+
+struct GoalDraft: Identifiable {
+    var id = UUID()
+    var goal: Goal?
+    var kind: Goal.Kind = .saving
+    var name = ""
+    var emoji = "🎯"
+    var target = 0
+    var initial = 0
+    var monthlyPayment = 0
+    var interestRate = 0.0
+    var hasDeadline = false
+    var deadline = Calendar.current.date(byAdding: .month, value: 6, to: .now)!
+
+    init() {}
+    init(kind: Goal.Kind, name: String, emoji: String) { self.kind = kind; self.name = name; self.emoji = emoji }
+    init(_ g: Goal) {
+        goal = g; kind = g.kind; name = g.name; emoji = g.emoji; target = g.target; initial = g.initial
+        monthlyPayment = g.monthlyPayment; interestRate = g.interestRate
+        hasDeadline = g.deadline != nil; deadline = g.deadline ?? deadline
+    }
+}
+
+struct GoalEditor: View {
+    @State var draft: GoalDraft
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    private let emojis = ["✈️", "🛟", "💻", "🏠", "🚗", "🎓", "💍", "🎁", "🏍️", "📱", "💳", "🏦", "🧾", "🩺", "🐾", "🎯"]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: draft.goal == nil ? "Nueva meta" : "Editar meta")
+
+                Picker("Tipo", selection: $draft.kind) {
+                    Text("Ahorro").tag(Goal.Kind.saving)
+                    Text("Deuda").tag(Goal.Kind.debt)
+                }
+                .pickerStyle(.segmented)
+
+                field("Nombre") {
+                    TextField(draft.kind == .debt ? "Ej. Tarjeta Visa" : "Ej. Viaje a Cartagena", text: $draft.name)
+                        .font(.kuki(17, .semibold))
+                }
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
+                    ForEach(emojis, id: \.self) { e in
+                        Button { draft.emoji = e } label: {
+                            Text(e).font(.system(size: 24)).frame(width: 38, height: 38)
+                                .background(draft.emoji == e ? K.mintSoft : .clear, in: .rect(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                field(draft.kind == .debt ? "Cuánto debes hoy" : "Cuánto quieres juntar") { money($draft.target) }
+                field(draft.kind == .debt ? "Ya pagado (opcional)" : "Ya tienes ahorrado (opcional)") { money($draft.initial) }
+
+                if draft.kind == .debt {
+                    field("Cuota mensual (opcional)") { money($draft.monthlyPayment) }
+                    field("Tasa de interés efectiva anual % (opcional)") {
+                        TextField("Ej. 28", value: $draft.interestRate, format: .number)
+                            .keyboardType(.decimalPad)
+                            .font(.kuki(17, .semibold))
+                    }
+                    Text("Con la tasa, Kuki te sugiere pagar primero la deuda que más plata te cuesta.")
+                        .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+                } else {
+                    Toggle("Tengo una fecha", isOn: $draft.hasDeadline.animation()).font(.kuki(16, .bold)).tint(K.mint)
+                    if draft.hasDeadline {
+                        DatePicker("Fecha", selection: $draft.deadline, in: Date.now..., displayedComponents: .date)
+                            .font(.kuki(16, .semibold))
+                    }
+                }
+
+                Button(draft.goal == nil ? "Crear meta" : "Guardar") { save() }
+                    .buttonStyle(PrimaryButton())
+                    .disabled(!valid)
+                    .opacity(valid ? 1 : 0.4)
+                    .padding(.top, 6)
+            }
+            .foregroundStyle(K.ink)
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(K.bg)
+    }
+
+    private var valid: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.target > 0 }
+
+    private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.kuki(13, .heavy)).foregroundStyle(K.muted)
+            content().padding(14).kukiCard(radius: 18)
+        }
+    }
+
+    private func money(_ value: Binding<Int>) -> some View {
+        HStack(spacing: 4) {
+            Text(Currency.current.symbol).font(.kuki(17, .bold))
+            TextField("0", value: value, format: .number.locale(Currency.current.locale))
+                .keyboardType(.numberPad)
+                .font(.kuki(17, .semibold))
+        }
+    }
+
+    private func save() {
+        let name = String(draft.name.trimmingCharacters(in: .whitespaces).prefix(40))
+        let g = draft.goal ?? Goal(kind: draft.kind, name: name, emoji: draft.emoji, target: draft.target)
+        g.kind = draft.kind
+        g.name = name
+        g.emoji = draft.emoji
+        g.target = draft.target
+        g.initial = draft.initial
+        g.monthlyPayment = draft.kind == .debt ? draft.monthlyPayment : 0
+        g.interestRate = draft.kind == .debt ? draft.interestRate : 0
+        g.deadline = draft.kind == .saving && draft.hasDeadline ? draft.deadline : nil
+        if draft.goal == nil { context.insert(g) }
+        try? context.save()
+        dismiss()
+    }
+}

@@ -252,9 +252,24 @@ enum KukiTools {
         \(budget > 0 ? "Presupuesto mensual: \(budget.money)." : "Sin presupuesto fijo (ingresos variables): se usa lo que entró este mes, \(m.income.money).") Gastado este mes: \(spent.money). Le quedan: \(m.left.money) para \(Stats.daysLeftInMonth()) días.
         Racha: \(Stats.streak(all.map(\.date))) días.
         Gastos por categoría este mes: \(byCategory.isEmpty ? "ninguno" : byCategory)
+        Metas y deudas:
+        \(goalsSummary(context, all))
         Últimos movimientos:
         \(all.prefix(10).map(line).joined(separator: "\n"))
         """
+    }
+
+    private static func goalsSummary(_ context: ModelContext, _ all: [Movement]) -> String {
+        let goals = (try? context.fetch(FetchDescriptor<Goal>())) ?? []
+        guard !goals.isEmpty else { return "ninguna" }
+        return goals.map { g in
+            let done = g.progress(all)
+            var s = "- \(g.kind == .debt ? "Deuda" : "Ahorro") \(g.name): \(done.money) de \(g.target.money)"
+            if g.interestRate > 0 { s += ", tasa \(g.interestRate)% EA" }
+            if g.monthlyPayment > 0 { s += ", cuota \(g.monthlyPayment.money)" }
+            if let d = g.deadline { s += ", fecha \(d.formatted(.dateTime.day().month().year()))" }
+            return s
+        }.joined(separator: "\n")
     }
 
     private static func line(_ m: Movement) -> String {

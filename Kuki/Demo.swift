@@ -14,7 +14,7 @@ enum Demo {
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {
-        let c = try! ModelContainer(for: Movement.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let c = try! ModelContainer(for: Movement.self, Goal.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let ctx = ModelContext(c)
         let cal = Calendar.current
         func ago(_ days: Int, _ hour: Int) -> Date {
@@ -51,6 +51,17 @@ enum Demo {
         }
         // Racha de 12 días y nivel 3 (unos 25 registros en días anteriores)
         for d in 1..<26 { ctx.insert(Movement(title: "Tinto", category: .food, amount: -3_000, date: ago(d, 10), source: "widget")) }
+        // Metas de ejemplo
+        let card = Goal(kind: .debt, name: "Tarjeta Visa", emoji: "💳", target: 1_800_000, monthlyPayment: 250_000, interestRate: 28)
+        let trip = Goal(kind: .saving, name: "Viaje a Cartagena", emoji: "✈️", target: 2_400_000, initial: 600_000,
+                        deadline: cal.date(byAdding: .month, value: 4, to: .now))
+        let fund = Goal(kind: .saving, name: "Fondo de emergencia", emoji: "🛟", target: 5_000_000, initial: 1_350_000)
+        [card, trip, fund].forEach { ctx.insert($0) }
+        for (g, amount, days) in [(card, 400_000, 40), (card, 250_000, 10), (trip, 300_000, 20)] {
+            let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, date: ago(days, 12), source: "goal")
+            m.goalID = g.uid
+            ctx.insert(m)
+        }
         try? ctx.save()
         return c
     }()

@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum Category: String, Codable, CaseIterable, Sendable {
-    case food, transport, home, fun, health, subscriptions, other, income
+    case food, transport, home, fun, health, subscriptions, other, income, goals
 
     static let expenses: [Category] = [.food, .transport, .home, .fun, .health, .subscriptions, .other]
 
@@ -16,6 +16,7 @@ enum Category: String, Codable, CaseIterable, Sendable {
         case .subscriptions: "Suscripciones"
         case .other: "Otros"
         case .income: "Ingreso"
+        case .goals: "Metas y deudas"
         }
     }
     var icon: String {
@@ -28,6 +29,7 @@ enum Category: String, Codable, CaseIterable, Sendable {
         case .subscriptions: "play.rectangle.fill"
         case .other: "square.grid.2x2.fill"
         case .income: "arrow.down.circle.fill"
+        case .goals: "target"
         }
     }
     var color: Color {
@@ -40,6 +42,7 @@ enum Category: String, Codable, CaseIterable, Sendable {
         case .subscriptions: Color(hex: 0xFFB8A3)
         case .other: Color(hex: 0xE8DFD2)
         case .income: K.mintSoft
+        case .goals: Color(hex: 0xB5EAD7)
         }
     }
 }
@@ -56,6 +59,7 @@ final class Movement {
     var paymentMethod: String = "" // "Nequi", "Efectivo"... vacío si no se sabe
     var customCategory: String = "" // id de una categoría creada por la persona; vacío = usar `category`
     var uid: String = UUID().uuidString // identificador estable (lo usan los botones de la tarjeta de Atajos)
+    var goalID: String = "" // si es un abono, la meta a la que pertenece
 
     init(title: String, category: Category, amount: Int, date: Date = .now,
          source: String = "manual", paymentMethod: String = "", customCategory: String = "") {
@@ -219,5 +223,46 @@ enum Pro {
             if case .verified(let t) = result { await t.finish() }
             await refresh()
         }
+    }
+}
+
+// MARK: - Metas
+
+/// Meta de ahorro (viaje, emergencia…) o deuda (tarjeta, préstamo…).
+/// Lo abonado se calcula sumando los movimientos con su `goalID`: borrar un abono la actualiza sola.
+@Model
+final class Goal {
+    enum Kind: String, Codable { case saving, debt }
+
+    var uid: String = UUID().uuidString
+    var kind: Kind = Kind.saving
+    var name: String = ""
+    var emoji: String = "🎯"
+    /// Ahorro: monto objetivo. Deuda: saldo pendiente al crearla.
+    var target: Int = 0
+    /// Ahorro: lo que ya tenías. Deuda: lo que ya pagaste antes de crearla (normalmente 0).
+    var initial: Int = 0
+    /// Deuda: cuota mensual (0 si no aplica).
+    var monthlyPayment: Int = 0
+    /// Deuda: tasa efectiva anual en % (0 si no se sabe).
+    var interestRate: Double = 0
+    /// Ahorro: fecha en la que quieres lograrlo (opcional).
+    var deadline: Date?
+    var createdAt: Date = Date.now
+
+    init(kind: Kind, name: String, emoji: String, target: Int, initial: Int = 0,
+         monthlyPayment: Int = 0, interestRate: Double = 0, deadline: Date? = nil) {
+        self.kind = kind
+        self.name = name
+        self.emoji = emoji
+        self.target = target
+        self.initial = initial
+        self.monthlyPayment = monthlyPayment
+        self.interestRate = interestRate
+        self.deadline = deadline
+    }
+
+    func progress(_ movements: [Movement]) -> Int {
+        initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
     }
 }

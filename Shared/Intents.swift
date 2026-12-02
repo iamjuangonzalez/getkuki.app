@@ -7,7 +7,7 @@ extension Category: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Categoría"
     static let caseDisplayRepresentations: [Category: DisplayRepresentation] = [
         .food: "Comida", .transport: "Transporte", .home: "Hogar", .fun: "Ocio",
-        .health: "Salud", .subscriptions: "Suscripciones", .other: "Otros", .income: "Ingreso",
+        .health: "Salud", .subscriptions: "Suscripciones", .other: "Otros", .income: "Ingreso", .goals: "Metas y deudas",
     ]
 }
 

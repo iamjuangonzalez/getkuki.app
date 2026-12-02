@@ -65,7 +65,7 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             switch tab {
             case 1: ChatView()
-            case 2: GoalsPlaceholder()
+            case 2: GoalsView()
             case 3: SettingsView()
             default: HomeView(showAdd: $showAdd)
             }
