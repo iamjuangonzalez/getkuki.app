@@ -20,9 +20,12 @@ struct Slide { let file: String; let line1: String; let line2: String; let bg: N
 let slides = [
     Slide(file: "1-inicio", line1: "Sabe cuánto te queda", line2: "cada día", bg: hex(0x3FD48A), fg: ink),
     Slide(file: "2-agregar", line1: "Anota un gasto en", line2: "5 segundos", bg: hex(0xFBF4EA), fg: ink),
-    Slide(file: "3-kuki", line1: "Pregúntale a Kuki,", line2: "tu asistente", bg: hex(0x123F36), fg: hex(0xF4F1EA)),
-    Slide(file: "4-movimientos", line1: "Todos tus gastos,", line2: "en orden", bg: hex(0x8BE5B6), fg: ink),
-    Slide(file: "5-ajustes", line1: "Elige a tu", line2: "compañero", bg: hex(0xFBF4EA), fg: ink),
+    Slide(file: "3-gastos-fijos", line1: "Tus suscripciones,", line2: "bajo control", bg: hex(0xC9B6FF), fg: ink),
+    Slide(file: "4-tu-mes", line1: "Mira en qué se va", line2: "tu plata", bg: hex(0x9CC3FF), fg: ink),
+    Slide(file: "5-metas", line1: "Metas y deudas", line2: "con un plan", bg: hex(0x8BE5B6), fg: ink),
+    Slide(file: "6-kuki", line1: "Pregúntale a Kuki,", line2: "tu asistente", bg: hex(0x123F36), fg: hex(0xF4F1EA)),
+    Slide(file: "7-movimientos", line1: "Todos tus gastos,", line2: "en orden", bg: hex(0xFBF4EA), fg: ink),
+    Slide(file: "8-companero", line1: "Elige a tu", line2: "compañero", bg: hex(0xFFC2DD), fg: ink),
 ]
 
 let args = CommandLine.arguments

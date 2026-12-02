@@ -52,13 +52,21 @@ enum Demo {
         }
         // Racha de 12 días y nivel 3 (unos 25 registros en días anteriores)
         for d in 1..<26 { ctx.insert(Movement(title: "Tinto", category: .food, amount: -3_000, date: ago(d, 10), source: "widget")) }
-        // Gastos fijos de ejemplo, con cobros repartidos en los próximos días
+        // Gastos fijos de ejemplo, con cobros repartidos en los próximos días.
+        // Sin logos de marcas: estas pantallas se usan para las capturas de la App Store.
         let day = { (offset: Int) in cal.component(.day, from: cal.date(byAdding: .day, value: offset, to: .now)!) }
-        for (t, amount, offset, method) in [("Arriendo", 1_200_000, 3, "Visa"), ("Netflix", 26_900, 1, "Visa"),
-                                            ("Spotify", 16_900, 9, "Nequi"), ("Claude Pro", 85_000, 0, "Visa"),
-                                            ("Internet", 95_000, 12, ""), ("Luz", 140_000, 18, "")] {
-            let tpl = FixedTemplate.all.first { $0.name == t }!
-            let f = FixedExpense(kind: tpl.kind, name: t, amount: amount, day: day(offset), icon: tpl.icon, hex: tpl.hex, cancelURL: tpl.cancelURL)
+        let fixed: [(String, FixedExpense.Kind, Int, Int, String, Int, String)] = [
+            ("Arriendo", .home, 1_200_000, 3, "house.fill", 0xC9B6FF, "Visa"),
+            ("Internet", .home, 95_000, 1, "wifi", 0xB5EAD7, "Visa"),
+            ("Gimnasio", .home, 89_000, 0, "dumbbell.fill", 0x8BE5B6, "Nequi"),
+            ("Celular", .home, 55_000, 6, "iphone", 0xFFC2DD, "Nequi"),
+            ("Luz", .home, 140_000, 12, "bolt.fill", 0xFFD43B, ""),
+            ("Música", .subscription, 16_900, 9, "music.note", 0x8BE5B6, "Nequi"),
+            ("Películas", .subscription, 26_900, 15, "tv.fill", 0xFFB8A3, "Visa"),
+            ("Nube", .subscription, 9_900, 20, "cloud.fill", 0x9CC3FF, "Visa"),
+        ]
+        for (name, kind, amount, offset, icon, hex, method) in fixed {
+            let f = FixedExpense(kind: kind, name: name, amount: amount, day: day(offset), icon: icon, hex: hex)
             f.paymentMethod = method
             ctx.insert(f)
         }
@@ -81,7 +89,7 @@ enum Demo {
     static func prepare() {
         let d = Store.defaults
         d.set(true, forKey: "onboarded")
-        d.set(2_500_000, forKey: "budget")
+        d.set(2_800_000, forKey: "budget")
         d.set("COP", forKey: "currency")
         d.set("🐷", forKey: "pet")
         d.set("light", forKey: "appearance")
@@ -93,7 +101,7 @@ enum Demo {
         .init(kind: .kuki, text: "Este mes llevas **$251.200** en comida 🍽️. El mercado fue lo más grande ($184.300). Si bajas un par de domicilios, te ahorras unos $70.000 al mes."),
         .init(kind: .user, text: "Anota 18 mil de almuerzo"),
         .init(kind: .action, text: "✓ Anoté Almuerzo · -$18.000"),
-        .init(kind: .kuki, text: "¡Listo! Te quedan **$826.000** este mes, unos $26.600 al día. Vas muy bien 🐷"),
+        .init(kind: .kuki, text: "¡Listo! Te quedan **$1.126.000** este mes, unos $36.300 al día. Vas muy bien 🐷"),
     ]
 }
 #endif

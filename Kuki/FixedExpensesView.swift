@@ -142,7 +142,10 @@ struct FixedExpensesView: View {
 
     private var templates: some View {
         let added = Set(items.map { $0.name.lowercased() })
-        let left = FixedTemplate.all.filter { !added.contains($0.name.lowercased()) }
+        var left = FixedTemplate.all.filter { !added.contains($0.name.lowercased()) }
+        #if DEBUG
+        if Demo.on { left.removeAll { $0.icon.hasPrefix("brand") } } // capturas de la App Store sin logos de marcas
+        #endif
         return VStack(alignment: .leading, spacing: 10) {
             Text(items.isEmpty ? "¿QUÉ PAGAS CADA MES?" : "AGREGAR").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
             if items.isEmpty {

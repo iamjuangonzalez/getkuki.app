@@ -14,10 +14,10 @@ Kuki Finanzas
 Tus gastos en orden, sin lío
 ```
 
-## Texto promocional (140/170)
+## Texto promocional (136/170)
 Se puede cambiar en cualquier momento sin enviar una versión nueva.
 ```
-Kuki anota tus gastos desde Apple Pay, los SMS de tu banco y Siri. Mira cuánto te queda cada día y pregúntale lo que quieras a tu asistente.
+Kuki anota tus gastos desde Apple Pay, los SMS de tu banco y Siri, te avisa antes de cada cobro fijo y te dice cuánto te queda cada día.
 ```
 
 ## Descripción
@@ -39,13 +39,18 @@ SABE CUÁNTO TE QUEDA
 • Alertas al llegar al 80% y al 100% de tu presupuesto.
 • Recordatorio a la hora que elijas si se te olvidó anotar.
 
+GASTOS FIJOS Y SUSCRIPCIONES
+• Agrega tu arriendo, servicios y suscripciones en segundos y mira cuánto pagas al mes y al año.
+• Kuki te avisa el día antes de cada cobro y te pregunta si ya se pagó para anotarlo con un toque.
+• ¿Ya no usas una suscripción? Te muestra cuánto ahorras al año y te lleva a la página para cancelarla.
+
 METAS Y DEUDAS
 • Crea metas de ahorro (un viaje, tu fondo de emergencia) o registra tus deudas (tarjeta, préstamo).
 • Kuki proyecta cuánto te va a sobrar en el mes y te sugiere a dónde moverlo: primero la deuda que más interés te cobra, luego lo que necesitas para llegar a tus metas a tiempo.
 • Abona con un toque y mira cómo avanza cada meta.
 
 TU MES, DE UN VISTAZO
-• Toca a tu compañero y mira tu análisis: ingresos, gastos, ahorro, proyección a fin de mes, gasto por categoría y tus últimos 6 meses.
+• Toca a tu compañero y mira tu análisis: ingresos, gastos, ahorro, proyección a fin de mes (con los gastos fijos que faltan), gasto por categoría y tus últimos 6 meses.
 
 KUKI, TU ASISTENTE
 • Pregúntale "¿cuánto llevo en domicilios este mes?" o pídele "anota 20 mil de almuerzo".
@@ -67,10 +72,10 @@ Términos de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeu
 Política de privacidad: https://getkuki.app/privacidad/
 ```
 
-## Palabras clave (94/100)
+## Palabras clave (98/100)
 Separadas por coma, sin espacios. No repiten palabras del nombre ni del subtítulo (Apple ya las indexa) y no usan marcas de otros (Apple rechaza eso).
 ```
-presupuesto,ahorro,finanzas,control,dinero,plata,cuentas,quincena,ingresos,billetera,asistente
+presupuesto,ahorro,finanzas,control,dinero,plata,cuentas,quincena,ingresos,suscripciones,asistente
 ```
 
 ## URLs
@@ -85,14 +90,19 @@ presupuesto,ahorro,finanzas,control,dinero,plata,cuentas,quincena,ingresos,bille
 - Secundaria (opcional): **Productividad**
 
 ## Capturas (iPhone 6,9")
-En `brand/appstore/`, en este orden:
+En `brand/appstore/` (1320×2868), en este orden:
 1. `1-inicio.png` — Sabe cuánto te queda cada día
 2. `2-agregar.png` — Anota un gasto en 5 segundos
-3. `3-kuki.png` — Pregúntale a Kuki, tu asistente
-4. `4-movimientos.png` — Todos tus gastos, en orden
-5. `5-ajustes.png` — Elige a tu compañero
+3. `3-gastos-fijos.png` — Tus suscripciones, bajo control
+4. `4-tu-mes.png` — Mira en qué se va tu plata
+5. `5-metas.png` — Metas y deudas con un plan
+6. `6-kuki.png` — Pregúntale a Kuki, tu asistente
+7. `7-movimientos.png` — Todos tus gastos, en orden
+8. `8-companero.png` — Elige a tu compañero
 
-Apple las adapta solas a los tamaños más pequeños.
+Si App Store Connect pide otro tamaño, están las mismas 8 en `iphone-6.9-1290x2796/`, `iphone-6.5-1284x2778/` y `iphone-6.3-1206x2622/`. Al subirlas, borra antes las 5 capturas viejas.
+
+Para rehacerlas: capturas sin marco en `raw/` (modo demo en el simulador iPhone 17 Pro Max, sin logos de marcas) y `swiftc -O tools/frame.swift -o frame && ./frame brand/appstore [ancho alto carpeta]`.
 
 ## Notas para el revisor (App Review Information)
 ```
