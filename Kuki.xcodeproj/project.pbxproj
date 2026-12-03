@@ -46,6 +46,7 @@
 		9AA097E42363B86323133E3B /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */; };
 		9AA4B2EF1CFD6E4E279D5146 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
 		B1040440CD9DF9C748C466B3 /* DebtEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FC41C14329E98F2C0F6E1C /* DebtEngine.swift */; };
+		B1B52AEB2B03AA38E9BBF579 /* AnalystSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D21E3A79CEB3B240605973 /* AnalystSummaryTests.swift */; };
 		B46FE48E4EB8D36389F7F59B /* FixedExpensesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E212E7D6A7DC120E2D6244 /* FixedExpensesView.swift */; };
 		B67B9746D73044569BA38F19 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ACEEA652476847B61D2FF9 /* SettingsView.swift */; };
 		B80376EA6364D19933817AFB /* Planner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3193A2C8A9CAD56CC1A402 /* Planner.swift */; };
@@ -125,6 +126,7 @@
 		9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 		A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KukiWidgets.swift; sourceTree = "<group>"; };
 		A2C6C80E1C04798C68B97EEE /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
+		A9D21E3A79CEB3B240605973 /* AnalystSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalystSummaryTests.swift; sourceTree = "<group>"; };
 		AC2ACA1E704479F107D6A12C /* PlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerTests.swift; sourceTree = "<group>"; };
 		B382374025411D714B945ED9 /* Diagnosis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnosis.swift; sourceTree = "<group>"; };
 		B9622E7F2708604AE7289191 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 		659F3AF101F60AFF11BD1ACC /* KukiTests */ = {
 			isa = PBXGroup;
 			children = (
+				A9D21E3A79CEB3B240605973 /* AnalystSummaryTests.swift */,
 				D169CBC8155DAE22F0741A7D /* BrandTests.swift */,
 				95F9951E36A5C63DC137DA45 /* DebtEngineTests.swift */,
 				714BB5EBF745B55548ADEA62 /* DiagnosisTests.swift */,
@@ -371,6 +374,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1B52AEB2B03AA38E9BBF579 /* AnalystSummaryTests.swift in Sources */,
 				489DF235DD8AFC891A25BB8A /* BrandTests.swift in Sources */,
 				496D4E34C4210EFCD1B01033 /* DebtEngineTests.swift in Sources */,
 				2E660EA8D8AB5460065D0B9C /* DiagnosisTests.swift in Sources */,

@@ -73,8 +73,9 @@ Corto y visual: muestra lo que hace Kuki, no pide datos. Pedir deudas o gastos f
 - [x] **M-5.3** Orden nuevo: Te quedan → Tu plan → Próximos cobros → Salud financiera → Movimientos → nivel (compacto, al final).
 
 ### M-6 · Kuki ✨ conoce tu plan
-- [ ] **M-6.1** El resumen que recibe el chat incluye las deudas con su plan y el diagnóstico.
-- [ ] **M-6.2** Kuki puede responder "¿a qué deuda le abono?" o "¿qué pasa si abono 500 mil?" usando el motor (la IA explica, el motor calcula).
+- [x] **M-6.1** El resumen que recibe el chat incluye el plan de deudas (orden, fecha de fin de cada una, intereses), la sugerencia del mes y el diagnóstico con alertas (`KukiTools.analystSummary`, con pruebas).
+- [x] **M-6.2** Respuestas a "¿a qué deuda le abono?", "¿y si abono 100/200/500 mil al mes?", "¿y si abono 500 mil una vez?" y "¿reducir plazo o cuota?" con números del motor, ya calculados en el resumen.
+- [ ] **M-6.3** Herramienta `simulate_debt` en el servidor para montos libres (ej. "¿y si abono 340 mil?"). Requiere deploy del Worker con tu OK. Ir junto con M-1.5 (quitar `set_budget`) y actualizar el prompt para que mencione deudas y diagnóstico.
 
 ### M-7 · Lector de extractos (KUKI-101, KUKI-102)
 El más grande. Empieza cuando haya extractos reales para probar.

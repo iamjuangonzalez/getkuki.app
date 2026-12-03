@@ -253,9 +253,58 @@ enum KukiTools {
         \(goalsSummary(context, all))
         Gastos fijos:
         \(fixedSummary(context))
+        \(analystSummary(movements: all, goals: (try? context.fetch(FetchDescriptor<Goal>())) ?? [],
+                         fixed: (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? []))
         Últimos movimientos:
         \(all.prefix(10).map(line).joined(separator: "\n"))
         """
+    }
+
+    /// Plan de deudas, simulaciones y diagnóstico calculados por el motor de la app.
+    /// La IA solo los explica: así nunca inventa una cuota, una fecha o un interés.
+    static func analystSummary(movements: [Movement], goals: [Goal], fixed: [FixedExpense], now: Date = .now) -> String {
+        let es = Locale(identifier: "es_CO")
+        let month = { (n: Int) in (Calendar.current.date(byAdding: .month, value: n, to: now) ?? now).formatted(.dateTime.month(.wide).year().locale(es)) }
+        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.monthlyPayment > 0 }
+        let name = Dictionary(uniqueKeysWithValues: debts.map { ($0.uid, $0.name) })
+        var lines = ["Cálculos de la app (usa estos números tal cual; no hagas tus propias cuentas de intereses):"]
+
+        let ready = debts.map { $0.engineDebt(movements) }
+        if !ready.isEmpty, let base = DebtEngine.plan(ready, extra: 0, strategy: .avalanche) {
+            lines.append("- Plan de deudas (avalancha: primero la tasa más alta) solo pagando cuotas: libre de deudas en \(month(base.months)) (\(base.months) meses), \(base.totalInterest.money) en intereses.")
+            lines.append("  Orden y fecha en que termina cada una: " + base.order.map { "\(name[$0] ?? $0) → \(month(base.payoffMonth[$0] ?? 0))" }.joined(separator: "; ") + ".")
+            for extra in [100_000, 200_000, 500_000] {
+                if let p = DebtEngine.plan(ready, extra: extra, strategy: .avalanche) {
+                    lines.append("  Con \(extra.money) extra cada mes: libre en \(month(p.months)), \(base.months - p.months) meses antes, ahorra \((base.totalInterest - p.totalInterest).money) en intereses.")
+                }
+            }
+            if let snow = DebtEngine.plan(ready, extra: 0, strategy: .snowball), snow.order != base.order {
+                lines.append("  Bola de nieve (primero el saldo más pequeño): \(snow.totalInterest.money) en intereses, \((snow.totalInterest - base.totalInterest).money) más que avalancha.")
+            }
+            if let first = debts.first(where: { $0.uid == base.order.first }) {
+                let d = first.engineDebt(movements)
+                for once in [first.monthlyPayment, 500_000] where once < d.balance {
+                    if let r = DebtEngine.prepayment(balance: d.balance, ea: d.ea, payment: d.minimumPayment, extra: once) {
+                        lines.append("  Abono único de \(once.money) hoy a \(first.name): reducir plazo ahorra \(r.termSavings.money) y termina \(r.monthsGained) meses antes; reducir cuota ahorra \(r.installmentSavings.money) y la cuota baja a \(r.newPayment.money).")
+                    }
+                }
+            }
+        } else if !debts.isEmpty {
+            lines.append("- Con las cuotas actuales alguna deuda no baja (la cuota no cubre los intereses).")
+        }
+        let missing = goals.filter { $0.kind == .debt && $0.monthlyPayment <= 0 }.map(\.name)
+        if !missing.isEmpty { lines.append("- Deudas sin cuota registrada (no entran en el plan): \(missing.joined(separator: ", ")).") }
+
+        let suggestion = Planner.thisMonth(movements: movements, goals: goals, fixed: fixed)
+        lines.append("- Este mes: \(suggestion.headline)" + (suggestion.suggestions.isEmpty ? "" : " " + suggestion.suggestions.map(\.text).joined(separator: " ")))
+
+        let dx = Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed, now: now)
+        lines.append("- Diagnóstico: puntaje Kuki \(dx.score.map { "\($0)/100" } ?? "sin datos suficientes") (\(dx.scoreLabel)). No es el puntaje de Datacrédito ni TransUnion.")
+        for i in dx.indicators where i.level != nil {
+            lines.append("  \(i.title): \(i.value). \(i.meaning)")
+        }
+        for f in dx.flags { lines.append("  Alerta: \(f.title). \(f.detail)") }
+        return lines.joined(separator: "\n")
     }
 
     private static func goalsSummary(_ context: ModelContext, _ all: [Movement]) -> String {
