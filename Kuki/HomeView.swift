@@ -59,7 +59,7 @@ struct HomeView: View {
         }
         .sheet(item: $editingFixed) { FixedEditor(draft: $0) }
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
-        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
         .sheet(item: $editingGoal) { GoalEditor(draft: $0) }
         .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: Planner.thisMonth(movements: movements, goals: goals, fixed: fixed).available) }
@@ -136,8 +136,14 @@ struct HomeView: View {
             }
             Spacer(minLength: 4)
             Button {
+                let previous = g.lastSkippedDue
+                let context = context
                 withAnimation(.snappy) { g.lastSkippedDue = due }
                 try? context.save()
+                UndoToast.shared.show("Te recuerdo la próxima cuota de \(g.name)") {
+                    withAnimation(.snappy) { g.lastSkippedDue = previous }
+                    try? context.save()
+                }
             } label: {
                 Text("Aún no").font(.kuki(14, .bold)).foregroundStyle(K.ink).lineLimit(1).fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 8)
@@ -188,6 +194,9 @@ struct HomeView: View {
 
     /// Sí: anota el gasto con la fecha del cobro. No: deja de preguntar por ese cobro.
     private func resolve(_ f: FixedExpense, due: Date, paid: Bool) {
+        let context = context
+        let previous = f.lastPaidDue
+        var added: Movement?
         if paid {
             let cal = Calendar.current
             let date = cal.isDateInToday(due) ? Date.now : cal.date(bySettingHour: 12, minute: 0, second: 0, of: due)!
@@ -196,10 +205,17 @@ struct HomeView: View {
             m.iconOverride = f.icon
             m.hexOverride = f.hex
             context.insert(m)
+            added = m
         }
         withAnimation(.snappy) { f.lastPaidDue = due }
         try? context.save()
         if paid { Store.didChange() }
+        UndoToast.shared.show(paid ? "Anoté \(f.name) · -\(f.amount.money)" : "Listo, no te pregunto más por \(f.name)") {
+            if let added { context.delete(added) }
+            withAnimation(.snappy) { f.lastPaidDue = previous }
+            try? context.save()
+            Store.didChange()
+        }
     }
 
     private func upcomingChip(icon: String, color: Color, name: String, days: Int, amount: Int) -> some View {

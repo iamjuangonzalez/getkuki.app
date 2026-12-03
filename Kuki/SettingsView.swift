@@ -78,16 +78,12 @@ struct SettingsView: View {
         .onChange(of: reminderMinute) { Store.didChange() }
         .onChange(of: weekly) { Reminder.scheduleWeekly() }
         .onChange(of: chargeAlerts) { Reminder.scheduleCharges() }
-        .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Cerrar sesión", role: .destructive) { auth.signOut() }
-        } message: {
-            Text("Tus movimientos se quedan en este iPhone y vuelves a verlos al entrar de nuevo.")
-        }
-        .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Eliminar cuenta y datos", role: .destructive) { auth.deleteAccount(context: context) }
-        } message: {
-            Text("Se borran todos tus movimientos, tu presupuesto y tus ajustes de este iPhone. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.")
-        }
+        .kukiConfirm(isPresented: $confirmSignOut, icon: "rectangle.portrait.and.arrow.right", title: "¿Cerrar sesión?",
+                     message: "Tus movimientos se quedan en este iPhone y vuelves a verlos al entrar de nuevo.",
+                     confirm: "Cerrar sesión", destructive: false, height: 340) { auth.signOut() }
+        .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar tu cuenta?",
+                     message: "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.",
+                     confirm: "Eliminar cuenta y datos", height: 400) { auth.deleteAccount(context: context) }
     }
 
     private var accountSection: some View {
@@ -546,55 +542,23 @@ struct CategoriesView: View {
                 SheetHeader(title: "Categorías")
 
                 Text("CREAR UNA").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 10) {
-                        Image(systemName: icon).font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(K.inkDeep)
-                            .frame(width: 48, height: 48)
-                            .background(Color(hex: hex), in: .rect(cornerRadius: 15))
-                        TextField("Nombre, ej. Mascotas", text: $name)
-                            .font(.kuki(17, .semibold))
-                            .foregroundStyle(K.ink)
-                            .focused($typing)
-                            .submitLabel(.done)
-                            .onSubmit(add)
-                        Button(action: add) {
-                            Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(K.onButton)
-                                .frame(width: 40, height: 40).background(K.button, in: .circle)
-                        }
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
-                        .accessibilityLabel("Crear categoría")
+                HStack(spacing: 10) {
+                    TextField("Nombre, ej. Mascotas", text: $name)
+                        .font(.kuki(17, .semibold))
+                        .foregroundStyle(K.ink)
+                        .focused($typing)
+                        .submitLabel(.done)
+                        .onSubmit(add)
+                    IconButton(icon: $icon, hex: Binding(get: { Int(hex) }, set: { hex = UInt($0) }), symbols: CustomCategory.symbols)
+                    Button(action: add) {
+                        Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(K.onButton)
+                            .frame(width: 42, height: 42).background(K.button, in: .circle)
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                        ForEach(CustomCategory.symbols, id: \.self) { s in
-                            Button { icon = s } label: {
-                                Image(systemName: s).font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(icon == s ? K.inkDeep : K.ink)
-                                    .frame(width: 36, height: 36)
-                                    .background(icon == s ? Color(hex: hex) : .clear, in: .rect(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(s)
-                        }
-                    }
-                    RowDivider()
-                    HStack {
-                        ForEach(CustomCategory.palette, id: \.self) { h in
-                            Button { hex = h } label: {
-                                Circle().fill(Color(hex: h))
-                                    .frame(width: 30, height: 30)
-                                    .overlay(Circle().stroke(K.ink, lineWidth: hex == h ? 2.5 : 0).padding(-4))
-                            }
-                            .buttonStyle(.plain)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel("Color")
-                            .accessibilityAddTraits(hex == h ? .isSelected : [])
-                        }
-                    }
-                    .padding(.vertical, 4)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
+                    .accessibilityLabel("Crear categoría")
                 }
-                .padding(16)
+                .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 10)
                 .kukiCard()
 
                 if !customs.isEmpty {
@@ -902,5 +866,56 @@ struct GuideView: View {
         .padding(20)
         .background(K.bg)
         .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Confirmación al estilo Kuki
+
+/// Hoja corta para confirmar algo (cerrar sesión, eliminar…) con los colores y botones de Kuki.
+struct KukiConfirm: View {
+    let icon: String
+    let title: String
+    let message: String
+    let confirm: String
+    var destructive = true
+    let action: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 24, weight: .bold)).foregroundStyle(K.inkDeep)
+                .frame(width: 60, height: 60)
+                .background(destructive ? K.coral.opacity(0.45) : K.mintSoft, in: .rect(cornerRadius: 19))
+                .padding(.top, 6)
+            Text(title).font(.kuki(22, .black)).foregroundStyle(K.ink).multilineTextAlignment(.center)
+            Text(message).font(.kuki(15, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button {
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: action)
+            } label: {
+                Text(confirm).font(.kuki(18)).foregroundStyle(destructive ? .white : K.onButton)
+                    .frame(maxWidth: .infinity).padding(.vertical, 17)
+                    .background(destructive ? K.coral : K.button, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            Button("Cancelar") { dismiss() }
+                .font(.kuki(16, .bold)).foregroundStyle(K.ink)
+                .padding(.vertical, 4)
+        }
+        .padding(.horizontal, 24).padding(.vertical, 20)
+        .background(K.bg)
+        .presentationDragIndicator(.visible)
+    }
+}
+
+extension View {
+    func kukiConfirm(isPresented: Binding<Bool>, icon: String, title: String, message: String, confirm: String,
+                     destructive: Bool = true, height: CGFloat = 360, action: @escaping () -> Void) -> some View {
+        sheet(isPresented: isPresented) {
+            KukiConfirm(icon: icon, title: title, message: message, confirm: confirm, destructive: destructive, action: action)
+                .presentationDetents([.height(height)])
+        }
     }
 }

@@ -55,7 +55,7 @@ struct GoalsView: View {
         }
         .background(K.bg)
         .sheet(item: $editing) { GoalEditor(draft: $0) }
-        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(item: $detail) { GoalDetail(goal: $0) }
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: plan.suggestions.first.map { _ in plan.available } ?? 0) }
@@ -286,17 +286,14 @@ struct GoalDetail: View {
         }
         .background(K.bg)
         .overlay(alignment: .bottom) { UndoToastView().padding(.bottom, 12) }
-        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(item: $editing) { GoalEditor(draft: $0) }
         .sheet(isPresented: $simulating) { PrepaymentView(goal: goal) }
-        .confirmationDialog("¿Eliminar «\(goal.name)»?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Eliminar", role: .destructive) {
-                context.delete(goal)
-                try? context.save()
-                dismiss()
-            }
-        } message: {
-            Text("Los abonos que hiciste se quedan en tus movimientos.")
+        .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar «\(goal.name)»?",
+                     message: "Los abonos que hiciste se quedan en tus movimientos.", confirm: "Eliminar", height: 330) {
+            context.delete(goal)
+            try? context.save()
+            dismiss()
         }
     }
 }
@@ -319,10 +316,24 @@ struct ContributeSheet: View {
 
     var body: some View {
         let g = contribution.goal
-        let remaining = max(0, g.target - g.progress(movements))
+        let done = g.progress(movements)
+        let remaining = max(0, g.target - done)
         VStack(alignment: .leading, spacing: 16) {
             SheetHeader(title: "Abonar")
-            Text("\(g.name) · faltan \(remaining.money)").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+            HStack(spacing: 12) {
+                Image(systemName: g.symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 44, height: 44).background(g.color, in: .rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(g.name).font(.kuki(16, .heavy)).foregroundStyle(K.ink).lineLimit(1)
+                        Spacer()
+                        Text("Faltan \(remaining.money)").font(.kuki(13, .bold)).foregroundStyle(K.muted)
+                    }
+                    KukiProgress(value: g.target > 0 ? min(1, Double(done + amount) / Double(g.target)) : 0)
+                        .animation(.snappy, value: amount)
+                }
+            }
+
             HStack(spacing: 6) {
                 Text(Currency.current.symbol).font(.kuki(34, .black))
                 TextField("0", value: $amount, format: .number.locale(Currency.current.locale))
@@ -334,19 +345,16 @@ struct ContributeSheet: View {
             .padding(16)
             .kukiCard(radius: 22)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(quickAmounts(remaining: remaining), id: \.1) { label, value in
-                        Button { amount = value } label: {
-                            Text(label).font(.kuki(14, .bold)).foregroundStyle(K.ink)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(amount == value ? K.mintSoft : K.card, in: .capsule)
-                                .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            let options = quickAmounts(remaining: remaining)
+            if let suggested = contribution.suggested.map({ min($0, remaining) }), suggested > 0 {
+                quickCard(title: "Lo que sugiere Kuki", value: suggested, note: "Lo que te puede sobrar este mes", wide: true)
             }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(options, id: \.1) { label, value in quickCard(title: label, value: value, note: nil, wide: false) }
+            }
+
+            if amount > 0 { impact(g, remaining: remaining) }
+
             Spacer(minLength: 0)
             Button("Abonar \(amount > 0 ? amount.money : "")") { save(remaining: remaining) }
                 .buttonStyle(PrimaryButton())
@@ -356,13 +364,55 @@ struct ContributeSheet: View {
         .padding(20)
         .background(K.bg)
         .onAppear { amount = min(contribution.suggested ?? 0, remaining) }
+        .sensoryFeedback(.selection, trigger: amount)
+    }
+
+    private func quickCard(title: String, value: Int, note: String?, wide: Bool) -> some View {
+        let on = amount == value
+        return Button { amount = value; focused = false } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.kuki(13, .bold)).foregroundStyle(on ? K.inkDeep.opacity(0.75) : K.muted)
+                    Text(value.money).font(.kuki(wide ? 20 : 17, .heavy)).foregroundStyle(on ? K.inkDeep : K.ink)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    if let note { Text(note).font(.kuki(12, .medium)).foregroundStyle(on ? K.inkDeep.opacity(0.7) : K.muted) }
+                }
+                Spacer(minLength: 0)
+                if wide { Image(systemName: on ? "checkmark.circle.fill" : "sparkles").font(.system(size: 20, weight: .bold)).foregroundStyle(K.inkDeep) }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(on ? K.mint : K.card, in: .rect(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? .clear : K.line, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Qué logra el abono: cuánto falta después y, en deudas con cuota, cuánto antes terminas.
+    private func impact(_ g: Goal, remaining: Int) -> some View {
+        let after = max(0, remaining - amount)
+        var lines = [after == 0 ? (g.kind == .debt ? "¡Con esto la terminas de pagar! 🎉" : "¡Con esto logras tu meta! 🎉")
+                                : "Después de este abono te faltan \(after.money)."]
+        if g.kind == .debt, after > 0, g.monthlyPayment > 0,
+           let r = DebtEngine.prepayment(balance: remaining, ea: g.interestRate, payment: g.monthlyPayment, extra: amount), r.monthsGained > 0 {
+            lines.append("Terminas \(r.monthsGained) \(r.monthsGained == 1 ? "mes" : "meses") antes y te ahorras \(r.termSavings.money) en intereses (si eliges reducir plazo).")
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            ForEach(lines, id: \.self) { Text($0).font(.kuki(14, .semibold)).foregroundStyle(K.inkDeep).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(K.mintSoft.opacity(0.6), in: .rect(cornerRadius: 18))
+        .animation(.snappy, value: amount)
     }
 
     private func quickAmounts(remaining: Int) -> [(String, Int)] {
         var out: [(String, Int)] = []
-        if let s = contribution.suggested, s > 0 { out.append(("Sugerido \(min(s, remaining).money)", min(s, remaining))) }
-        for v in [50_000, 100_000, 200_000] where v < remaining { out.append((v.money, v)) }
-        if remaining > 0 { out.append(("Todo \(remaining.money)", remaining)) }
+        let suggested = contribution.suggested.map { min($0, remaining) } ?? 0
+        let cuota = contribution.goal.monthlyPayment
+        if cuota > 0, cuota < remaining, cuota != suggested { out.append(("Una cuota", cuota)) }
+        for v in [50_000, 100_000, 200_000, 500_000] where v < remaining && v != suggested && v != cuota && out.count < 3 { out.append(("Abonar", v)) }
+        if remaining > 0, remaining != suggested { out.append(("Todo lo que falta", remaining)) }
         return out
     }
 
@@ -370,10 +420,16 @@ struct ContributeSheet: View {
         let g = contribution.goal
         let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, source: "goal")
         m.goalID = g.uid // el abono queda enlazado a la meta
+        let context = context
         context.insert(m)
         try? context.save()
         Store.didChange(recordedToday: true)
         dismiss()
+        UndoToast.shared.show("Abonaste \(amount.money) a \(g.name) \(Pet.current.emoji)") {
+            context.delete(m)
+            try? context.save()
+            Store.didChange()
+        }
     }
 }
 
@@ -414,51 +470,18 @@ struct GoalEditor: View {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: draft.goal == nil ? (draft.kind == .debt ? "Nueva deuda" : "Nueva meta") : (draft.kind == .debt ? "Editar deuda" : "Editar meta"))
 
-                Picker("Tipo", selection: $draft.kind) {
-                    Text("Ahorro").tag(Goal.Kind.saving)
-                    Text("Deuda").tag(Goal.Kind.debt)
-                }
-                .pickerStyle(.segmented)
+                kindSwitch
 
                 if draft.kind == .debt { debtTypePicker }
 
                 field("Nombre") {
-                    TextField(draft.kind == .debt ? (draft.debtType == .card ? "Ej. Visa Bancolombia" : "Ej. Crédito Davivienda") : "Ej. Viaje a Cartagena", text: $draft.name)
-                        .font(.kuki(17, .semibold))
-                }
-
-                VStack(spacing: 12) {
-                    HStack(spacing: 12) {
-                        Image(systemName: draft.icon).font(.system(size: 22, weight: .bold)).foregroundStyle(K.inkDeep)
-                            .frame(width: 52, height: 52).background(Color(hex: UInt(draft.hex)), in: .rect(cornerRadius: 16))
-                        HStack {
-                            ForEach(CustomCategory.palette, id: \.self) { h in
-                                Button { draft.hex = Int(h) } label: {
-                                    Circle().fill(Color(hex: h)).frame(width: 24, height: 24)
-                                        .overlay(Circle().stroke(K.ink, lineWidth: draft.hex == Int(h) ? 2.5 : 0).padding(-3))
-                                }
-                                .buttonStyle(.plain)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityLabel("Color")
-                                .accessibilityAddTraits(draft.hex == Int(h) ? .isSelected : [])
-                            }
-                        }
+                    HStack(spacing: 10) {
+                        TextField(draft.kind == .debt ? (draft.debtType == .card ? "Ej. Visa Bancolombia" : "Ej. Crédito Davivienda") : "Ej. Viaje a Cartagena", text: $draft.name)
+                            .font(.kuki(17, .semibold))
+                        IconButton(icon: $draft.icon, hex: $draft.hex, symbols: Goal.symbols)
                     }
-                    RowDivider().padding(.leading, -64)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                        ForEach(Goal.symbols, id: \.self) { sym in
-                            Button { draft.icon = sym } label: {
-                                Image(systemName: sym).font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(draft.icon == sym ? K.inkDeep : K.ink)
-                                    .frame(width: 36, height: 36)
-                                    .background(draft.icon == sym ? Color(hex: UInt(draft.hex)) : .clear, in: .rect(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    .padding(.vertical, -6)
                 }
-                .padding(14)
-                .kukiCard(radius: 20)
 
                 field(draft.kind == .debt ? "Cuánto debes hoy" : "Cuánto quieres juntar") { money($draft.target) }
                 field(draft.kind == .debt ? "Ya pagado (opcional)" : "Ya tienes ahorrado (opcional)") { money($draft.initial) }
@@ -488,7 +511,7 @@ struct GoalEditor: View {
                     }
                 }
 
-                Button(draft.goal == nil ? "Crear meta" : "Guardar") { save() }
+                Button(draft.goal == nil ? (draft.kind == .debt ? "Crear deuda" : "Crear meta") : "Guardar") { save() }
                     .buttonStyle(PrimaryButton())
                     .disabled(!valid)
                     .opacity(valid ? 1 : 0.4)
@@ -499,6 +522,15 @@ struct GoalEditor: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(K.bg)
+    }
+
+    /// Ahorro / Deuda con el estilo de Kuki (como Gasto / Ingreso en "Nuevo gasto").
+    private var kindSwitch: some View {
+        KukiSwitch(selection: $draft.kind, options: [(.saving, "Ahorro", "target"), (.debt, "Deuda", "creditcard.fill")]) { k in
+            // Ícono y color por defecto del tipo, si no los ha cambiado
+            if k == .debt, draft.icon == "target" { draft.icon = "creditcard.fill"; draft.hex = 0xFFB8A3 }
+            if k == .saving, draft.icon == "creditcard.fill" { draft.icon = "target"; draft.hex = 0x8BE5B6 }
+        }
     }
 
     /// Una deuda necesita su cuota: sin ella no hay plan de pago ni avisos.
@@ -582,5 +614,118 @@ extension Planner {
                       monthlyPayment: g.monthlyPayment, interestRate: g.interestRate, deadline: g.deadline)
         }
         return plan(goals: states, surplus: surplus)
+    }
+}
+
+// MARK: - Selector de ícono y color (se abre encima, desde el ícono)
+
+struct IconColorPicker: View {
+    @Binding var icon: String
+    @Binding var hex: Int
+    let symbols: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                FixedGlyph(icon: icon, size: 20)
+                    .frame(width: 48, height: 48).background(Color(hex: UInt(hex)), in: .rect(cornerRadius: 15))
+                Text("Ícono y color").font(.kuki(17, .heavy)).foregroundStyle(K.ink)
+                Spacer()
+                Button("Listo") { dismiss() }.font(.kuki(15, .bold)).foregroundStyle(K.ink)
+            }
+            HStack(spacing: 6) {
+                ForEach(CustomCategory.palette, id: \.self) { h in
+                    Button { hex = Int(h) } label: {
+                        Circle().fill(Color(hex: h)).frame(width: 26, height: 26)
+                            .overlay(Circle().stroke(K.ink, lineWidth: hex == Int(h) ? 2.5 : 0).padding(-3))
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Color")
+                    .accessibilityAddTraits(hex == Int(h) ? .isSelected : [])
+                }
+            }
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
+                    ForEach(symbols, id: \.self) { sym in
+                        Button { icon = sym } label: {
+                            FixedGlyph(icon: sym, size: 16, onColor: icon == sym)
+                                .frame(width: 38, height: 38)
+                                .background(icon == sym ? Color(hex: UInt(hex)) : K.bg, in: .rect(cornerRadius: 11))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 330, height: 400)
+        .background(K.card)
+        .sensoryFeedback(.selection, trigger: icon)
+        .sensoryFeedback(.selection, trigger: hex)
+    }
+}
+
+/// Ícono que se toca para cambiarlo: abre el selector de ícono y color encima.
+struct IconButton: View {
+    @Binding var icon: String
+    @Binding var hex: Int
+    let symbols: [String]
+    var size: CGFloat = 42
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            FixedGlyph(icon: icon, size: size * 0.4)
+                .frame(width: size, height: size)
+                .background(Color(hex: UInt(hex)), in: .rect(cornerRadius: size * 0.31))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "pencil").font(.system(size: 9, weight: .heavy)).foregroundStyle(K.onButton)
+                        .frame(width: 18, height: 18).background(K.button, in: .circle)
+                        .offset(x: 4, y: 4)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cambiar ícono y color")
+        .popover(isPresented: $open, arrowEdge: .top) {
+            IconColorPicker(icon: $icon, hex: $hex, symbols: symbols)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+/// Selector de dos o tres opciones con el estilo de Kuki (cápsula verde oscuro que se desliza).
+struct KukiSwitch<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(value: Value, title: String, icon: String?)]
+    var onChange: (Value) -> Void = { _ in }
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.value) { o in
+                Button {
+                    withAnimation(.spring(duration: 0.3)) { selection = o.value; onChange(o.value) }
+                } label: {
+                    Group {
+                        if let icon = o.icon { Label(o.title, systemImage: icon) } else { Text(o.title) }
+                    }
+                    .font(.kuki(15))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .contentShape(.capsule)
+                    .foregroundStyle(selection == o.value ? K.onButton : K.ink)
+                    .background {
+                        if selection == o.value { Capsule().fill(K.button).matchedGeometryEffect(id: "pill", in: ns) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == o.value ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .kukiCard(radius: 30)
     }
 }

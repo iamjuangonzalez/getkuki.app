@@ -326,17 +326,15 @@ struct FixedEditor: View {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: draft.item == nil ? "Nuevo gasto fijo" : "Editar")
 
-                Picker("Tipo", selection: $draft.kind) {
-                    ForEach(FixedExpense.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                KukiSwitch(selection: $draft.kind, options: [(.subscription, "Suscripción", "play.rectangle.fill"), (.home, "Hogar y servicios", "house.fill")])
 
-                HStack(spacing: 12) {
-                    FixedGlyph(icon: draft.icon, size: 20)
-                        .frame(width: 52, height: 52).background(Color(hex: UInt(draft.hex)), in: .rect(cornerRadius: 16))
-                    TextField(draft.kind == .subscription ? "Ej. Netflix" : "Ej. Arriendo", text: $draft.name)
-                        .font(.kuki(18, .semibold))
-                        .padding(14).kukiCard(radius: 18)
+                field("Nombre") {
+                    HStack(spacing: 10) {
+                        TextField(draft.kind == .subscription ? "Ej. Netflix" : "Ej. Arriendo", text: $draft.name)
+                            .font(.kuki(17, .semibold))
+                        IconButton(icon: $draft.icon, hex: $draft.hex, symbols: symbols)
+                    }
+                    .padding(.vertical, -6)
                 }
 
                 if draft.kind == .subscription, let item = draft.item, let url = cancelLink { cancelCard(item, url) }
@@ -350,15 +348,14 @@ struct FixedEditor: View {
                     }
                 }
 
-                field("Cada cuánto") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Cada cuánto").font(.kuki(13, .heavy)).foregroundStyle(K.muted)
+                    KukiSwitch(selection: $draft.cycle, options: [(.monthly, "Cada mes", nil), (.yearly, "Cada año", nil)])
+                }
+                field("Fecha de cobro") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Picker("Ciclo", selection: $draft.cycle) {
-                            Text("Cada mes").tag(FixedExpense.Cycle.monthly)
-                            Text("Cada año").tag(FixedExpense.Cycle.yearly)
-                        }
-                        .pickerStyle(.segmented)
                         HStack {
-                            Text("Se cobra el").font(.kuki(16, .semibold))
+                            Text(draft.cycle == .monthly ? "Cada mes, el" : "Cada año, el").font(.kuki(16, .semibold))
                             Spacer()
                             Picker("Día", selection: $draft.day) { ForEach(1...31, id: \.self) { Text("día \($0)").tag($0) } }
                             if draft.cycle == .yearly {
@@ -385,33 +382,6 @@ struct FixedEditor: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
-                            }
-                        }
-                    }
-                }
-
-                field("Ícono y color") {
-                    VStack(spacing: 12) {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                            ForEach(symbols, id: \.self) { s in
-                                Button { draft.icon = s } label: {
-                                    FixedGlyph(icon: s, size: 16, onColor: draft.icon == s)
-                                        .frame(width: 34, height: 34)
-                                        .background(draft.icon == s ? Color(hex: UInt(draft.hex)) : .clear, in: .rect(cornerRadius: 10))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        HStack {
-                            ForEach(CustomCategory.palette, id: \.self) { h in
-                                Button { draft.hex = Int(h) } label: {
-                                    Circle().fill(Color(hex: h)).frame(width: 28, height: 28)
-                                        .overlay(Circle().stroke(K.ink, lineWidth: draft.hex == Int(h) ? 2.5 : 0).padding(-4))
-                                }
-                                .buttonStyle(.plain)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityLabel("Color")
-                                .accessibilityAddTraits(draft.hex == Int(h) ? .isSelected : [])
                             }
                         }
                     }

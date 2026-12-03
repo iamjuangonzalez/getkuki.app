@@ -116,11 +116,7 @@ struct DebtPlanView: View {
 
     private var strategyPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Estrategia", selection: $strategy) {
-                Text("Avalancha").tag(DebtEngine.Strategy.avalanche)
-                Text("Bola de nieve").tag(DebtEngine.Strategy.snowball)
-            }
-            .pickerStyle(.segmented)
+            KukiSwitch(selection: $strategy, options: [(.avalanche, "Avalancha", "mountain.2.fill"), (.snowball, "Bola de nieve", "snowflake")])
             Text(strategy == .avalanche
                  ? "Primero la deuda con la tasa más alta. Es la que menos intereses te cobra en total."
                  : "Primero la deuda más pequeña. Pagas un poco más de intereses, pero terminas una deuda antes y eso motiva.")
