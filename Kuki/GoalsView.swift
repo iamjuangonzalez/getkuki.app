@@ -187,7 +187,7 @@ struct GoalCard: View {
     let progress: Int
 
     var body: some View {
-        let pct = goal.target > 0 ? min(1, Double(progress) / Double(goal.target)) : 0
+        let pct = goal.target > 0 ? max(0, min(1, Double(progress) / Double(goal.target))) : 0
         let remaining = max(0, goal.target - progress)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
@@ -203,9 +203,9 @@ struct GoalCard: View {
             }
             KukiProgress(value: pct)
             HStack {
-                Text(goal.kind == .debt ? "Pagado \(progress.money)" : "Llevas \(progress.money)")
+                Text(goal.kind == .debt ? "Pagado \(max(0, progress).money)" : "Llevas \(progress.money)")
                 Spacer()
-                Text(goal.kind == .debt ? "de \(goal.target.money)" : "meta \(goal.target.money)")
+                Text(goal.kind == .debt ? "Debes \(remaining.money)" : "meta \(goal.target.money)")
             }
             .font(.kuki(13, .semibold)).foregroundStyle(K.muted)
         }
@@ -420,6 +420,7 @@ struct ContributeSheet: View {
         let g = contribution.goal
         let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, source: "goal")
         m.goalID = g.uid // el abono queda enlazado a la meta
+        m.isTransfer = g.type == .card // pagar la tarjeta no es gasto nuevo: las compras ya contaron
         let context = context
         context.insert(m)
         try? context.save()

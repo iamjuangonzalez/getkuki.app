@@ -93,6 +93,13 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 
 ---
 
+### M-8 · Nuevo gasto y medios de pago
+- [x] **M-8.1** Diseño nuevo: teclado visible al abrir y se esconde al tocar un detalle; filas de Categoría, Medio de pago, Fecha y Nota.
+- [x] **M-8.2** Hoja de categorías en grilla (de Kuki y propias, con "+ Nueva"); Kuki sugiere la categoría por la nota.
+- [x] **M-8.3** Fecha del gasto (Hoy, Ayer u otro día).
+- [x] **M-8.4** Medios de pago con tipo (efectivo, débito, crédito, billetera) y últimos 4 dígitos; los SMS y extractos los reconocen por "*1234".
+- [x] **M-8.5** Tarjeta de crédito conectada a su deuda: la compra suma a la deuda y cuenta como gasto; el pago de la tarjeta no resta de "Te quedan" (no se cuenta dos veces). Ver decisiones.
+
 ## Métricas (decidido 2026-12-02: por ahora solo herramientas gratis)
 - [ ] App Store Connect: descargas, suscriptores PRO, ingresos. *Juan*
 - [ ] OpenAI: revisar gasto en platform.openai.com/usage y poner tope mensual en Billing → Limits. *Juan*

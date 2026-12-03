@@ -83,6 +83,7 @@ enum Demo {
                         deadline: cal.date(byAdding: .month, value: 4, to: .now))
         let fund = Goal(kind: .saving, name: "Fondo de emergencia", emoji: "🛟", target: 5_000_000, initial: 1_350_000)
         card.debtType = "card"; card.paymentDay = day(2)
+        Store.methods = Store.methods.map { m in var m = m; if m.kind == .credit { m.debtID = card.uid }; return m }
         card.icon = "creditcard.fill"; trip.icon = "airplane"; trip.hex = 0x9CC3FF; fund.icon = "lifepreserver.fill"
         [card, trip, fund].forEach { ctx.insert($0) }
         for (g, amount, days) in [(card, 400_000, 40), (card, 250_000, 10), (trip, 300_000, 20)] {
@@ -100,7 +101,8 @@ enum Demo {
         d.set("COP", forKey: "currency")
         d.set("🐷", forKey: "pet")
         d.set("light", forKey: "appearance")
-        d.set(["Efectivo", "Nequi", "Visa"], forKey: "paymentMethods")
+        Store.methods = [PaymentMethod(name: "Efectivo", kind: .cash), PaymentMethod(name: "Nequi", kind: .wallet),
+                         PaymentMethod(name: "Visa", kind: .credit, last4: "0292")]
     }
 
     static let chat: [KukiChat.Item] = [

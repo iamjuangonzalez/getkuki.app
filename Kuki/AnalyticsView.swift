@@ -15,12 +15,12 @@ enum Insights {
         ms.filter { cal.isDate($0.date, equalTo: date, toGranularity: .month) }
     }
 
-    static func spent(_ ms: [Movement]) -> Int { ms.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount } }
+    static func spent(_ ms: [Movement]) -> Int { ms.filter { $0.amount < 0 && !$0.isTransfer }.reduce(0) { $0 - $1.amount } }
     static func income(_ ms: [Movement]) -> Int { ms.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount } }
 
     /// Gasto por categoría, de mayor a menor (las categorías propias cuentan aparte).
     static func byCategory(_ ms: [Movement]) -> [Slice] {
-        Dictionary(grouping: ms.filter { $0.amount < 0 }, by: \.categoryName)
+        Dictionary(grouping: ms.filter { $0.amount < 0 && !$0.isTransfer }, by: \.categoryName)
             .map { name, items in
                 Slice(name: name, amount: items.reduce(0) { $0 - $1.amount },
                       color: items[0].categoryColor)

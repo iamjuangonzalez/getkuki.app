@@ -4,6 +4,16 @@ Registro corto de decisiones de producto y técnicas: qué se decidió, por qué
 
 ---
 
+## 2026-12-03 · Tarjeta de crédito: la compra es el gasto, el pago no
+
+**Decisión:** una compra con tarjeta de crédito cuenta como gasto del mes y sube la deuda de esa tarjeta. El pago (abono) a una tarjeta de crédito **no** resta de "Te quedan", porque solo pasa plata de la cuenta a la deuda. Los abonos a créditos donde la compra no pasó por Kuki (libre inversión, vehículo…) sí siguen contando.
+
+**Por qué:** si la compra y el pago cuentan, la misma plata se resta dos veces (aprobado por Juan).
+
+**Implica:** M-8.4/M-8.5. Los medios de pago pasan a tener tipo y últimos 4, y una tarjeta de crédito se enlaza con su deuda en Metas.
+
+---
+
 ## 2026-12-02 · Extractos: la IA los lee, no un lector por formato
 
 **Decisión:** el lector de extractos usa IA (OpenAI, vía nuestro servidor) para entender cualquier banco y formato. Antes de enviar, el teléfono arma el texto por filas y quita datos personales. La IA devuelve JSON con un esquema fijo; el teléfono verifica que los números cuadren y la persona confirma antes de guardar. Los cálculos (plan, diagnóstico) siguen en el motor.

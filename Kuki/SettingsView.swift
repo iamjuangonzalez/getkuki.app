@@ -399,67 +399,204 @@ struct SheetHeader: View {
 // MARK: - Medios de pago
 
 struct PaymentMethodsView: View {
-    @State private var methods = Store.paymentMethods
-    @State private var newName = ""
-    private let suggestions = ["Efectivo", "Nequi", "Daviplata", "Bancolombia", "Davivienda", "BBVA", "Nu", "Tarjeta de crédito"]
+    @State private var methods = Store.methods
+    @State private var editing: PaymentMethod?
+    private let suggestions: [(String, PaymentMethod.Kind)] = [("Efectivo", .cash), ("Nequi", .wallet), ("Daviplata", .wallet),
+        ("Débito Bancolombia", .debit), ("Débito Davivienda", .debit), ("Visa", .credit), ("Mastercard", .credit), ("Nu", .credit)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            SheetHeader(title: "Medios de pago")
-            Text("Elige con qué pagaste al anotar. Kuki también los reconoce en los SMS del banco y en Apple Pay si el nombre coincide.")
-                .font(.kuki(14, .medium))
-                .foregroundStyle(K.muted)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SheetHeader(title: "Medios de pago")
+                Text("Con los últimos 4 dígitos, Kuki reconoce la tarjeta en los SMS del banco y en los extractos.")
+                    .font(.kuki(14, .medium)).foregroundStyle(K.muted)
 
-            if !methods.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(methods, id: \.self) { m in
-                        if m != methods.first { RowDivider() }
-                        SettingRow(icon: m == "Efectivo" ? "banknote.fill" : "creditcard.fill", color: Category.transport.color, title: m) {
-                            Button { methods.removeAll { $0 == m } } label: {
-                                Image(systemName: "trash").font(.system(size: 15, weight: .bold)).foregroundStyle(K.coral)
+                if !methods.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(methods) { m in
+                            if m.id != methods.first?.id { RowDivider() }
+                            Button { editing = m } label: {
+                                HStack(spacing: 14) {
+                                    Image(systemName: m.kind.icon).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                                        .frame(width: 34, height: 34).background(m.color, in: .rect(cornerRadius: 11))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(m.label).font(.kuki(16)).foregroundStyle(K.ink)
+                                        if m.kind.name != m.name { Text(m.kind.name).font(.kuki(12, .semibold)).foregroundStyle(K.muted) }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 11)
+                                .contentShape(.rect)
                             }
-                            .accessibilityLabel("Eliminar \(m)")
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .kukiCard()
+                }
+
+                Button { editing = PaymentMethod(name: "", kind: .debit) } label: {
+                    Label("Agregar medio de pago", systemImage: "plus")
+                        .font(.kuki(16, .bold)).foregroundStyle(K.onButton)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(K.button, in: .capsule)
+                }
+                .buttonStyle(.plain)
+
+                let pending = suggestions.filter { s in !methods.contains { $0.name.lowercased() == s.0.lowercased() } }
+                if !pending.isEmpty {
+                    Text("RÁPIDO").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                    FlowLayout(spacing: 8) {
+                        ForEach(pending, id: \.0) { s in
+                            Button { editing = PaymentMethod(name: s.0, kind: s.1) } label: {
+                                Label(s.0, systemImage: s.1.icon)
+                                    .font(.kuki(14)).foregroundStyle(K.ink)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(K.card, in: .capsule)
+                                    .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                .kukiCard()
             }
-
-            HStack(spacing: 10) {
-                TextField("Agregar otro…", text: $newName)
-                    .font(.kuki(16, .semibold))
-                    .foregroundStyle(K.ink)
-                    .submitLabel(.done)
-                    .onSubmit { add(newName) }
-                Button { add(newName) } label: {
-                    Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(K.onButton)
-                        .frame(width: 36, height: 36).background(K.button, in: .circle)
-                }
-                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel("Agregar")
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .kukiCard(radius: 22)
-
-            let pending = suggestions.filter { s in !methods.contains { $0.lowercased() == s.lowercased() } }
-            if !pending.isEmpty {
-                Text("SUGERENCIAS").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
-                FlowChips(items: pending) { add($0) }
-            }
-            Spacer()
+            .padding(20)
         }
-        .padding(20)
         .background(K.bg)
-        .onChange(of: methods) { Store.paymentMethods = methods }
+        .sheet(item: $editing) { m in
+            PaymentMethodEditor(method: m, isNew: !methods.contains { $0.id == m.id }) { saved in
+                if let i = methods.firstIndex(where: { $0.id == saved.id }) { methods[i] = saved } else { methods.append(saved) }
+                Store.methods = methods
+            } onDelete: { gone in
+                methods.removeAll { $0.id == gone.id }
+                Store.methods = methods
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+struct PaymentMethodEditor: View {
+    @State var method: PaymentMethod
+    let isNew: Bool
+    let onSave: (PaymentMethod) -> Void
+    let onDelete: (PaymentMethod) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Goal.createdAt) private var goals: [Goal]
+    @AppStorage("isPro", store: Store.defaults) private var isPro = false
+    private var debts: [Goal] { goals.filter { $0.kind == .debt } }
+
+    private var valid: Bool {
+        !method.name.trimmingCharacters(in: .whitespaces).isEmpty && (method.last4.isEmpty || method.last4.count == 4)
     }
 
-    private func add(_ name: String) {
-        let clean = name.trimmingCharacters(in: .whitespaces)
-        guard !clean.isEmpty, !methods.contains(where: { $0.lowercased() == clean.lowercased() }) else { return }
-        withAnimation { methods.append(clean) }
-        newName = ""
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SheetHeader(title: isNew ? "Nuevo medio de pago" : "Editar")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                    ForEach(PaymentMethod.Kind.allCases, id: \.self) { k in
+                        let on = method.kind == k
+                        Button { withAnimation(.snappy) { method.kind = k; if !k.usesCard { method.last4 = "" } } } label: {
+                            VStack(spacing: 6) {
+                                Image(systemName: k.icon).font(.system(size: 18, weight: .bold)).foregroundStyle(K.inkDeep)
+                                    .frame(width: 44, height: 44).background(Color(hex: k.hex), in: .rect(cornerRadius: 14))
+                                Text(k.name).font(.kuki(12, .bold)).foregroundStyle(K.ink)
+                            }
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .background(on ? K.card : .clear, in: .rect(cornerRadius: 18))
+                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? K.ink : K.line, lineWidth: on ? 2 : 1.5))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                field("Nombre") {
+                    TextField(method.kind == .credit ? "Ej. Visa Bancolombia" : method.kind == .wallet ? "Ej. Nequi" : "Ej. Débito Davivienda",
+                              text: $method.name)
+                        .font(.kuki(17, .semibold))
+                }
+                if method.kind.usesCard {
+                    field("Últimos 4 dígitos (opcional)") {
+                        HStack(spacing: 6) {
+                            Text("••").font(.kuki(17, .bold)).foregroundStyle(K.muted)
+                            TextField("0292", text: $method.last4)
+                                .keyboardType(.numberPad)
+                                .font(.kuki(17, .semibold))
+                                .onChange(of: method.last4) { method.last4 = String(method.last4.filter(\.isNumber).prefix(4)) }
+                        }
+                    }
+                    Text("Solo los últimos 4, como aparecen en el SMS o el extracto (*0292). Nunca el número completo.")
+                        .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+                }
+                if method.kind == .credit { debtLink }
+                Button(isNew ? "Agregar" : "Guardar") {
+                    method.name = method.name.trimmingCharacters(in: .whitespaces)
+                    onSave(method)
+                    dismiss()
+                }
+                .buttonStyle(PrimaryButton())
+                .disabled(!valid).opacity(valid ? 1 : 0.4)
+                if !isNew {
+                    Button("Eliminar", role: .destructive) { onDelete(method); dismiss() }
+                        .font(.kuki(16, .bold)).foregroundStyle(K.coral).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .background(K.bg)
+    }
+
+    private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.kuki(13, .heavy)).foregroundStyle(K.muted)
+            content().padding(14).kukiCard(radius: 18)
+        }
+    }
+
+    /// Tarjeta de crédito ↔ su deuda en Metas: las compras con la tarjeta suben la deuda y el pago no cuenta como gasto.
+    private var debtLink: some View {
+        let linked = debts.first { $0.uid == method.debtID }
+        let canCreate = isPro || goals.count < Pro.freeGoals
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Deuda de esta tarjeta").font(.kuki(13, .heavy)).foregroundStyle(K.muted)
+            Menu {
+                Button("Sin enlazar") { method.debtID = "" }
+                if !debts.isEmpty { Divider() }
+                ForEach(debts) { d in Button(d.name) { method.debtID = d.uid } }
+                if canCreate {
+                    Divider()
+                    Button { createDebt() } label: { Label("Crear deuda para esta tarjeta", systemImage: "plus") }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: linked?.symbol ?? "link").font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
+                        .frame(width: 34, height: 34).background(linked?.color ?? K.line, in: .rect(cornerRadius: 11))
+                    Text(linked?.name ?? "Sin enlazar").font(.kuki(16, .bold)).foregroundStyle(linked == nil ? K.muted : K.ink)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .kukiCard(radius: 18)
+            }
+            Text(linked == nil
+                 ? "Enlázala con su deuda en Metas: cada compra con esta tarjeta sube la deuda, y pagar la tarjeta no se resta dos veces de «Te quedan»."
+                 : "Las compras con esta tarjeta suben «\(linked!.name)». Los pagos a la tarjeta no cuentan como gasto (las compras ya contaron).")
+                .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+        }
+    }
+
+    private func createDebt() {
+        let name = method.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Tarjeta de crédito" : method.label
+        let g = Goal(kind: .debt, name: name, emoji: "💳", target: 0)
+        g.debtType = Goal.DebtType.card.rawValue
+        g.icon = "creditcard.fill"
+        g.hex = 0xFFB8A3
+        context.insert(g)
+        try? context.save()
+        method.debtID = g.uid
     }
 }
 

@@ -121,3 +121,25 @@ final class DebtPaymentTests: XCTestCase {
         XCTAssertNil(card.unpaidRecentDue([], now: d(3, 16), cal: cal))                       // dijo "aún no"
     }
 }
+
+final class CreditCardTests: XCTestCase {
+    func testChargesAndTransfers() {
+        let card = Goal(kind: .debt, name: "Visa", emoji: "", target: 1_000_000, monthlyPayment: 100_000)
+        card.debtType = "card"
+        let purchase = Movement(title: "Mercado", category: .food, amount: -200_000)
+        purchase.chargedDebtID = card.uid
+        let payment = Movement(title: "Abono · Visa", category: .goals, amount: -300_000)
+        payment.goalID = card.uid
+        payment.isTransfer = true
+        let salary = Movement(title: "Salario", category: .income, amount: 3_000_000)
+        let all = [purchase, payment, salary]
+
+        // La compra sube la deuda y el pago la baja: 1.000.000 + 200.000 − 300.000
+        XCTAssertEqual(card.target - card.progress(all), 900_000)
+        XCTAssertEqual(card.paid(all), 300_000)
+        // "Te quedan": la compra cuenta como gasto, el pago a la tarjeta no (no se resta dos veces)
+        XCTAssertEqual(Stats.month(all).spent, 200_000)
+        XCTAssertEqual(Stats.month(all).left, 2_800_000)
+        XCTAssertEqual(Insights.spent(all), 200_000)
+    }
+}

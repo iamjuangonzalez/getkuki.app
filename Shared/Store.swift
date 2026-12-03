@@ -22,16 +22,29 @@ enum Store {
 
     static var isPro: Bool { defaults.bool(forKey: "isPro") }
 
-    // ponytail: lista en UserDefaults del App Group; pasar a iCloud (NSUbiquitousKeyValueStore) en la Fase 4
-    static var paymentMethods: [String] {
-        get { defaults.stringArray(forKey: "paymentMethods") ?? [] }
-        set { defaults.set(newValue, forKey: "paymentMethods") }
+    // ponytail: JSON en UserDefaults del App Group; pasar a iCloud (NSUbiquitousKeyValueStore) en la Fase 4
+    /// Medios de pago con tipo y últimos 4. La primera vez convierte la lista vieja de nombres.
+    static var methods: [PaymentMethod] {
+        get {
+            if let data = defaults.data(forKey: "paymentMethodsV2"),
+               let list = try? JSONDecoder().decode([PaymentMethod].self, from: data) { return list }
+            return (defaults.stringArray(forKey: "paymentMethods") ?? []).map(PaymentMethod.init(legacyName:))
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "paymentMethodsV2") }
     }
 
-    /// Medio de pago mencionado en un texto: el banco en un SMS o la tarjeta de Apple Pay.
+    /// Nombres para mostrar ("Visa ••0292"); es lo que se guarda en cada movimiento.
+    static var paymentMethods: [String] { methods.map(\.label) }
+
+    /// Medio de pago mencionado en un texto (SMS del banco, Apple Pay): primero por los últimos 4 ("*0292"),
+    /// luego por el nombre ("Nequi").
     static func paymentMethod(in text: String?) -> String {
-        guard let t = text?.lowercased(), !t.isEmpty else { return "" }
-        return paymentMethods.first { t.contains($0.lowercased()) } ?? ""
+        PaymentMethod.match(text, in: methods)?.label ?? ""
+    }
+
+    static func method(last4: String?) -> PaymentMethod? {
+        guard let l = last4?.filter(\.isNumber).suffix(4), l.count == 4 else { return nil }
+        return methods.first { $0.last4 == String(l) }
     }
 
     /// Guarda un movimiento desde fuera de la app (Siri, Apple Pay, SMS, widget).
@@ -46,6 +59,7 @@ enum Store {
         if source != "manual" && recent.contains(where: { $0.amount == amount }) { return nil }
 
         let m = Movement(title: title, category: category, amount: amount, source: source, paymentMethod: paymentMethod)
+        m.chargedDebtID = PaymentMethod.debtFor(label: paymentMethod, amount: amount)
         ctx.insert(m)
         try ctx.save()
         didChange(recordedToday: true)

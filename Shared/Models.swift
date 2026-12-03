@@ -60,6 +60,10 @@ final class Movement {
     var customCategory: String = "" // id de una categoría creada por la persona; vacío = usar `category`
     var uid: String = UUID().uuidString // identificador estable (lo usan los botones de la tarjeta de Atajos)
     var goalID: String = "" // si es un abono, la meta a la que pertenece
+    /// Compra con tarjeta de crédito: uid de la deuda de esa tarjeta (la compra la sube).
+    var chargedDebtID: String = ""
+    /// Pago a una tarjeta de crédito: no es gasto nuevo (la compra ya contó), así no se resta dos veces.
+    var isTransfer: Bool = false
     var iconOverride: String = "" // ícono propio (ej. el del gasto fijo que lo creó); vacío = el de la categoría
     var hexOverride: Int = 0      // color propio; 0 = el de la categoría
 
@@ -146,7 +150,7 @@ enum Stats {
     /// los ingresos pueden variar, así que cuenta lo que de verdad llegó.
     static func month(_ movements: [Movement], now: Date = .now) -> (left: Int, spent: Int, income: Int) {
         let month = movements.filter { Calendar.current.isDate($0.date, equalTo: now, toGranularity: .month) }
-        let spent = month.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
+        let spent = month.filter { $0.amount < 0 && !$0.isTransfer }.reduce(0) { $0 - $1.amount }
         let income = month.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
         return (income - spent, spent, income)
     }
@@ -308,7 +312,14 @@ final class Goal {
         "figure.2.and.child.holdinghands", "cross.case.fill", "dumbbell.fill", "tshirt.fill", "bag.fill", "tv.fill", "headphones", "music.note",
     ]
 
+    /// Lo abonado menos lo que se ha cargado (compras con la tarjeta enlazada). Lo que falta = target − progress.
     func progress(_ movements: [Movement]) -> Int {
+        initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
+            - movements.filter { $0.chargedDebtID == uid }.reduce(0) { $0 - $1.amount }
+    }
+
+    /// Lo abonado (para mostrar "Pagado"), sin contar las compras nuevas.
+    func paid(_ movements: [Movement]) -> Int {
         initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
     }
 
@@ -487,5 +498,80 @@ final class FixedExpense {
             let this = date(year: y, month: month)
             return this >= today ? this : date(year: y + 1, month: month)
         }
+    }
+}
+
+// MARK: - Medios de pago
+
+/// Efectivo, tarjeta débito, tarjeta de crédito o billetera (Nequi, Daviplata). Las tarjetas guardan sus últimos 4
+/// para reconocerlas en SMS y extractos; una tarjeta de crédito puede enlazarse con su deuda en Metas.
+struct PaymentMethod: Codable, Identifiable, Hashable {
+    enum Kind: String, Codable, CaseIterable {
+        case cash, debit, credit, wallet
+        var name: String {
+            switch self {
+            case .cash: "Efectivo"
+            case .debit: "Débito"
+            case .credit: "Crédito"
+            case .wallet: "Billetera"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .cash: "banknote.fill"
+            case .debit: "creditcard.fill"
+            case .credit: "creditcard.and.123"
+            case .wallet: "iphone"
+            }
+        }
+        var hex: UInt {
+            switch self {
+            case .cash: 0x8BE5B6
+            case .debit: 0x9CC3FF
+            case .credit: 0xFFB8A3
+            case .wallet: 0xC9B6FF
+            }
+        }
+        var usesCard: Bool { self == .debit || self == .credit }
+    }
+
+    var id = UUID().uuidString
+    var name: String
+    var kind: Kind
+    var last4: String = ""
+    /// Tarjeta de crédito: uid de su deuda en Metas (vacío = sin enlazar).
+    var debtID: String = ""
+
+    var label: String { last4.isEmpty ? name : "\(name) ••\(last4)" }
+    var color: Color { Color(hex: kind.hex) }
+
+    init(name: String, kind: Kind, last4: String = "", debtID: String = "") {
+        self.name = name; self.kind = kind; self.last4 = last4; self.debtID = debtID
+    }
+
+    /// Lista vieja (solo nombres): adivina el tipo por el nombre.
+    init(legacyName name: String) {
+        let n = name.lowercased()
+        let kind: Kind = n.contains("efectivo") ? .cash
+            : ["nequi", "daviplata", "movii", "dale", "rappipay"].contains(where: n.contains) ? .wallet
+            : ["crédito", "credito", "visa", "master", "amex", "american"].contains(where: n.contains) ? .credit
+            : .debit
+        self.init(name: name, kind: kind)
+    }
+
+    /// Deuda a la que suma un gasto pagado con este medio (solo tarjetas de crédito enlazadas, solo gastos).
+    static func debtFor(label: String, amount: Int) -> String {
+        guard amount < 0, !label.isEmpty,
+              let m = Store.methods.first(where: { $0.label == label }), m.kind == .credit else { return "" }
+        return m.debtID
+    }
+
+    /// El medio que menciona un texto: por los últimos 4 sueltos ("*0292", "terminada en 0292"), si no por el nombre.
+    static func match(_ text: String?, in methods: [PaymentMethod]) -> PaymentMethod? {
+        guard let t = text?.lowercased(), !t.isEmpty else { return nil }
+        if let byCard = methods.first(where: { m in
+            m.last4.count == 4 && t.range(of: "(?<![\\d.,])\(m.last4)(?![\\d.,])", options: .regularExpression) != nil
+        }) { return byCard }
+        return methods.first { t.contains($0.name.lowercased()) }
     }
 }

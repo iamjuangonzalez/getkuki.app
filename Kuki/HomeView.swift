@@ -709,6 +709,14 @@ struct MovementDetail: View {
                         RowDivider().padding(.leading, -48)
                         row(goal.kind == .debt ? "Abono a la deuda" : "Abono a la meta", goal.name)
                     }
+                    if let card = goals.first(where: { !m.chargedDebtID.isEmpty && $0.uid == m.chargedDebtID }) {
+                        RowDivider().padding(.leading, -48)
+                        row("Suma a la deuda", card.name)
+                    }
+                    if m.isTransfer {
+                        RowDivider().padding(.leading, -48)
+                        row("Cuenta como gasto", "No: es pago de tarjeta")
+                    }
                 }
                 .kukiCard()
 

@@ -1,18 +1,27 @@
 import SwiftUI
 import SwiftData
 
+/// Nuevo gasto / ingreso. Al abrir: monto y teclado (anotar un tinto toma 2 toques).
+/// Al tocar un detalle el teclado se esconde y aparecen Categoría, Medio de pago, Fecha y Nota.
 struct AddExpenseView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Namespace private var ns
 
     @State private var digits: String // lo que se ha tecleado, sin formato
     @State private var isIncome: Bool
     @State private var category: Category
     @State private var custom: CustomCategory?
-    private let customs = CustomCategory.all
-    private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
+    @State private var pickedCategory = false   // si la persona eligió, Kuki ya no sugiere por la nota
     @State private var note: String
+    @State private var date = Date.now
+    @State private var keypadOpen: Bool
+    @State private var sheet: Sheet?
+    @FocusState private var writingNote: Bool
+    @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
+    @State private var methods = Store.paymentMethods
+    private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
+
+    enum Sheet: String, Identifiable { case category, method, date; var id: String { rawValue } }
 
     /// `prefill`: lo que entendió Kuki de la voz o del recibo; la persona lo revisa y guarda.
     init(prefill: AddPrefill = AddPrefill()) {
@@ -23,55 +32,69 @@ struct AddExpenseView: View {
         _digits = State(initialValue: amount > 0 ? String(min(amount, 9_999_999_999)) : "")
         _isIncome = State(initialValue: prefill.isIncome)
         _category = State(initialValue: prefill.category.flatMap { Category.expenses.contains($0) ? $0 : nil } ?? .food)
+        _pickedCategory = State(initialValue: prefill.category != nil)
         _note = State(initialValue: prefill.title)
+        // Si ya viene el monto (voz, recibo), se muestran los detalles para revisarlos
+        _keypadOpen = State(initialValue: prefill.amount == 0)
     }
-    @FocusState private var writingNote: Bool
-    @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
-    private let methods = Store.paymentMethods
 
     private var amount: Int { Int(digits) ?? 0 }
-    /// iPhone 14 Pro y menores: teclas y espacios más bajos para que el título no se salga por arriba
+    /// iPhone 14 Pro y menores: teclas y espacios más bajos
     private let compact = UIScreen.main.bounds.height < 900
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"]
 
     var body: some View {
-        VStack(spacing: compact ? 12 : 18) {
+        VStack(spacing: compact ? 12 : 16) {
             header
-            typePicker
+            KukiSwitch(selection: $isIncome, options: [(false, "Gasto", "arrow.up.right"), (true, "Ingreso", "arrow.down.left")])
 
-            Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
-                .font(.kuki(44, .black))
-                .foregroundStyle(K.inkDeep)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: digits)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+            Button { withAnimation(.snappy) { writingNote = false; keypadOpen = true } } label: {
+                Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
+                    .font(.kuki(44, .black))
+                    .foregroundStyle(K.inkDeep)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: digits)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, compact ? 2 : 6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Monto \(amount.money). Toca para cambiarlo")
 
-            if !isIncome { categories }
-            if !methods.isEmpty { paymentMethods }
-
-            TextField(isIncome ? "¿De dónde vino? (opcional)" : "¿En qué fue? (opcional)", text: $note)
-                .font(.kuki(17, .semibold))
-                .foregroundStyle(K.ink)
-                .submitLabel(.done)
-                .focused($writingNote)
-                .padding(16)
-                .kukiCard(radius: 20)
-
-            Spacer(minLength: 0)
-            // Mientras escribes la nota, el teclado del sistema reemplaza al numérico: así nada se mueve
-            if !writingNote {
+            if keypadOpen {
+                summary
+                Spacer(minLength: 0)
                 keypad
+            } else {
+                details
+                Spacer(minLength: 0)
+            }
+            if !writingNote {
                 Button("Guardar") { save() }
                     .buttonStyle(PrimaryButton())
                     .disabled(amount == 0)
                     .opacity(amount == 0 ? 0.4 : 1)
             }
         }
+        .animation(.snappy, value: keypadOpen)
         .animation(.snappy, value: writingNote)
         .padding(20)
         .background(K.bg)
         .sensoryFeedback(.impact(weight: .light), trigger: digits)
+        .onChange(of: note) { suggestCategory() }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .category:
+                CategoryPickerSheet(category: $category, custom: $custom) { pickedCategory = true }
+                    .presentationDetents([.medium, .large])
+            case .method:
+                MethodPickerSheet(methods: methods, selected: $method)
+                    .presentationDetents([.medium, .large])
+                    .onDisappear { methods = Store.paymentMethods }
+            case .date:
+                DatePickerSheet(date: $date)
+                    .presentationDetents([.large])
+            }
+        }
     }
 
     private var header: some View {
@@ -90,95 +113,96 @@ struct AddExpenseView: View {
         .foregroundStyle(K.ink)
     }
 
-    private var typePicker: some View {
-        HStack(spacing: 4) {
-            ForEach([false, true], id: \.self) { income in
-                Button {
-                    withAnimation(.spring(duration: 0.3)) { isIncome = income }
-                } label: {
-                    Text(income ? "Ingreso" : "Gasto")
-                        .font(.kuki(16))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .contentShape(.capsule)
-                        .foregroundStyle(isIncome == income ? K.onButton : K.ink)
-                        .background {
-                            if isIncome == income {
-                                Capsule().fill(K.button).matchedGeometryEffect(id: "type", in: ns)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(5)
-        .kukiCard(radius: 30)
-    }
+    // MARK: Con teclado: resumen de una línea
 
-    private var categories: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(visible, id: \.self) { c in
-                    chip(selected: custom == nil && category == c, color: c.color, name: c.name) {
-                        Image(systemName: c.icon).font(.system(size: 14, weight: .bold))
-                    } action: { category = c; custom = nil }
-                }
-                ForEach(customs) { c in
-                    chip(selected: custom == c, color: c.color, name: c.name) {
-                        Image(systemName: c.symbol).font(.system(size: 14, weight: .bold))
-                    } action: { custom = c; category = .other }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 4)
-        }
-        .padding(.horizontal, -20)
-        .onAppear { if !visible.contains(category), let first = visible.first { category = first } }
-        .sensoryFeedback(.selection, trigger: custom?.id ?? category.rawValue)
-    }
-
-    private var paymentMethods: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private var summary: some View {
+        Button { withAnimation(.snappy) { keypadOpen = false } } label: {
             HStack(spacing: 8) {
-                ForEach(methods, id: \.self) { m in
-                    let selected = method == m
-                    Button { method = selected ? "" : m } label: {
-                        Label(m, systemImage: m == "Efectivo" ? "banknote.fill" : "creditcard.fill")
-                            .font(.kuki(14))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(selected ? K.onButton : K.ink)
-                            .background(selected ? K.button : K.card, in: .capsule)
-                            .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
+                if !isIncome {
+                    categoryIcon(size: 30)
+                    Text(categoryName).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                }
+                Text([isIncome ? "Ingreso" : nil, method.isEmpty ? nil : method, dayText].compactMap { $0 }.joined(separator: " · "))
+                    .font(.kuki(14, .semibold)).foregroundStyle(K.muted).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("Detalles").font(.kuki(13, .bold)).foregroundStyle(K.ink)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(K.ink)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .kukiCard(radius: 20)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ver detalles: \(isIncome ? "ingreso" : categoryName), \(dayText)")
+    }
+
+    // MARK: Sin teclado: filas de detalles
+
+    private var details: some View {
+        VStack(spacing: 0) {
+            if !isIncome {
+                row("Categoría") { sheet = .category } value: {
+                    HStack(spacing: 8) {
+                        categoryIcon(size: 28)
+                        Text(categoryName).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1)
                     }
-                    .buttonStyle(.plain)
                 }
+                RowDivider().padding(.leading, -48)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 2)
+            row("Medio de pago") { sheet = .method } value: {
+                Text(method.isEmpty ? (methods.isEmpty ? "Agregar" : "Ninguno") : method)
+                    .font(.kuki(16, .bold)).foregroundStyle(method.isEmpty ? K.muted : K.ink).lineLimit(1)
+            }
+            RowDivider().padding(.leading, -48)
+            row("Fecha") { sheet = .date } value: {
+                Text(dayText).font(.kuki(16, .bold)).foregroundStyle(K.ink)
+            }
+            RowDivider().padding(.leading, -48)
+            HStack(spacing: 12) {
+                Text("Nota").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+                TextField(isIncome ? "¿De dónde vino?" : "¿En qué fue?", text: $note)
+                    .font(.kuki(16, .bold)).foregroundStyle(K.ink)
+                    .multilineTextAlignment(.trailing)
+                    .submitLabel(.done)
+                    .focused($writingNote)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 15)
         }
-        .padding(.horizontal, -20)
+        .kukiCard(radius: 22)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    private func chip<Icon: View>(selected: Bool, color: Color, name: String,
-                                  @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
+    private func row<V: View>(_ label: String, action: @escaping () -> Void, @ViewBuilder value: () -> V) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                icon()
-                    .foregroundStyle(K.inkDeep)
-                    .frame(width: 30, height: 30)
-                    .background(color, in: .rect(cornerRadius: 10))
-                Text(name).font(.kuki(15))
+            HStack(spacing: 12) {
+                Text(label).font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+                Spacer(minLength: 8)
+                value()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 14)
-            .padding(.vertical, 6)
-            .foregroundStyle(selected ? K.onButton : K.ink)
-            .background(selected ? K.button : K.card, in: .capsule)
-            .overlay(Capsule().stroke(selected ? K.button : K.line, lineWidth: 1.5))
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
+
+    private func categoryIcon(size: CGFloat) -> some View {
+        Image(systemName: custom?.symbol ?? category.icon)
+            .font(.system(size: size * 0.45, weight: .bold)).foregroundStyle(K.inkDeep)
+            .frame(width: size, height: size)
+            .background(custom?.color ?? category.color, in: .rect(cornerRadius: size * 0.32))
+    }
+
+    private var categoryName: String { custom?.name ?? category.name }
+
+    private var dayText: String {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "Hoy" }
+        if cal.isDateInYesterday(date) { return "Ayer" }
+        return date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
+    }
+
+    // MARK: Teclado
 
     private var keypad: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
@@ -197,6 +221,7 @@ struct AddExpenseView: View {
                 .accessibilityLabel(k == "⌫" ? "Borrar" : k)
             }
         }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private func press(_ k: String) {
@@ -206,19 +231,188 @@ struct AddExpenseView: View {
         digits += k
     }
 
+    /// "almuerzo" → Comida, "uber" → Transporte, mientras la persona no haya elegido una categoría.
+    private func suggestCategory() {
+        guard !pickedCategory, !isIncome, let c = QuickParse.category(for: note), visible.contains(c) else { return }
+        withAnimation(.snappy) { category = c; custom = nil }
+    }
+
     private func save() {
         let c: Category = isIncome ? .income : category
         let own = isIncome ? nil : custom
         let title = note.trimmingCharacters(in: .whitespaces)
-        context.insert(Movement(title: title.isEmpty ? (own?.name ?? c.name) : title,
-                                category: c,
-                                amount: isIncome ? amount : -amount,
-                                paymentMethod: methods.contains(method) ? method : "",
-                                customCategory: own?.id ?? ""))
+        let cal = Calendar.current
+        // Fecha elegida con la hora actual (si es otro día), para que quede ordenado
+        let when = cal.isDateInToday(date) ? Date.now
+            : cal.date(bySettingHour: cal.component(.hour, from: .now), minute: cal.component(.minute, from: .now), second: 0, of: date) ?? date
+        let m = Movement(title: title.isEmpty ? (own?.name ?? c.name) : title,
+                         category: c,
+                         amount: isIncome ? amount : -amount,
+                         date: when,
+                         paymentMethod: methods.contains(method) ? method : "",
+                         customCategory: own?.id ?? "")
+        m.chargedDebtID = PaymentMethod.debtFor(label: m.paymentMethod, amount: m.amount)
+        context.insert(m)
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()
-        Store.didChange(recordedToday: true)
+        Store.didChange(recordedToday: cal.isDateInToday(when))
         dismiss()
+    }
+}
+
+// MARK: - Hojas de selección
+
+/// Todas las categorías en grilla grande (las de Kuki y las propias) y acceso a crear una nueva.
+struct CategoryPickerSheet: View {
+    @Binding var category: Category
+    @Binding var custom: CustomCategory?
+    let onPick: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var customs = CustomCategory.all
+    @State private var creating = false
+    private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SheetHeader(title: "Categoría")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
+                    ForEach(visible, id: \.self) { c in
+                        cell(icon: c.icon, color: c.color, name: c.name, selected: custom == nil && category == c) {
+                            category = c; custom = nil
+                        }
+                    }
+                    ForEach(customs) { c in
+                        cell(icon: c.symbol, color: c.color, name: c.name, selected: custom == c) {
+                            custom = c; category = .other
+                        }
+                    }
+                    Button { creating = true } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(K.ink)
+                                .frame(width: 56, height: 56)
+                                .overlay(RoundedRectangle(cornerRadius: 18).stroke(K.line, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
+                            Text("Nueva").font(.kuki(12, .bold)).foregroundStyle(K.ink)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+        }
+        .background(K.bg)
+        .sheet(isPresented: $creating, onDismiss: { customs = CustomCategory.all }) { CategoriesView() }
+    }
+
+    private func cell(icon: String, color: Color, name: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            onPick()
+            dismiss()
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 22, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 56, height: 56)
+                    .background(color, in: .rect(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(K.ink, lineWidth: selected ? 3 : 0).padding(-4))
+                Text(name).font(.kuki(12, .bold)).foregroundStyle(K.ink).lineLimit(2).multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Medios de pago guardados, en lista. Sin medios: lleva a crearlos.
+struct MethodPickerSheet: View {
+    let methods: [String]
+    @Binding var selected: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
+    @State private var list = Store.methods
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SheetHeader(title: "Medio de pago")
+            ScrollView {
+                VStack(spacing: 0) {
+                    option("Ninguno", icon: "minus.circle", color: K.line, detail: nil, value: "")
+                    ForEach(list) { m in
+                        RowDivider()
+                        option(m.label, icon: m.kind.icon, color: m.color, detail: m.kind.name == m.name ? nil : m.kind.name, value: m.label)
+                    }
+                }
+                .kukiCard()
+                Button { editing = true } label: {
+                    Label(list.isEmpty ? "Agregar medios de pago" : "Editar medios de pago", systemImage: "pencil")
+                        .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .background(K.bg)
+        .sheet(isPresented: $editing, onDismiss: { list = Store.methods }) { PaymentMethodsView() }
+    }
+
+    private func option(_ title: String, icon: String, color: Color, detail: String?, value: String) -> some View {
+        Button { selected = value; dismiss() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 34, height: 34).background(color, in: .rect(cornerRadius: 11))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.kuki(16, .bold)).foregroundStyle(K.ink)
+                    if let detail { Text(detail).font(.kuki(12, .semibold)).foregroundStyle(K.muted) }
+                }
+                Spacer()
+                if selected == value { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(K.mint) }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Fecha del movimiento: Hoy, Ayer o cualquier día anterior.
+struct DatePickerSheet: View {
+    @Binding var date: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SheetHeader(title: "Fecha")
+            HStack(spacing: 10) {
+                quick("Hoy", .now)
+                quick("Ayer", Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
+                quick("Anteayer", Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
+            }
+            DatePicker("Fecha", selection: $date, in: ...Date.now, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .tint(K.mint)
+                .environment(\.locale, Locale(identifier: "es_CO"))
+                .padding(8)
+                .kukiCard()
+            Button("Listo") { dismiss() }.buttonStyle(PrimaryButton())
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .background(K.bg)
+    }
+
+    private func quick(_ title: String, _ day: Date) -> some View {
+        let on = Calendar.current.isDate(date, inSameDayAs: day)
+        return Button { date = day; dismiss() } label: {
+            Text(title).font(.kuki(15, .bold))
+                .foregroundStyle(on ? K.onButton : K.ink)
+                .frame(maxWidth: .infinity).padding(.vertical, 11)
+                .background(on ? K.button : K.card, in: .capsule)
+                .overlay(Capsule().stroke(on ? .clear : K.line, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 }
 

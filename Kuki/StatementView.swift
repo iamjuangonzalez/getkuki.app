@@ -271,11 +271,12 @@ struct StatementReviewView: View {
     }
 
     private func save() {
+        let card = Store.method(last4: result?.summary.product_last4)?.label ?? ""
         for row in rows where row.selected {
             let amount = Int(row.line.amount.rounded())
             context.insert(Movement(title: row.title, category: row.category,
                                     amount: row.line.kind == .income ? amount : -amount,
-                                    date: row.date, source: "statement"))
+                                    date: row.date, source: "statement", paymentMethod: card))
         }
         if let d = debt, addDebt {
             let g = existingDebt(d) ?? {
@@ -291,6 +292,11 @@ struct StatementReviewView: View {
             if d.paymentDay > 0 { g.paymentDay = d.paymentDay }
             g.debtType = d.debtType?.rawValue ?? g.debtType
             if g.icon.isEmpty { g.icon = d.icon; g.hex = d.hex }
+            // La tarjeta con esos últimos 4 queda enlazada a esta deuda: sus compras nuevas la suben
+            if var m = Store.method(last4: result?.summary.product_last4), m.kind == .credit, m.debtID.isEmpty {
+                m.debtID = g.uid
+                Store.methods = Store.methods.map { $0.id == m.id ? m : $0 }
+            }
         }
         try? context.save()
         Store.didChange()

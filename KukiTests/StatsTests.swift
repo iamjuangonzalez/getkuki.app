@@ -27,3 +27,22 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Stats.month([]).left, 0)
     }
 }
+
+final class PaymentMethodTests: XCTestCase {
+    func testLegacyAndMatch() {
+        XCTAssertEqual(PaymentMethod(legacyName: "Efectivo").kind, .cash)
+        XCTAssertEqual(PaymentMethod(legacyName: "Nequi").kind, .wallet)
+        XCTAssertEqual(PaymentMethod(legacyName: "Visa").kind, .credit)
+        XCTAssertEqual(PaymentMethod(legacyName: "Bancolombia").kind, .debit)
+
+        let visa = PaymentMethod(name: "Visa Bancolombia", kind: .credit, last4: "0292")
+        let master = PaymentMethod(name: "Mastercard", kind: .credit, last4: "7189")
+        let nequi = PaymentMethod(name: "Nequi", kind: .wallet)
+        let all = [visa, master, nequi]
+        XCTAssertEqual(visa.label, "Visa Bancolombia ••0292")
+        XCTAssertEqual(PaymentMethod.match("Bancolombia: Compraste $45.000,00 en RAPPI con tu T.Cred *0292", in: all), visa)
+        XCTAssertEqual(PaymentMethod.match("Compra aprobada tarjeta terminada en 7189 por $10.292", in: all), master)
+        XCTAssertEqual(PaymentMethod.match("Nequi: Pagaste $12.000 en D1", in: all), nequi)
+        XCTAssertNil(PaymentMethod.match("Compraste $10292 en Exito", in: all))   // "0292" dentro de un monto no cuenta
+    }
+}
