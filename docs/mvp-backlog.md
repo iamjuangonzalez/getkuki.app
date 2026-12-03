@@ -36,7 +36,7 @@ Kuki deja de pedir un valor base. "Te quedan" es lo que te entró este mes menos
 - [x] **M-1.2** Quitar "Presupuesto mensual" de Ajustes.
 - [x] **M-1.3** "Te quedan", "Tu mes", sugerencias de Metas, widgets y Kuki ✨ usan lo que entró en el mes. Sin ingresos este mes, el Home pide anotarlos.
 - [x] **M-1.4** Alertas: "Ya gastaste el 80% / más de lo que te entró" en lugar de "del presupuesto".
-- [ ] **M-1.5** Quitar la herramienta `set_budget` del servidor (Worker). Mientras tanto, la app responde que ya no hay presupuesto. Requiere deploy con tu OK.
+- [x] **M-1.5** Quitar la herramienta `set_budget` del servidor (Worker). Mientras tanto, la app responde que ya no hay presupuesto. Requiere deploy con tu OK.
 
 ### M-2 · Inventario de deudas completo
 Hoy una deuda es una meta con saldo, tasa y cuota. Para el analista falta:
@@ -75,7 +75,7 @@ Corto y visual: muestra lo que hace Kuki, no pide datos. Pedir deudas o gastos f
 ### M-6 · Kuki ✨ conoce tu plan
 - [x] **M-6.1** El resumen que recibe el chat incluye el plan de deudas (orden, fecha de fin de cada una, intereses), la sugerencia del mes y el diagnóstico con alertas (`KukiTools.analystSummary`, con pruebas).
 - [x] **M-6.2** Respuestas a "¿a qué deuda le abono?", "¿y si abono 100/200/500 mil al mes?", "¿y si abono 500 mil una vez?" y "¿reducir plazo o cuota?" con números del motor, ya calculados en el resumen.
-- [ ] **M-6.3** Herramienta `simulate_debt` en el servidor para montos libres (ej. "¿y si abono 340 mil?"). Requiere deploy del Worker con tu OK. Ir junto con M-1.5 (quitar `set_budget`) y actualizar el prompt para que mencione deudas y diagnóstico.
+- [x] **M-6.3** Herramienta `simulate_debt` en el servidor para montos libres (ej. "¿y si abono 340 mil?"). Requiere deploy del Worker con tu OK. Ir junto con M-1.5 (quitar `set_budget`) y actualizar el prompt para que mencione deudas y diagnóstico.
 
 ### M-7 · Lector de extractos (KUKI-101, KUKI-102)
 El más grande. Empieza cuando haya extractos reales para probar.

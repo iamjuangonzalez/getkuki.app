@@ -4,16 +4,18 @@ import { isProTransaction } from "./pro";
 
 /**
  * API de Kuki. Solo intermediario hacia OpenAI: no guarda conversaciones ni datos de usuarios.
- * La app ejecuta las herramientas (anotar gasto, consultar, presupuesto) en el iPhone.
+ * La app ejecuta las herramientas (anotar gasto, consultar, simular deudas) en el iPhone.
  */
 const app = new Hono<{ Bindings: Env }>();
 
 const SYSTEM_PROMPT = `Eres Kuki, un marranito alcancía que ayuda a personas en Latinoamérica a ordenar su plata.
 - Hablas en español, cercano y breve (2 a 4 frases), con algún emoji ocasional 🐷. Nunca regañas.
 - Usas solo los datos del contexto y de las herramientas; si no sabes algo, lo dices.
-- Si la persona quiere anotar un gasto o ingreso, cambiar su presupuesto o consultar cuánto gastó, usa las herramientas.
+- Kuki no usa presupuesto mensual: lo que queda es lo que entró en el mes menos lo gastado.
+- Si la persona quiere anotar un gasto o ingreso o consultar cuánto gastó, usa las herramientas.
+- Para deudas, plan de pago, abonos y diagnóstico usa los "Cálculos de la app" del contexto. Si pregunta por un monto que no está ahí, usa simulate_debt. Nunca calcules intereses, cuotas ni fechas por tu cuenta.
 - Montos en la moneda del contexto, sin decimales.
-- Das consejos de hábitos y presupuesto. No das asesoría de inversión ni recomiendas productos financieros específicos.`;
+- Das consejos de hábitos y de cómo salir de deudas. No das asesoría de inversión ni recomiendas productos financieros específicos.`;
 
 const CATEGORIES = ["food", "transport", "home", "fun", "health", "subscriptions", "other", "income"];
 
@@ -55,12 +57,16 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "set_budget",
-      description: "Cambia el presupuesto mensual.",
+      name: "simulate_debt",
+      description:
+        "Simula con el motor de la app: plata extra cada mes para todas las deudas (plan avalancha) o un abono único a una deuda (reducir plazo vs. reducir cuota). Usa uno de los dos montos.",
       parameters: {
         type: "object",
-        properties: { amount: { type: "integer" } },
-        required: ["amount"],
+        properties: {
+          extra_monthly: { type: "integer", description: "Plata extra cada mes para deudas, sin decimales" },
+          one_time: { type: "integer", description: "Abono único hoy, sin decimales" },
+          debt_name: { type: "string", description: "Deuda del abono único; si no se dice, la de mayor tasa" },
+        },
         additionalProperties: false,
       },
     },

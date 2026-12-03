@@ -2,3 +2,6 @@ build/
 xcuserdata/
 .DS_Store
 Config/Secrets.xcconfig
+
+# Extractos bancarios reales para probar el lector (nunca se suben)
+docs/extractos/

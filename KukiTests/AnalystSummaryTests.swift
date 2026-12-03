@@ -24,4 +24,22 @@ final class AnalystSummaryTests: XCTestCase {
         XCTAssertFalse(s.contains("Plan de deudas"))
         XCTAssertTrue(s.contains("sin datos suficientes"))
     }
+
+    func testSimulateDebtTool() {
+        let card = Goal(kind: .debt, name: "Tarjeta", emoji: "", target: 3_000_000, monthlyPayment: 150_000, interestRate: 32)
+        let loan = Goal(kind: .debt, name: "Crédito", emoji: "", target: 8_000_000, monthlyPayment: 300_000, interestRate: 18)
+        let monthly = KukiTools.simulateDebt(["extra_monthly": 340_000], movements: [], goals: [card, loan])
+        XCTAssertTrue(monthly.hasPrefix("ok:"))
+        let base = DebtEngine.plan([card.engineDebt([]), loan.engineDebt([])], extra: 0, strategy: .avalanche)!
+        let p = DebtEngine.plan([card.engineDebt([]), loan.engineDebt([])], extra: 340_000, strategy: .avalanche)!
+        XCTAssertTrue(monthly.contains((base.totalInterest - p.totalInterest).money))
+
+        let once = KukiTools.simulateDebt(["one_time": 400_000, "debt_name": "crédito"], movements: [], goals: [card, loan])
+        XCTAssertTrue(once.contains("a Crédito"))
+        let r = DebtEngine.prepayment(balance: 8_000_000, ea: 18, payment: 300_000, extra: 400_000)!
+        XCTAssertTrue(once.contains(r.termSavings.money))
+
+        XCTAssertTrue(KukiTools.simulateDebt(["one_time": 9_000_000, "debt_name": "tarjeta"], movements: [], goals: [card, loan]).contains("alcanza para pagar"))
+        XCTAssertTrue(KukiTools.simulateDebt([:], movements: [], goals: []).hasPrefix("error"))
+    }
 }

@@ -206,9 +206,10 @@ enum KukiTools {
             let category = (args["category"] as? String).flatMap(Category.init(rawValue:))
             return (spending(period: period, category: category, context: context), nil)
 
-        case "set_budget":
-            // ponytail: el servidor aún ofrece esta herramienta; quitarla del Worker en el próximo deploy
-            return ("error: Kuki ya no usa presupuesto mensual. Explica que lo que queda se calcula con lo que entra en el mes menos lo gastado.", nil)
+        case "simulate_debt":
+            let movements = (try? context.fetch(FetchDescriptor<Movement>())) ?? []
+            let goals = (try? context.fetch(FetchDescriptor<Goal>())) ?? []
+            return (simulateDebt(args, movements: movements, goals: goals), nil)
 
         default:
             return ("error: herramienta desconocida", nil)
@@ -258,6 +259,33 @@ enum KukiTools {
         Últimos movimientos:
         \(all.prefix(10).map(line).joined(separator: "\n"))
         """
+    }
+
+    /// Respuesta de la herramienta simulate_debt, con números del motor.
+    static func simulateDebt(_ args: [String: Any], movements: [Movement], goals: [Goal], now: Date = .now) -> String {
+        let es = Locale(identifier: "es_CO")
+        let month = { (n: Int) in (Calendar.current.date(byAdding: .month, value: n, to: now) ?? now).formatted(.dateTime.month(.wide).year().locale(es)) }
+        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.monthlyPayment > 0 }
+        guard !debts.isEmpty else { return "error: no hay deudas con cuota registrada" }
+        let ready = debts.map { $0.engineDebt(movements) }
+
+        if let extra = args["extra_monthly"] as? Int, extra > 0 {
+            guard let base = DebtEngine.plan(ready, extra: 0, strategy: .avalanche),
+                  let p = DebtEngine.plan(ready, extra: extra, strategy: .avalanche) else { return "error: con las cuotas actuales alguna deuda no baja" }
+            return "ok: con \(extra.money) extra cada mes queda libre de deudas en \(month(p.months)) en vez de \(month(base.months)) (\(base.months - p.months) meses antes) y ahorra \((base.totalInterest - p.totalInterest).money) en intereses."
+        }
+        if let once = args["one_time"] as? Int, once > 0 {
+            let wanted = (args["debt_name"] as? String)?.lowercased() ?? ""
+            let target = debts.first { !wanted.isEmpty && $0.name.lowercased().contains(wanted) }
+                ?? debts.max { $0.interestRate < $1.interestRate }!
+            let d = target.engineDebt(movements)
+            guard once < d.balance else { return "ok: \(once.money) alcanza para pagar toda \(target.name) (le faltan \(d.balance.money))." }
+            guard let r = DebtEngine.prepayment(balance: d.balance, ea: d.ea, payment: d.minimumPayment, extra: once) else {
+                return "error: la cuota de \(target.name) no cubre sus intereses"
+            }
+            return "ok: abono único de \(once.money) a \(target.name). Reducir plazo: ahorra \(r.termSavings.money) y termina \(r.monthsGained) meses antes (\(month(r.reduceTerm.months))). Reducir cuota: ahorra \(r.installmentSavings.money) y la cuota baja de \(r.currentPayment.money) a \(r.newPayment.money)."
+        }
+        return "error: indica extra_monthly o one_time"
     }
 
     /// Plan de deudas, simulaciones y diagnóstico calculados por el motor de la app.
