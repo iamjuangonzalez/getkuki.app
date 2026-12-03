@@ -16,6 +16,9 @@ struct HomeView: View {
     @Query private var goals: [Goal]
     @State private var editingFixed: FixedDraft?
     @State private var contributing: Contribution?
+    @State private var editingGoal: GoalDraft?
+    @State private var showDebtPlan = false
+    @AppStorage("isPro", store: Store.defaults) private var isPro = false
     #if DEBUG
     @State private var showDiagnosis = Demo.on && Demo.openDiagnosis
     #else
@@ -31,13 +34,16 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 hero
-                Button { showDiagnosis = true } label: {
-                    DiagnosisRow(result: Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed))
-                }
-                .buttonStyle(.plain)
+                planCard
                 upcoming
-                levelCard
+                if !movements.isEmpty || !goals.isEmpty {
+                    Button { showDiagnosis = true } label: {
+                        DiagnosisRow(result: Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed))
+                    }
+                    .buttonStyle(.plain)
+                }
                 recent
+                levelCard
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120) // espacio para la barra de pestañas
@@ -55,6 +61,8 @@ struct HomeView: View {
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
         .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
+        .sheet(item: $editingGoal) { GoalEditor(draft: $0) }
+        .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: Planner.thisMonth(movements: movements, goals: goals, fixed: fixed).available) }
         .onChange(of: fixed.map { "\($0.uid)\($0.name)\($0.amount)\($0.cycle)\($0.day)\($0.month)" }, initial: true) {
             Reminder.scheduleCharges()
         }
@@ -183,8 +191,11 @@ struct HomeView: View {
         if paid {
             let cal = Calendar.current
             let date = cal.isDateInToday(due) ? Date.now : cal.date(bySettingHour: 12, minute: 0, second: 0, of: due)!
-            context.insert(Movement(title: f.name, category: f.category, amount: -f.amount, date: date,
-                                    source: "fixed", paymentMethod: f.paymentMethod))
+            let m = Movement(title: f.name, category: f.category, amount: -f.amount, date: date,
+                             source: "fixed", paymentMethod: f.paymentMethod)
+            m.iconOverride = f.icon
+            m.hexOverride = f.hex
+            context.insert(m)
         }
         withAnimation(.snappy) { f.lastPaidDue = due }
         try? context.save()
@@ -281,36 +292,135 @@ struct HomeView: View {
         return days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días"
     }
 
+    /// "Tu plan": la próxima deuda a atacar (o la meta de ahorro) y qué hacer este mes.
+    /// Sin deudas ni metas, invita a crear la primera.
+    @ViewBuilder private var planCard: some View {
+        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) }
+        let ready = debts.filter { $0.monthlyPayment > 0 }.map { $0.engineDebt(movements) }
+        let suggestions = Planner.thisMonth(movements: movements, goals: goals, fixed: fixed).suggestions
+        if !ready.isEmpty, let plan = DebtEngine.plan(ready, extra: 0, strategy: .avalanche),
+           let first = debts.first(where: { $0.uid == plan.order.first }) {
+            let extra = suggestions.first { $0.goalID == first.uid }?.amount ?? 0
+            Button { showDebtPlan = true } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("TU PLAN").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                        Spacer()
+                        Text("Libre de deudas en \(monthYear(plan.months))").font(.kuki(13, .heavy)).foregroundStyle(K.ink)
+                    }
+                    HStack(spacing: 12) {
+                        Image(systemName: first.symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(K.inkDeep)
+                            .frame(width: 46, height: 46).background(first.color, in: .rect(cornerRadius: 15))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ataca primero \(first.name)").font(.kuki(16, .heavy)).foregroundStyle(K.ink).lineLimit(2)
+                            Text(extra > 0 ? "Este mes puedes abonarle \(extra.money) extra"
+                                           : first.interestRate > 0 ? "Es la que más interés cobra (\(first.interestRate.formatted(.number.precision(.fractionLength(0...1))))% EA)"
+                                                                    : "Paga sus cuotas a tiempo y abónale lo que te sobre")
+                                .font(.kuki(13, .semibold)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
+                    }
+                    if extra > 0 {
+                        Button { contributing = Contribution(goal: first, suggested: extra) } label: {
+                            Text("Abonar \(extra.money)").font(.kuki(15, .bold)).foregroundStyle(K.onButton)
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .background(K.button, in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+                .kukiCard()
+            }
+            .buttonStyle(.plain)
+        } else if let saving = goals.first(where: { $0.kind == .saving && $0.target > $0.progress(movements) }), debts.isEmpty {
+            let done = saving.progress(movements)
+            let extra = suggestions.first { $0.goalID == saving.uid }?.amount ?? 0
+            Button { contributing = Contribution(goal: saving, suggested: extra > 0 ? extra : nil) } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("TU PLAN").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+                    HStack(spacing: 12) {
+                        Image(systemName: saving.symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(K.inkDeep)
+                            .frame(width: 46, height: 46).background(saving.color, in: .rect(cornerRadius: 15))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(saving.name).font(.kuki(16, .heavy)).foregroundStyle(K.ink)
+                            Text(extra > 0 ? "Este mes puedes apartar \(extra.money)" : "Llevas \(done.money) de \(saving.target.money)")
+                                .font(.kuki(13, .semibold)).foregroundStyle(K.muted)
+                        }
+                        Spacer(minLength: 4)
+                        Text("Abonar").font(.kuki(14, .bold)).foregroundStyle(K.onButton)
+                            .padding(.horizontal, 14).padding(.vertical, 8).background(K.button, in: .capsule)
+                    }
+                    KukiProgress(value: saving.target > 0 ? min(1, Double(done) / Double(saving.target)) : 0)
+                }
+                .padding(16)
+                .kukiCard()
+            }
+            .buttonStyle(.plain)
+        } else if goals.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Arma tu plan").font(.kuki(18, .heavy)).foregroundStyle(K.ink)
+                Text("Agrega lo que debes o lo que quieres lograr y Kuki te dice qué hacer cada mes.")
+                    .font(.kuki(14, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    startChip("Una deuda", icon: "creditcard.fill", hex: 0xFFB8A3) {
+                        editingGoal = GoalDraft(kind: .debt, name: "", icon: "creditcard.fill", hex: 0xFFB8A3)
+                    }
+                    startChip("Una meta", icon: "target", hex: 0x8BE5B6) {
+                        editingGoal = GoalDraft(kind: .saving, name: "", icon: "target", hex: 0x8BE5B6)
+                    }
+                    startChip("Gastos fijos", icon: "repeat", hex: 0xC9B6FF) { showFixed = true }
+                }
+            }
+            .padding(16)
+            .kukiCard()
+        }
+    }
+
+    private func startChip(_ title: String, icon: String, hex: UInt, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 38, height: 38).background(Color(hex: hex), in: .rect(cornerRadius: 12))
+                Text(title).font(.kuki(13, .bold)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(K.bg, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func monthYear(_ months: Int) -> String {
+        (Calendar.current.date(byAdding: .month, value: months, to: .now) ?? .now)
+            .formatted(.dateTime.month(.abbreviated).year().locale(Locale(identifier: "es_CO")))
+    }
+
     private var levelCard: some View {
         let lvl = Stats.level(records: movements.count)
         let streak = Stats.streak(movements.map(\.date))
-        return HStack(spacing: 16) {
-            VStack(spacing: 0) {
-                Text("NIVEL").font(.kuki(11, .heavy))
-                Text("\(lvl.number)").font(.kuki(30, .black))
+        return HStack(spacing: 12) {
+            VStack(spacing: -2) {
+                Text("NIVEL").font(.kuki(9, .heavy))
+                Text("\(lvl.number)").font(.kuki(20, .black))
             }
-            .frame(width: 70, height: 70)
+            .frame(width: 46, height: 46)
             .foregroundStyle(K.inkDeep)
-            .background(K.yellow, in: .rect(cornerRadius: 20))
-
-            VStack(alignment: .leading, spacing: 8) {
+            .background(K.yellow, in: .rect(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(lvl.name).font(.kuki(18, .heavy))
+                    Text(lvl.name).font(.kuki(15, .heavy))
                     Spacer()
-                    Text("🔥 \(streak) \(streak == 1 ? "día" : "días")")
-                        .font(.kuki(14))
-                        .foregroundStyle(K.coral)
+                    Text("🔥 \(streak) \(streak == 1 ? "día" : "días")").font(.kuki(13)).foregroundStyle(K.coral)
                 }
-                KukiProgress(value: lvl.progress)
-                    .animation(.spring, value: lvl.progress)
-                Text(lvl.next.map { "\(lvl.missing) \(lvl.missing == 1 ? "registro" : "registros") más para Nivel \(lvl.number + 1) · \($0)" } ?? "¡Nivel máximo! 🏆")
-                    .font(.kuki(13, .medium))
-                    .foregroundStyle(K.muted)
+                KukiProgress(value: lvl.progress).animation(.spring, value: lvl.progress)
             }
         }
         .foregroundStyle(K.ink)
-        .padding(18)
-        .kukiCard()
+        .padding(14)
+        .kukiCard(radius: 22)
+        .accessibilityElement(children: .combine)
     }
 
     private var recent: some View {
@@ -339,28 +449,37 @@ struct HomeView: View {
 struct MovementList: View {
     let items: [Movement]
     @Environment(\.modelContext) private var context
+    @State private var detail: Movement?
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
                 if i > 0 { Rectangle().fill(K.line).frame(height: 1).padding(.horizontal, 16) }
-                SwipeToDelete { delete(m) } content: { MovementRow(m: m) }
+                SwipeToDelete(onDelete: { delete(m) }, onTap: { detail = m }) { MovementRow(m: m) }
             }
         }
         .clipShape(.rect(cornerRadius: 26))
         .kukiCard()
+        .sheet(item: $detail) { m in
+            MovementDetail(m: m) { detail = nil; delete(m) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     private func delete(_ m: Movement) {
         let copy = (m.title, m.category, m.amount, m.date, m.source, m.paymentMethod)
+        let extra = (m.customCategory, m.goalID, m.iconOverride, m.hexOverride)
         // Guardar el contexto ya: esta vista puede desaparecer (lista vacía) antes de tocar «Deshacer»
         let context = context
         withAnimation(.snappy) { context.delete(m) }
         try? context.save()
         Store.didChange()
         UndoToast.shared.show("Borré \(copy.0) \(Pet.current.emoji)") {
-            context.insert(Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
-                                    source: copy.4, paymentMethod: copy.5))
+            let back = Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
+                                source: copy.4, paymentMethod: copy.5, customCategory: extra.0)
+            back.goalID = extra.1; back.iconOverride = extra.2; back.hexOverride = extra.3
+            context.insert(back)
             try? context.save()
             Store.didChange()
         }
@@ -370,6 +489,7 @@ struct MovementList: View {
 /// Fila que se desliza a la izquierda y deja ver una papelera coral. Deslizar del todo borra directo.
 struct SwipeToDelete<Content: View>: View {
     let onDelete: () -> Void
+    var onTap: () -> Void = {}
     @ViewBuilder var content: Content
     @State private var offset: CGFloat = 0
     @State private var dragging = false
@@ -392,7 +512,7 @@ struct SwipeToDelete<Content: View>: View {
             content
                 .background(K.card)
                 .contentShape(.rect)
-                .onTapGesture { if offset != 0 { withAnimation(.snappy) { offset = 0 } } }
+                .onTapGesture { if offset != 0 { withAnimation(.snappy) { offset = 0 } } else { onTap() } }
                 .offset(x: offset) // al final: el área táctil se mueve con la fila y deja libre la papelera
         }
         .clipped()
@@ -482,10 +602,9 @@ struct MovementRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: m.categoryIcon).font(.system(size: 20, weight: .bold))
-                .foregroundStyle(K.inkDeep)
+            FixedGlyph(icon: m.displayIcon, size: 20)
                 .frame(width: 48, height: 48)
-                .background(m.categoryColor, in: .rect(cornerRadius: 15))
+                .background(m.displayColor, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
@@ -531,5 +650,71 @@ private extension View {
     }
     @ViewBuilder func zoomTransition(from id: String, in ns: Namespace.ID) -> some View {
         if #available(iOS 18.0, *) { navigationTransition(.zoom(sourceID: id, in: ns)) } else { self }
+    }
+}
+
+// MARK: - Detalle de un movimiento
+
+struct MovementDetail: View {
+    let m: Movement
+    let onDelete: () -> Void
+    @Query private var goals: [Goal]
+
+    var body: some View {
+        let es = Locale(identifier: "es_CO")
+        let goal = m.goalID.isEmpty ? nil : goals.first { $0.uid == m.goalID }
+        ScrollView {
+            VStack(spacing: 18) {
+                SheetHeader(title: "Movimiento")
+                VStack(spacing: 10) {
+                    FixedGlyph(icon: m.displayIcon, size: 28)
+                        .frame(width: 72, height: 72)
+                        .background(m.displayColor, in: .rect(cornerRadius: 22))
+                    Text(m.title).font(.kuki(22, .heavy)).foregroundStyle(K.ink).multilineTextAlignment(.center)
+                    Highlight(text: m.amount > 0 ? "+" + m.amount.money : m.amount.money,
+                              color: m.amount > 0 ? K.mintSoft : K.yellow, tight: true)
+                        .font(.kuki(32, .black)).foregroundStyle(K.inkDeep)
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 0) {
+                    row("Fecha", { let t = m.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(es)); return t.prefix(1).uppercased() + t.dropFirst() }())
+                    RowDivider().padding(.leading, -48)
+                    row("Hora", m.date.formatted(.dateTime.hour().minute().locale(es)))
+                    RowDivider().padding(.leading, -48)
+                    row(m.amount > 0 ? "Tipo" : "Categoría", m.amount > 0 ? "Ingreso" : m.categoryName)
+                    if !m.paymentMethod.isEmpty {
+                        RowDivider().padding(.leading, -48)
+                        row("Medio de pago", m.paymentMethod)
+                    }
+                    RowDivider().padding(.leading, -48)
+                    row("Cómo se anotó", m.sourceLabel ?? "A mano")
+                    if let goal {
+                        RowDivider().padding(.leading, -48)
+                        row(goal.kind == .debt ? "Abono a la deuda" : "Abono a la meta", goal.name)
+                    }
+                }
+                .kukiCard()
+
+                Button(role: .destructive, action: onDelete) {
+                    Label("Eliminar movimiento", systemImage: "trash")
+                        .font(.kuki(16, .bold)).foregroundStyle(K.coral)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(20)
+        }
+        .background(K.bg)
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+            Spacer(minLength: 8)
+            Text(value).font(.kuki(15, .bold)).foregroundStyle(K.ink).multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 }

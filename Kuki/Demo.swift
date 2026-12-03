@@ -30,7 +30,7 @@ enum Demo {
             ("Café", .food, -6_500, today(9, 40), "applepay", "Nequi"),
             ("Uber", .transport, -14_200, today(9, 5), "sms", "Visa"),
             ("Almuerzo", .food, -22_000, today(8, 50), "manual", "Efectivo"),
-            ("Netflix", .subscriptions, -26_900, today(8, 30), "sms", "Visa"),
+            ("NETFLIX.COM", .subscriptions, -26_900, today(8, 30), "sms", "Visa"),
             ("Rappi", .food, -38_400, today(8, 10), "applepay", "Nequi"),
             ("Gasolina", .transport, -90_000, today(7, 50), "sms", "Visa"),
             ("Cine", .fun, -32_000, today(7, 30), "siri", ""),

@@ -60,6 +60,8 @@ final class Movement {
     var customCategory: String = "" // id de una categoría creada por la persona; vacío = usar `category`
     var uid: String = UUID().uuidString // identificador estable (lo usan los botones de la tarjeta de Atajos)
     var goalID: String = "" // si es un abono, la meta a la que pertenece
+    var iconOverride: String = "" // ícono propio (ej. el del gasto fijo que lo creó); vacío = el de la categoría
+    var hexOverride: Int = 0      // color propio; 0 = el de la categoría
 
     init(title: String, category: Category, amount: Int, date: Date = .now,
          source: String = "manual", paymentMethod: String = "", customCategory: String = "") {

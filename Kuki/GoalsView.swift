@@ -100,17 +100,7 @@ struct GoalsView: View {
 
     // MARK: Sugerencias de Kuki
 
-    private var plan: Planner.Plan {
-        let limit = Stats.month(movements).income
-        let surplus = limit - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements) + Goal.stillToPay(goals, movements))
-        return Planner.plan(goals: goals.map { state($0) }, surplus: surplus)
-    }
-
-    private func state(_ g: Goal) -> Planner.GoalState {
-        Planner.GoalState(id: g.uid, name: g.name, kind: g.kind,
-                          remaining: max(0, g.target - g.progress(movements)),
-                          monthlyPayment: g.monthlyPayment, interestRate: g.interestRate, deadline: g.deadline)
-    }
+    private var plan: Planner.Plan { Planner.thisMonth(movements: movements, goals: goals, fixed: fixed) }
 
     private var suggestions: some View {
         let p = plan
@@ -579,5 +569,18 @@ struct GoalEditor: View {
         try? context.save()
         Reminder.scheduleCharges()
         dismiss()
+    }
+}
+
+extension Planner {
+    /// Sugerencias de este mes: lo que entró menos lo que se proyecta gastar (con fijos y cuotas pendientes).
+    static func thisMonth(movements: [Movement], goals: [Goal], fixed: [FixedExpense]) -> Plan {
+        let income = Stats.month(movements).income
+        let surplus = income - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements) + Goal.stillToPay(goals, movements))
+        let states = goals.map { g in
+            GoalState(id: g.uid, name: g.name, kind: g.kind, remaining: max(0, g.target - g.progress(movements)),
+                      monthlyPayment: g.monthlyPayment, interestRate: g.interestRate, deadline: g.deadline)
+        }
+        return plan(goals: states, surplus: surplus)
     }
 }

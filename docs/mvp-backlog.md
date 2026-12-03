@@ -64,13 +64,13 @@ Corto y visual: muestra lo que hace Kuki, no pide datos. Pedir deudas o gastos f
 
 - [x] **M-4.1** Bienvenida + 3 pantallas con mini pantallas animadas: "Anota en segundos" (SMS y voz → gasto), "Sal de deudas con un plan" (barras que bajan y fecha de libre de deudas) y "Pregúntale a Kuki ✨" (chat).
 - [x] **M-4.2** Sin pasos de datos ni pantalla de avisos: el permiso de notificaciones lo pide la app al entrar.
-- [ ] **M-4.3** Pedir deudas, gastos fijos y metas dentro de la app, en el momento útil (ej. tarjeta "Agrega tu primera deuda" en el Home vacío). Va con M-5.
+- [x] **M-4.3** Home vacío: tarjeta "Arma tu plan" con Una deuda · Una meta · Gastos fijos.
 - [ ] **M-4.4** Medir con 3–5 personas que el ingreso se sienta corto. *Juan*
 
 ### M-5 · Home centrado en el plan
-- [ ] **M-5.1** Tarjeta "Tu plan": próxima deuda a atacar, abono sugerido del mes y "libre de deudas en …".
+- [x] **M-5.1** Tarjeta "Tu plan": próxima deuda a atacar, abono sugerido del mes con botón "Abonar" y "libre de deudas en …". Sin deudas, muestra la meta de ahorro.
 - [x] **M-5.2** Acceso al diagnóstico con el puntaje Kuki.
-- [ ] **M-5.3** Revisar qué sale del Home para que no se llene (nivel/racha podría ir más abajo o a Más).
+- [x] **M-5.3** Orden nuevo: Te quedan → Tu plan → Próximos cobros → Salud financiera → Movimientos → nivel (compacto, al final).
 
 ### M-6 · Kuki ✨ conoce tu plan
 - [ ] **M-6.1** El resumen que recibe el chat incluye las deudas con su plan y el diagnóstico.

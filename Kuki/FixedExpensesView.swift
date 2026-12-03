@@ -522,3 +522,38 @@ struct FixedEditor: View {
         dismiss()
     }
 }
+
+// MARK: - Ícono de marca en los movimientos
+
+extension FixedTemplate {
+    /// Clave para reconocer la marca en un movimiento: "NETFLIX.COM" → netflix, "Claude Pro" → claude.
+    /// Solo marcas con logo y claves de 4+ letras, para no confundir (ej. "Max").
+    // ponytail: búsqueda lineal en ~45 plantillas por fila; un diccionario si llegan a cientos
+    fileprivate static let brandKeys: [(key: String, template: FixedTemplate)] = (all + more)
+        .filter { $0.icon.hasPrefix("brand") }
+        .compactMap { t in
+            var key = t.name.lowercased()
+            for suffix in [" plus", "+", " premium", " pro"] where key.hasSuffix(suffix) { key = String(key.dropLast(suffix.count)) }
+            key = key.filter(\.isLetter)
+            return key.count >= 4 ? (key, t) : nil
+        }
+
+    static func brand(for title: String) -> FixedTemplate? {
+        let letters = title.lowercased().filter(\.isLetter)
+        return brandKeys.first { letters.contains($0.key) }?.template
+    }
+}
+
+extension Movement {
+    /// Ícono que se muestra: el propio, el de la marca si es una suscripción conocida, o el de la categoría.
+    var displayIcon: String {
+        if !iconOverride.isEmpty { return iconOverride }
+        if amount < 0, let t = FixedTemplate.brand(for: title) { return t.icon }
+        return categoryIcon
+    }
+    var displayColor: Color {
+        if hexOverride != 0 { return Color(hex: UInt(hexOverride)) }
+        if iconOverride.isEmpty, amount < 0, let t = FixedTemplate.brand(for: title) { return Color(hex: UInt(t.hex)) }
+        return categoryColor
+    }
+}
