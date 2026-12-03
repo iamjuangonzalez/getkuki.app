@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// Primera vez: Kuki se presenta, pide el presupuesto y el permiso de notificaciones.
+/// Primera vez: Kuki se presenta y pide el permiso de notificaciones.
 struct OnboardingView: View {
     let onFinish: () -> Void
 
     @State private var page = 0
-    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
-    @FocusState private var editingBudget: Bool
-    private let count = 4
+    private let count = 3
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,9 +25,8 @@ struct OnboardingView: View {
                      text: "Juntos vamos a cuidar tu plata, sin hojas de cálculo ni regaños.").tag(0)
                 step(emoji: "⚡️", title: "Anoto", highlight: "por ti.",
                      text: "Apple Pay, los SMS de tu banco, Siri y los widgets anotan tus gastos solos.").tag(1)
-                budgetStep.tag(2)
                 step(emoji: "🔔", title: "Te aviso", highlight: "a tiempo.",
-                     text: "Un recordatorio si se te olvida anotar y una alerta antes de pasarte del presupuesto.").tag(3)
+                     text: "Un recordatorio si se te olvida anotar, antes de cada cobro fijo y si vas a gastar más de lo que te entra.").tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.snappy, value: page)
@@ -80,56 +77,8 @@ struct OnboardingView: View {
         .padding(.horizontal, 24)
     }
 
-    private var budgetStep: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            Text("🎯")
-                .font(.system(size: 96))
-                .frame(width: 200, height: 200)
-                .background(Circle().fill(K.yellow))
-                .padding(.bottom, 40)
-            Text("¿Cuánto quieres").font(.kuki(32, .heavy)).foregroundStyle(K.ink)
-            Highlight(text: "gastar al mes?").font(.kuki(36, .black)).foregroundStyle(K.inkDeep)
-
-            HStack(spacing: 6) {
-                Text(Currency.current.symbol).font(.kuki(30, .black))
-                TextField("Monto", value: $budget, format: .number.locale(Currency.current.locale))
-                    .keyboardType(.numberPad)
-                    .focused($editingBudget)
-                    .font(.kuki(30, .black))
-                    .fixedSize()
-                if editingBudget {
-                    Button { editingBudget = false } label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 15, weight: .heavy))
-                            .foregroundStyle(K.onButton)
-                            .frame(width: 36, height: 36)
-                            .background(K.button, in: .circle)
-                    }
-                    .accessibilityLabel("Listo")
-                }
-            }
-            .foregroundStyle(K.ink)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
-            .kukiCard(radius: 24)
-            .padding(.top, 22)
-            .animation(.snappy, value: editingBudget)
-
-            Text("¿Tus ingresos varían? Déjalo en 0 y Kuki usará lo que ganes cada mes.")
-                .multilineTextAlignment(.center)
-                .font(.kuki(14, .medium))
-                .foregroundStyle(K.muted)
-                .padding(.top, 12)
-            Spacer()
-        }
-        .padding(.horizontal, 24)
-        .contentShape(.rect)
-        .onTapGesture { editingBudget = false }
-    }
 
     private func next() {
-        editingBudget = false
         guard page == count - 1 else { withAnimation { page += 1 }; return }
         Task {
             await Reminder.requestPermission()

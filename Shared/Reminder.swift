@@ -74,18 +74,18 @@ enum Reminder {
         }
     }
 
-    /// Avisa una sola vez por mes al llegar al 80% y al 100% del presupuesto.
-    static func checkBudget(spent: Int, budget: Int) {
+    /// Avisa una sola vez por mes al gastar el 80% y el 100% de lo que te entró.
+    static func checkSpending(spent: Int, income budget: Int) {
         guard budgetAlertsOn, budget > 0 else { return }
         let month = Date.now.formatted(.iso8601.year().month())
         if spent >= budget, !d.bool(forKey: "alert100-\(month)") {
             d.set(true, forKey: "alert100-\(month)")
             d.set(true, forKey: "alert80-\(month)")
-            send(id: "budget", title: "Te pasaste del presupuesto 😬",
+            send(id: "budget", title: "Gastaste más de lo que te entró 😬",
                  body: "Llevas \((spent - budget).money) por encima. Tranqui, todavía puedes frenar.")
         } else if spent * 5 >= budget * 4, spent < budget, !d.bool(forKey: "alert80-\(month)") {
             d.set(true, forKey: "alert80-\(month)")
-            send(id: "budget", title: "Ya usaste el 80% del presupuesto 👀",
+            send(id: "budget", title: "Ya gastaste el 80% de lo que te entró 👀",
                  body: "Te quedan \((budget - spent).money) para \(Stats.daysLeftInMonth()) días.")
         }
     }

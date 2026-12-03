@@ -139,14 +139,13 @@ enum Stats {
         return (i + 1, levels[i], levels[i + 1], Double(done) / Double(perLevel), perLevel - done)
     }
 
-    /// Cuánto queda en el mes. Con presupuesto fijo: presupuesto - gastos.
-    /// Con presupuesto en 0 (ingresos variables): lo que entró este mes - gastos.
-    static func month(_ movements: [Movement], budget: Int, now: Date = .now) -> (left: Int, limit: Int, spent: Int, income: Int) {
+    /// Cuánto queda en el mes: lo que entró este mes menos lo que se gastó. Sin presupuesto fijo:
+    /// los ingresos pueden variar, así que cuenta lo que de verdad llegó.
+    static func month(_ movements: [Movement], now: Date = .now) -> (left: Int, spent: Int, income: Int) {
         let month = movements.filter { Calendar.current.isDate($0.date, equalTo: now, toGranularity: .month) }
         let spent = month.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
         let income = month.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
-        let limit = budget > 0 ? budget : income
-        return (limit - spent, limit, spent, income)
+        return (income - spent, spent, income)
     }
 
     /// Días que quedan en el mes, contando hoy.

@@ -16,9 +16,8 @@ struct HomeView: View {
     @State private var editingFixed: FixedDraft?
     @State private var showFixed = false
     @Environment(\.modelContext) private var context
-    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
-    private var left: Int { Stats.month(movements, budget: budget).left }
+    private var left: Int { Stats.month(movements).left }
 
     var body: some View {
         ScrollView {
@@ -211,11 +210,10 @@ struct HomeView: View {
     }
 
     private func subtitle(ok: Bool, days: Int) -> String {
-        let m = Stats.month(movements, budget: budget)
-        if budget == 0 && m.income == 0 { return "Anota tus ingresos y Kuki calcula cuánto te queda" }
-        if !ok { return budget == 0 ? "Gastaste más de lo que entró este mes" : "Tranqui, el próximo mes lo logramos" }
-        let daily = days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días"
-        return budget == 0 ? "De tus ingresos del mes · \(daily)" : daily
+        let m = Stats.month(movements)
+        if m.income == 0 { return "Anota lo que te entra y Kuki calcula cuánto te queda" }
+        if !ok { return "Gastaste más de lo que te entró este mes" }
+        return days == 1 ? "\(left.money) para hoy, último día del mes" : "\((left / days).money) al día por \(days) días"
     }
 
     private var levelCard: some View {

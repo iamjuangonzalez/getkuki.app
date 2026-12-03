@@ -4,7 +4,6 @@ import StoreKit
 import UserNotifications
 
 struct SettingsView: View {
-    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
     @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
     @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
     @AppStorage("reminderOn", store: Store.defaults) private var reminderOn = true
@@ -30,7 +29,6 @@ struct SettingsView: View {
     @State private var guide: Guide?
     @State private var manageSubscription = false
     @State private var notificationsDenied = false
-    @FocusState private var editingBudget: Bool
     @Environment(Auth.self) private var auth
     @Environment(\.modelContext) private var context
     @State private var confirmSignOut = false
@@ -75,7 +73,6 @@ struct SettingsView: View {
             notificationsDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
             await refreshPro()
         }
-        .onChange(of: budget) { Store.didChange() }
         .onChange(of: currency) { Store.didChange() }
         .onChange(of: reminderOn) { Store.didChange() }
         .onChange(of: reminderMinute) { Store.didChange() }
@@ -202,30 +199,7 @@ struct SettingsView: View {
     }
 
     private var moneySection: some View {
-        SettingsSection(title: "Dinero", footer: "¿Ingresos variables? Deja el presupuesto en 0 y Kuki usará lo que entre cada mes. Cambiar la moneda no convierte montos ya anotados.") {
-            SettingRow(icon: "target", color: K.yellow, title: "Presupuesto mensual") {
-                TextField("Monto", value: $budget, format: .number.locale(Currency.current.locale))
-                    .keyboardType(.numberPad)
-                    .focused($editingBudget)
-                    .multilineTextAlignment(.trailing)
-                    .font(.kuki(16, .heavy))
-                    .foregroundStyle(K.ink)
-                    .frame(maxWidth: 140)
-                // El teclado numérico no trae tecla «Listo»: este check lo cierra
-                if editingBudget {
-                    Button { editingBudget = false } label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 14, weight: .heavy))
-                            .foregroundStyle(K.onButton)
-                            .frame(width: 32, height: 32)
-                            .background(K.button, in: .circle)
-                    }
-                    .accessibilityLabel("Listo")
-                    .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .animation(.snappy, value: editingBudget)
-            RowDivider()
+        SettingsSection(title: "Dinero", footer: "«Te quedan» es lo que te entró este mes menos lo que gastaste. Cambiar la moneda no convierte montos ya anotados.") {
             SettingRow(icon: "dollarsign.circle.fill", color: Category.health.color, title: "Moneda") {
                 Menu {
                     Picker("Moneda", selection: $currency) {
@@ -288,8 +262,8 @@ struct SettingsView: View {
                 }
             }
             RowDivider()
-            SettingRow(icon: "exclamationmark.triangle.fill", color: Category.subscriptions.color, title: "Alertas de presupuesto") {
-                Toggle("Alertas de presupuesto", isOn: $budgetAlerts).labelsHidden().tint(K.mint)
+            SettingRow(icon: "exclamationmark.triangle.fill", color: Category.subscriptions.color, title: "Alertas de gasto") {
+                Toggle("Alertas de gasto", isOn: $budgetAlerts).labelsHidden().tint(K.mint)
             }
             RowDivider()
             SettingRow(icon: "repeat", color: Category.health.color, title: "Avisos de cobros") {

@@ -207,10 +207,8 @@ enum KukiTools {
             return (spending(period: period, category: category, context: context), nil)
 
         case "set_budget":
-            guard let amount = args["amount"] as? Int, amount > 0 else { return ("error: monto inválido", nil) }
-            Store.defaults.set(amount, forKey: "budget")
-            Store.didChange()
-            return ("ok: presupuesto mensual ahora es \(amount.money)", "✓ Presupuesto mensual: \(amount.money)")
+            // ponytail: el servidor aún ofrece esta herramienta; quitarla del Worker en el próximo deploy
+            return ("error: Kuki ya no usa presupuesto mensual. Explica que lo que queda se calcula con lo que entra en el mes menos lo gastado.", nil)
 
         default:
             return ("error: herramienta desconocida", nil)
@@ -244,12 +242,11 @@ enum KukiTools {
             .sorted { $0.1 > $1.1 }
             .map { "\($0.0): \($0.1.money)" }
             .joined(separator: ", ")
-        let budget = Store.budget
-        let m = Stats.month(all, budget: budget)
+        let m = Stats.month(all)
         return """
         Hoy: \(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "es_CO"))))
         Moneda: \(Currency.current.rawValue)
-        \(budget > 0 ? "Presupuesto mensual: \(budget.money)." : "Sin presupuesto fijo (ingresos variables): se usa lo que entró este mes, \(m.income.money).") Gastado este mes: \(spent.money). Le quedan: \(m.left.money) para \(Stats.daysLeftInMonth()) días.
+        Kuki no usa presupuesto: lo que le queda es lo que entró este mes (\(m.income.money)) menos lo gastado. Gastado este mes: \(spent.money). Le quedan: \(m.left.money) para \(Stats.daysLeftInMonth()) días.
         Racha: \(Stats.streak(all.map(\.date))) días.
         Gastos por categoría este mes: \(byCategory.isEmpty ? "ninguno" : byCategory)
         Metas y deudas:

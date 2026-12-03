@@ -7,7 +7,6 @@ struct GoalsView: View {
     @Query(sort: \Goal.createdAt) private var goals: [Goal]
     @Query private var fixed: [FixedExpense]
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
-    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
 
     @State private var editing: GoalDraft?
     @State private var contributing: Contribution?
@@ -102,7 +101,7 @@ struct GoalsView: View {
     // MARK: Sugerencias de Kuki
 
     private var plan: Planner.Plan {
-        let limit = Stats.month(movements, budget: budget).limit
+        let limit = Stats.month(movements).income
         let surplus = limit - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements))
         return Planner.plan(goals: goals.map { state($0) }, surplus: surplus)
     }

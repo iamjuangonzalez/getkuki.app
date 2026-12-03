@@ -1,0 +1,98 @@
+# Backlog del MVP: Kuki analista
+
+Lista de trabajo para pasar de "registro de gastos" a "analista financiero personal".
+Se marca `[x]` cuando está hecho **y** probado. Cada ítem tiene su ID para referirse a él en commits y conversaciones.
+
+- Plan completo (visión, arquitectura, cumplimiento, negocio): [plan-analista.md](plan-analista.md)
+- Decisiones tomadas y por qué: [decisiones.md](decisiones.md)
+
+**Estado:** `[ ]` pendiente · `[~]` en curso · `[x]` hecho y probado · `[-]` descartado
+
+---
+
+## Fase 0: lanzar la v1
+
+| | ID | Qué | Quién |
+|---|---|---|---|
+| [x] | L-1 | Compra PRO: llegan el plan mensual y el anual | Juan (App Store Connect) |
+| [ ] | L-2 | Quitar del build final la pantalla "Diagnóstico de compras" | Claude |
+| [ ] | L-3 | Quitar la clave compartida `APP_KEY` de la app y rotarla en el servidor | Claude (deploy con tu OK) |
+| [ ] | L-4 | Cuestionario de privacidad (App Privacy) y clasificación por edad | Juan, con guía |
+| [ ] | L-5 | Subir las 8 capturas nuevas y pegar el texto de `brand/appstore/ficha.md` | Juan |
+| [ ] | L-6 | Enviar a revisión de Apple | Juan |
+
+> Recomendación: L-2 a L-6 pueden ir antes o en paralelo con la fase 1. Si la v1 sale con presupuesto y la v1.1 lo cambia por ingresos, no pasa nada.
+
+---
+
+## Fase 1: MVP del analista
+
+Orden recomendado. Cada bloque se apoya en el anterior.
+
+### M-1 · Quitar el presupuesto mensual
+Kuki deja de pedir un valor base. "Te quedan" es lo que te entró este mes menos lo que gastaste, porque los ingresos pueden variar. Los ingresos planeados (sueldo, contratos) se integran después, con la proyección (fase 2).
+
+- [x] **M-1.1** Quitar el paso "¿Cuánto quieres gastar al mes?" del onboarding.
+- [x] **M-1.2** Quitar "Presupuesto mensual" de Ajustes.
+- [x] **M-1.3** "Te quedan", "Tu mes", sugerencias de Metas, widgets y Kuki ✨ usan lo que entró en el mes. Sin ingresos este mes, el Home pide anotarlos.
+- [x] **M-1.4** Alertas: "Ya gastaste el 80% / más de lo que te entró" en lugar de "del presupuesto".
+- [ ] **M-1.5** Quitar la herramienta `set_budget` del servidor (Worker). Mientras tanto, la app responde que ya no hay presupuesto. Requiere deploy con tu OK.
+
+### M-2 · Inventario de deudas completo
+Hoy una deuda es una meta con saldo, tasa y cuota. Para el analista falta:
+
+- [ ] **M-2.1 Tipo de deuda:** tarjeta, crédito de consumo, libre inversión, vehículo, vivienda, crédito digital, préstamo de una persona.
+- [ ] **M-2.2 Día de pago** de cada deuda, con aviso 3 días antes y el día de pago (como los gastos fijos).
+- [ ] **M-2.3 Cuota mensual obligatoria** al crear una deuda (sin ella no hay plan). La tasa sigue opcional, con ayuda "¿dónde la encuentro?".
+- [ ] **M-2.4 Las cuotas cuentan como gasto fijo** en la proyección, sin duplicar los abonos.
+- [x] **M-2.5 Plan de pago** avalancha / bola de nieve con fecha de fin por deuda (KUKI-104).
+- [x] **M-2.6 Simulador de abono:** reducir plazo o reducir cuota, con pasos en la app del banco (KUKI-105).
+
+### M-3 · Diagnóstico (KUKI-103)
+La pantalla "aha". Con los datos que ya tiene la app; los extractos la harán más precisa después.
+
+- [ ] **M-3.1 Motor del diagnóstico** (funciones puras con pruebas): endeudamiento, días de liquidez, saldo antes del pago, costo promedio de la deuda.
+- [ ] **M-3.2 Banderas rojas:** cuotas > 40% del ingreso, saldo en cero antes del pago, compras pequeñas diferidas a muchas cuotas, deuda con tasa > 25% E.A., gastos fijos que suben.
+- [ ] **M-3.3 Puntaje Kuki 0–100** con explicación y el aviso de que no es el puntaje de las centrales de riesgo.
+- [ ] **M-3.4 Pantalla de diagnóstico** con semáforos y una frase por indicador ("qué significa" y "qué hacer"). Acceso desde el Home y desde "Tu mes".
+- [ ] **M-3.5 Umbrales revisados** por alguien que analice crédito (son supuestos; ver plan).
+
+### M-4 · Onboarding nuevo (KUKI-106)
+De 4 pantallas de bienvenida + presupuesto a un recorrido que termina en tu diagnóstico.
+
+- [ ] **M-4.1 "¿Qué quieres lograr?"** Salir de deudas · Ahorrar para algo · Entender en qué se me va la plata.
+- [ ] **M-4.3 "¿Qué deudas tienes?"** Agregar rápido tarjetas y créditos (saldo, cuota, tasa opcional). Se puede saltar.
+- [ ] **M-4.4 Gastos fijos rápidos:** arriendo, servicios, suscripciones con las plantillas.
+- [ ] **M-4.5 Resultado:** primer diagnóstico + plan de pago, antes de pedir permisos.
+- [ ] **M-4.6 Permisos al final:** notificaciones y automatizaciones, explicando para qué sirve cada uno.
+- [ ] **M-4.7 Tiempo hasta el diagnóstico < 2 min** (medido en pruebas con 3–5 personas).
+
+### M-5 · Home centrado en el plan
+- [ ] **M-5.1** Tarjeta "Tu plan": próxima deuda a atacar, abono sugerido del mes y "libre de deudas en …".
+- [ ] **M-5.2** Acceso al diagnóstico con el puntaje Kuki.
+- [ ] **M-5.3** Revisar qué sale del Home para que no se llene (nivel/racha podría ir más abajo o a Más).
+
+### M-6 · Kuki ✨ conoce tu plan
+- [ ] **M-6.1** El resumen que recibe el chat incluye las deudas con su plan y el diagnóstico.
+- [ ] **M-6.2** Kuki puede responder "¿a qué deuda le abono?" o "¿qué pasa si abono 500 mil?" usando el motor (la IA explica, el motor calcula).
+
+### M-7 · Lector de extractos (KUKI-101, KUKI-102)
+El más grande. Empieza cuando haya extractos reales para probar.
+
+- [ ] **M-7.0 Reunir 10 extractos reales** (con datos tachados) de Bancolombia, Davivienda, BBVA, Banco de Bogotá y Nequi. *Juan*
+- [ ] **M-7.1** Importar PDF (y PDF con clave) desde Archivos o "Compartir".
+- [ ] **M-7.2** Lector por plantilla para los bancos con muestras.
+- [ ] **M-7.3** Respaldo con IA para bancos sin plantilla: solo texto sin datos personales y con permiso.
+- [ ] **M-7.4** Revisión antes de guardar; sin duplicar lo que llegó por SMS o Apple Pay.
+- [ ] **M-7.5** Detectar deudas del extracto (cuotas diferidas, tasa, mora) y proponerlas para el inventario.
+
+---
+
+## Después del MVP (fase 2)
+
+No se trabaja hasta cerrar la fase 1, salvo que se decida lo contrario en `decisiones.md`.
+
+- Ingresos planeados (fijos y variables, confirmados o estimados) y proyección a 12 meses con escenarios (KUKI-201).
+- Favores financieros y créditos compartidos (KUKI-202).
+- "Listo para pedir crédito de vivienda" (KUKI-204).
+- App Android.

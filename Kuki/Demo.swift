@@ -93,7 +93,6 @@ enum Demo {
     static func prepare() {
         let d = Store.defaults
         d.set(true, forKey: "onboarded")
-        d.set(2_800_000, forKey: "budget")
         d.set("COP", forKey: "currency")
         d.set("🐷", forKey: "pet")
         d.set("light", forKey: "appearance")

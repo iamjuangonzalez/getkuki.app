@@ -89,7 +89,6 @@ enum Insights {
 struct AnalyticsView: View {
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
     @Query private var fixed: [FixedExpense]
-    @AppStorage("budget", store: Store.defaults) private var budget = 2_000_000
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -167,7 +166,7 @@ struct AnalyticsView: View {
     private func projection(spent: Int, income: Int) -> some View {
         let toPay = FixedExpense.stillToPay(fixed, movements)
         let projected = Insights.projectedSpend(movements, fixedToPay: toPay)
-        let limit = budget > 0 ? budget : income
+        let limit = income
         let diff = limit - projected
         return card(title: "Proyección a fin de mes", icon: "chart.line.uptrend.xyaxis") {
             Text("A este ritmo terminarás el mes gastando **\(projected.money)**.")
@@ -181,7 +180,7 @@ struct AnalyticsView: View {
                     .font(.kuki(16, .semibold))
                     .foregroundStyle(diff >= 0 ? K.income : K.coral)
                 KukiProgress(value: min(1, Double(spent) / Double(max(limit, 1))))
-                Text("Llevas \(spent.money) de \(limit.money) \(budget > 0 ? "de presupuesto" : "que entró")")
+                Text("Llevas \(spent.money) de \(limit.money) que te entraron")
                     .font(.kuki(13, .medium)).foregroundStyle(K.muted)
             }
         }

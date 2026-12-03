@@ -22,10 +22,6 @@ enum Store {
 
     static var isPro: Bool { defaults.bool(forKey: "isPro") }
 
-    static var budget: Int {
-        defaults.object(forKey: "budget") as? Int ?? 2_000_000
-    }
-
     // ponytail: lista en UserDefaults del App Group; pasar a iCloud (NSUbiquitousKeyValueStore) en la Fase 4
     static var paymentMethods: [String] {
         get { defaults.stringArray(forKey: "paymentMethods") ?? [] }
@@ -60,8 +56,8 @@ enum Store {
     static func didChange(recordedToday: Bool? = nil) {
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(recordedToday: recordedToday ?? hasEntryToday())
-        let m = Stats.month(allMovements(), budget: budget)
-        Reminder.checkBudget(spent: m.spent, budget: m.limit)
+        let m = Stats.month(allMovements())
+        Reminder.checkSpending(spent: m.spent, income: m.income)
     }
 
     static func hasEntryToday() -> Bool {
@@ -73,7 +69,7 @@ enum Store {
     /// Resumen para los widgets.
     static func summary() -> (left: Int, streak: Int) {
         let all = allMovements()
-        return (Stats.month(all, budget: budget).left, Stats.streak(all.map(\.date)))
+        return (Stats.month(all).left, Stats.streak(all.map(\.date)))
     }
 
     /// Busca un movimiento por su uid en un contexto nuevo (para intents que corren fuera de la app).
