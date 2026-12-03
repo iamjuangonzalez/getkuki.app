@@ -92,6 +92,7 @@ struct AnalyticsView: View {
     @Query private var fixed: [FixedExpense]
     @Query private var goals: [Goal]
     @Environment(\.dismiss) private var dismiss
+    @State private var showDiagnosis = false
 
     var body: some View {
         let month = Insights.inMonth(movements, .now)
@@ -101,6 +102,10 @@ struct AnalyticsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 summary(spent: spent, income: income)
+                Button { showDiagnosis = true } label: {
+                    DiagnosisRow(result: Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed))
+                }
+                .buttonStyle(.plain)
                 projection(spent: spent, income: income)
                 categories(month)
                 trend
@@ -115,6 +120,7 @@ struct AnalyticsView: View {
             .padding(.bottom, 20)
         }
         .background(K.bg)
+        .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
         .overlay(alignment: .top) {
             // Franja detrás del reloj para que el contenido no se superponga al bajar
             K.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)

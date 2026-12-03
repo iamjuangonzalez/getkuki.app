@@ -13,6 +13,7 @@ enum Demo {
     static var openStats: Bool { UserDefaults.standard.bool(forKey: "stats") }
     static var openFixed: Bool { UserDefaults.standard.bool(forKey: "fixed") }
     static var openDebtPlan: Bool { UserDefaults.standard.bool(forKey: "debts") }
+    static var openDiagnosis: Bool { UserDefaults.standard.bool(forKey: "diag") }
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {

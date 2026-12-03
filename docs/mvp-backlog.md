@@ -52,10 +52,11 @@ Hoy una deuda es una meta con saldo, tasa y cuota. Para el analista falta:
 ### M-3 · Diagnóstico (KUKI-103)
 La pantalla "aha". Con los datos que ya tiene la app; los extractos la harán más precisa después.
 
-- [ ] **M-3.1 Motor del diagnóstico** (funciones puras con pruebas): endeudamiento, días de liquidez, saldo antes del pago, costo promedio de la deuda.
-- [ ] **M-3.2 Banderas rojas:** cuotas > 40% del ingreso, saldo en cero antes del pago, compras pequeñas diferidas a muchas cuotas, deuda con tasa > 25% E.A., gastos fijos que suben.
-- [ ] **M-3.3 Puntaje Kuki 0–100** con explicación y el aviso de que no es el puntaje de las centrales de riesgo.
-- [ ] **M-3.4 Pantalla de diagnóstico** con semáforos y una frase por indicador ("qué significa" y "qué hacer"). Acceso desde el Home y desde "Tu mes".
+- [x] **M-3.1 Motor del diagnóstico** (`Shared/Diagnosis.swift`, con pruebas): endeudamiento, "¿te alcanza este mes?", cómo cerraste el mes pasado y costo promedio de la deuda. Lo que entra al mes = promedio de los últimos 3 meses con ingresos.
+- [x] **M-3.2 Banderas rojas:** cuotas > 40% de lo que entra, cerrar el mes en rojo, deuda con tasa > 25% E.A., más del 60% comprometido entre cuotas y fijos, deudas sin cuota.
+  - [ ] Pendiente para cuando haya extractos (M-7): compras pequeñas diferidas a muchas cuotas, saldo en cero antes del pago, gastos fijos que suben.
+- [x] **M-3.3 Puntaje Kuki 0–100** (verde 2, amarillo 1, rojo 0; se necesitan al menos 2 indicadores) con el aviso de que no es el puntaje de las centrales de riesgo.
+- [x] **M-3.4 Pantalla de diagnóstico** con puntaje, alertas y una tarjeta por indicador ("qué significa" y "qué hacer"). Acceso desde el Home y desde "Tu mes".
 - [ ] **M-3.5 Umbrales revisados** por alguien que analice crédito (son supuestos; ver plan).
 
 ### M-4 · Onboarding nuevo (KUKI-106)
@@ -70,7 +71,7 @@ De 4 pantallas de bienvenida + presupuesto a un recorrido que termina en tu diag
 
 ### M-5 · Home centrado en el plan
 - [ ] **M-5.1** Tarjeta "Tu plan": próxima deuda a atacar, abono sugerido del mes y "libre de deudas en …".
-- [ ] **M-5.2** Acceso al diagnóstico con el puntaje Kuki.
+- [x] **M-5.2** Acceso al diagnóstico con el puntaje Kuki.
 - [ ] **M-5.3** Revisar qué sale del Home para que no se llene (nivel/racha podría ir más abajo o a Más).
 
 ### M-6 · Kuki ✨ conoce tu plan

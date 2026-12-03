@@ -16,6 +16,11 @@ struct HomeView: View {
     @Query private var goals: [Goal]
     @State private var editingFixed: FixedDraft?
     @State private var contributing: Contribution?
+    #if DEBUG
+    @State private var showDiagnosis = Demo.on && Demo.openDiagnosis
+    #else
+    @State private var showDiagnosis = false
+    #endif
     @State private var showFixed = false
     @Environment(\.modelContext) private var context
 
@@ -26,6 +31,10 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 hero
+                Button { showDiagnosis = true } label: {
+                    DiagnosisRow(result: Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed))
+                }
+                .buttonStyle(.plain)
                 upcoming
                 levelCard
                 recent
@@ -45,6 +54,7 @@ struct HomeView: View {
         .sheet(item: $editingFixed) { FixedEditor(draft: $0) }
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
+        .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
         .onChange(of: fixed.map { "\($0.uid)\($0.name)\($0.amount)\($0.cycle)\($0.day)\($0.month)" }, initial: true) {
             Reminder.scheduleCharges()
         }
