@@ -298,12 +298,13 @@ app.post("/api/statement", async (c) => {
   const device = userId ?? c.req.header("X-Device-Id") ?? c.req.header("CF-Connecting-IP") ?? "unknown";
   if (!(await c.env.CHAT_LIMIT.limit({ key: `statement:${device}` })).success) return c.json({ error: "rate_limited" }, 429);
 
-  // Plan gratis: 1 extracto al mes. PRO: sin límite.
+  // Plan gratis: N extractos al mes (FREE_MONTHLY_STATEMENTS, 1 al lanzar). PRO: sin límite.
   const proJws = c.req.header("X-Kuki-Pro");
   const pro = proJws ? await isProTransaction(c.env, proJws) : false;
   const usageKey = `statements:${device}:${new Date().toISOString().slice(0, 7)}`;
   const used = pro ? 0 : Number(await c.env.USAGE.get(usageKey)) || 0;
-  if (!pro && used >= 1) return c.json({ error: "monthly_limit", limit: 1 }, 429);
+  const statementLimit = Number(c.env.FREE_MONTHLY_STATEMENTS) || 1;
+  if (!pro && used >= statementLimit) return c.json({ error: "monthly_limit", limit: statementLimit }, 429);
 
   let body: { text?: unknown };
   try {

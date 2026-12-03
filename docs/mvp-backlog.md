@@ -20,6 +20,7 @@ Se marca `[x]` cuando está hecho **y** probado. Cada ítem tiene su ID para ref
 | [ ] | L-4 | Cuestionario de privacidad (App Privacy) y clasificación por edad | Juan, con guía |
 | [ ] | L-5 | Subir las 8 capturas nuevas y pegar el texto de `brand/appstore/ficha.md` | Juan |
 | [ ] | L-6 | Enviar a revisión de Apple | Juan |
+| [ ] | L-7 | Bajar `FREE_MONTHLY_STATEMENTS` de 30 a 1 en `server/wrangler.jsonc` y publicar | Claude |
 
 > Recomendación: L-2 a L-6 pueden ir antes o en paralelo con la fase 1. Si la v1 sale con presupuesto y la v1.1 lo cambia por ingresos, no pasa nada.
 
@@ -91,6 +92,12 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 - [~] **M-7.8 Límites:** (hecho en el servidor; falta mostrar en la app cuántos quedan) permiso de IA (el que ya existe), 1 extracto al mes gratis e ilimitados con PRO, tamaño máximo y límite por usuario en el servidor.
 
 ---
+
+## Métricas (decidido 2026-12-02: por ahora solo herramientas gratis)
+- [ ] App Store Connect: descargas, suscriptores PRO, ingresos. *Juan*
+- [ ] OpenAI: revisar gasto en platform.openai.com/usage y poner tope mensual en Billing → Limits. *Juan*
+- [ ] Cloudflare Web Analytics para getkuki.app (sin cookies). *Juan*
+- [ ] Más adelante: panel `getkuki.app/admin` con eventos anónimos (Analytics Engine, usuario cifrado, sin contenido) detrás de Cloudflare Access. Requiere actualizar la política de privacidad.
 
 ## Después del MVP (fase 2)
 

@@ -23,7 +23,9 @@
     // Bundle ID de la app: es la "audiencia" de los tokens de Iniciar sesión con Apple
     "APPLE_BUNDLE_ID": "co.kuki.app",
     // Mensajes de Kuki al día en el plan gratis (PRO: ilimitado)
-    "FREE_DAILY_MESSAGES": "15"
+    "FREE_DAILY_MESSAGES": "15",
+    // ponytail: 30 mientras Juan prueba en TestFlight; volver a "1" antes de enviar a la App Store
+    "FREE_MONTHLY_STATEMENTS": "30"
   },
   "ratelimits": [
     // 10 mensajes por minuto por dispositivo
