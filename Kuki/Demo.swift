@@ -15,9 +15,10 @@ enum Demo {
     static var openDebtPlan: Bool { UserDefaults.standard.bool(forKey: "debts") }
     static var openDiagnosis: Bool { UserDefaults.standard.bool(forKey: "diag") }
 
-    /// Base de datos en memoria con un mes creíble; no toca los datos reales.
+    /// Base de datos en memoria con un mes creíble; no toca los datos reales. `-empty 1` la deja vacía (como alguien nuevo).
     static let container: ModelContainer = {
         let c = try! ModelContainer(for: Movement.self, Goal.self, FixedExpense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        if UserDefaults.standard.bool(forKey: "empty") { return c }
         let ctx = ModelContext(c)
         let cal = Calendar.current
         func ago(_ days: Int, _ hour: Int) -> Date {
@@ -95,7 +96,7 @@ enum Demo {
 
     static func prepare() {
         let d = Store.defaults
-        d.set(true, forKey: "onboarded")
+        d.set(!UserDefaults.standard.bool(forKey: "onboard"), forKey: "onboarded") // -onboard 1 muestra el onboarding
         d.set("COP", forKey: "currency")
         d.set("🐷", forKey: "pet")
         d.set("light", forKey: "appearance")

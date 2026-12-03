@@ -60,14 +60,12 @@ La pantalla "aha". Con los datos que ya tiene la app; los extractos la harán m�
 - [ ] **M-3.5 Umbrales revisados** por alguien que analice crédito (son supuestos; ver plan).
 
 ### M-4 · Onboarding nuevo (KUKI-106)
-De 4 pantallas de bienvenida + presupuesto a un recorrido que termina en tu diagnóstico.
+Corto y visual: muestra lo que hace Kuki, no pide datos. Pedir deudas o gastos fijos en el ingreso lo hacía largo y aburrido (ver decisiones).
 
-- [ ] **M-4.1 "¿Qué quieres lograr?"** Salir de deudas · Ahorrar para algo · Entender en qué se me va la plata.
-- [ ] **M-4.3 "¿Qué deudas tienes?"** Agregar rápido tarjetas y créditos (saldo, cuota, tasa opcional). Se puede saltar.
-- [ ] **M-4.4 Gastos fijos rápidos:** arriendo, servicios, suscripciones con las plantillas.
-- [ ] **M-4.5 Resultado:** primer diagnóstico + plan de pago, antes de pedir permisos.
-- [ ] **M-4.6 Permisos al final:** notificaciones y automatizaciones, explicando para qué sirve cada uno.
-- [ ] **M-4.7 Tiempo hasta el diagnóstico < 2 min** (medido en pruebas con 3–5 personas).
+- [x] **M-4.1** Bienvenida + 3 pantallas con mini pantallas animadas: "Anota en segundos" (SMS y voz → gasto), "Sal de deudas con un plan" (barras que bajan y fecha de libre de deudas) y "Pregúntale a Kuki ✨" (chat).
+- [x] **M-4.2** Sin pasos de datos ni pantalla de avisos: el permiso de notificaciones lo pide la app al entrar.
+- [ ] **M-4.3** Pedir deudas, gastos fijos y metas dentro de la app, en el momento útil (ej. tarjeta "Agrega tu primera deuda" en el Home vacío). Va con M-5.
+- [ ] **M-4.4** Medir con 3–5 personas que el ingreso se sienta corto. *Juan*
 
 ### M-5 · Home centrado en el plan
 - [ ] **M-5.1** Tarjeta "Tu plan": próxima deuda a atacar, abono sugerido del mes y "libre de deudas en …".

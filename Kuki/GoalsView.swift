@@ -422,7 +422,7 @@ struct GoalEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHeader(title: draft.goal == nil ? "Nueva meta" : "Editar meta")
+                SheetHeader(title: draft.goal == nil ? (draft.kind == .debt ? "Nueva deuda" : "Nueva meta") : (draft.kind == .debt ? "Editar deuda" : "Editar meta"))
 
                 Picker("Tipo", selection: $draft.kind) {
                     Text("Ahorro").tag(Goal.Kind.saving)

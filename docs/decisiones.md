@@ -4,6 +4,16 @@ Registro corto de decisiones de producto y técnicas: qué se decidió, por qué
 
 ---
 
+## 2026-12-02 · Onboarding corto y visual, sin pedir datos
+
+**Decisión:** el ingreso son 4 pantallas que muestran lo que hace Kuki con animaciones. No se piden deudas, gastos fijos ni metas, ni hay pantallas de "así arrancas" o de avisos.
+
+**Por qué:** la versión con pasos de datos se sentía larga y aburrida (feedback de Juan). Explicar los avisos es obvio.
+
+**Implica:** los datos se piden dentro de la app cuando aportan (M-4.3 / M-5). Esto reemplaza la idea del plan de mostrar el diagnóstico en el onboarding; el "aha" llega en el Home cuando hay datos.
+
+---
+
 ## 2026-12-02 · Diagnóstico sin extractos: indicadores adaptados
 
 **Decisión:** mientras no haya extractos, el diagnóstico usa lo que Kuki ya sabe. "Liquidez" se mide como "¿te alcanza lo que queda para lo que falta del mes?" y "saldo antes del pago" se reemplaza por "cómo cerraste el mes pasado". Lo que entra al mes es el promedio de los últimos 3 meses con ingresos.
