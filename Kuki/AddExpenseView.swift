@@ -6,26 +6,36 @@ struct AddExpenseView: View {
     @Environment(\.modelContext) private var context
     @Namespace private var ns
 
-    #if DEBUG
-    @State private var digits = Demo.on ? "18000" : "" // lo que se ha tecleado, sin formato
-    #else
-    @State private var digits = "" // lo que se ha tecleado, sin formato
-    #endif
-    @State private var isIncome = false
-    @State private var category: Category = .food
+    @State private var digits: String // lo que se ha tecleado, sin formato
+    @State private var isIncome: Bool
+    @State private var category: Category
     @State private var custom: CustomCategory?
     private let customs = CustomCategory.all
     private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
-    @State private var note = ""
+    @State private var note: String
+
+    /// `prefill`: lo que entendió Kuki de la voz o del recibo; la persona lo revisa y guarda.
+    init(prefill: AddPrefill = AddPrefill()) {
+        var amount = prefill.amount
+        #if DEBUG
+        if Demo.on && amount == 0 { amount = 18_000 }
+        #endif
+        _digits = State(initialValue: amount > 0 ? String(min(amount, 9_999_999_999)) : "")
+        _isIncome = State(initialValue: prefill.isIncome)
+        _category = State(initialValue: prefill.category.flatMap { Category.expenses.contains($0) ? $0 : nil } ?? .food)
+        _note = State(initialValue: prefill.title)
+    }
     @FocusState private var writingNote: Bool
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
     private let methods = Store.paymentMethods
 
     private var amount: Int { Int(digits) ?? 0 }
+    /// iPhone 14 Pro y menores: teclas y espacios más bajos para que el título no se salga por arriba
+    private let compact = UIScreen.main.bounds.height < 900
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"]
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: compact ? 12 : 18) {
             header
             typePicker
 
@@ -180,7 +190,7 @@ struct AddExpenseView: View {
                     .font(.kuki(26))
                     .foregroundStyle(K.ink)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 58)
+                    .frame(height: compact ? 50 : 58)
                     .contentShape(.rect)
                 }
                 .buttonStyle(KeyStyle())

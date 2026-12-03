@@ -10,7 +10,6 @@ struct HomeView: View {
     @State private var showStats = false
     #endif
     @Namespace private var zoom
-    @Binding var showAdd: Bool
     // ponytail: carga todos los movimientos; filtrar por mes en la consulta cuando haya miles
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
     @Query private var fixed: [FixedExpense]
@@ -28,15 +27,12 @@ struct HomeView: View {
                 hero
                 upcoming
                 levelCard
-                Button { showAdd = true } label: { Label("Agregar gasto", systemImage: "plus") }
-                    .buttonStyle(PrimaryButton())
                 recent
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120) // espacio para la barra de pestañas
         }
         .background(K.bg)
-        .sheet(isPresented: $showAdd) { AddExpenseView() }
         .fullScreenCover(isPresented: $showStats) {
             AnalyticsView().zoomTransition(from: "stats", in: zoom)
         }

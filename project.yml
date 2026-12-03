@@ -47,6 +47,9 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         # Solo usa HTTPS/criptografía estándar del sistema: exento de declaración de exportación
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Para dictar tus gastos con la voz. El audio no se guarda."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Para convertir lo que dictas en un gasto, como «18 mil de almuerzo»."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Para leer el total de tus recibos. La foto se lee en tu iPhone y no se guarda."
   KukiWidgets:
     type: app-extension
     platform: iOS

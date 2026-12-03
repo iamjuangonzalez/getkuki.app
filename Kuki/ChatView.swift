@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 
 struct ChatView: View {
+    /// Viene del botón + ("Escribirle a Kuki"): abre el teclado al entrar.
+    @Binding var startTyping: Bool
     @Environment(\.modelContext) private var context
     @State private var chat = KukiChat()
     @State private var draft = ""
@@ -33,6 +35,12 @@ struct ChatView: View {
             inputBar
         }
         .background(K.bg)
+        .onChange(of: startTyping, initial: true) {
+            guard startTyping else { return }
+            startTyping = false
+            if draft.isEmpty { draft = "Anota " }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
+        }
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(isPresented: $askConsent) {
             AIConsentView {

@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import VisionKit
 import SwiftData
 
 @main
@@ -49,10 +51,17 @@ struct AppGate: View {
 
 struct RootView: View {
     @State private var tab = 0
-    @State private var showAdd = false
+    @State private var adding: AddPrefill?
+    @State private var showVoice = false
+    @State private var showScanner = false
+    @State private var showPhotos = false
+    @State private var photo: PhotosPickerItem?
+    @State private var queued: AddPrefill?   // se abre al cerrar la hoja anterior (no se apilan dos hojas)
+    @State private var focusChat = false
+    @State private var reading = false
     #if DEBUG
     init() {
-        if Demo.on { _tab = State(initialValue: Demo.tab); _showAdd = State(initialValue: Demo.openAdd) }
+        if Demo.on { _tab = State(initialValue: Demo.tab); _adding = State(initialValue: Demo.openAdd ? AddPrefill() : nil) }
     }
     #endif
     @Namespace private var ns
@@ -64,14 +73,21 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             switch tab {
-            case 1: ChatView()
+            case 1: ChatView(startTyping: $focusChat)
             case 2: GoalsView()
             case 3: SettingsView()
-            default: HomeView(showAdd: $showAdd)
+            default: HomeView()
             }
 
             VStack(spacing: 10) {
                 UndoToastView()
+                if reading {
+                    Label("Leyendo el recibo…", systemImage: "doc.text.viewfinder")
+                        .font(.kuki(14, .bold)).foregroundStyle(K.ink)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .kukiCard(radius: 20)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 if !keyboardUp { tabBar }
             }
         }
@@ -86,6 +102,25 @@ struct RootView: View {
             K.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
         }
         .sensoryFeedback(.selection, trigger: tab)
+        .sheet(item: $adding) { AddExpenseView(prefill: $0) }
+        .sheet(isPresented: $showVoice, onDismiss: openQueued) {
+            VoiceCaptureView { queued = $0; showVoice = false }
+        }
+        .fullScreenCover(isPresented: $showScanner) {
+            ReceiptScanner { image in
+                showScanner = false
+                if let image { read(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
+        .onChange(of: photo) {
+            guard let item = photo else { return }
+            photo = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { read(image) }
+            }
+        }
         .task {
             await Reminder.requestPermission()
             Reminder.scheduleWeekly()
@@ -94,15 +129,67 @@ struct RootView: View {
             if now == .active, Store.defaults.bool(forKey: "openAdd") {
                 // Pedido desde Siri, el Centro de Control, el botón de Acción o el widget
                 Store.defaults.set(false, forKey: "openAdd")
-                tab = 0
-                showAdd = true
+                adding = AddPrefill()
             }
             if now == .active { Task { await Pro.refresh() } }
             if now == .background { Store.didChange() }
         }
     }
 
+    private func openQueued() { adding = queued; queued = nil }
+
+    /// Lee el recibo en el iPhone y abre "Nuevo gasto" con el total y el negocio.
+    private func read(_ image: UIImage) {
+        withAnimation { reading = true }
+        Task {
+            let prefill = await QuickParse.readReceipt(image)
+            try? await Task.sleep(for: .milliseconds(350)) // deja terminar de cerrar la cámara
+            withAnimation { reading = false }
+            adding = prefill
+        }
+    }
+
     private var tabBar: some View {
+        HStack(spacing: 10) {
+            tabs4
+            addButton
+        }
+        .padding(.horizontal, 20)
+        .background(alignment: .bottom) {
+            // Tapa el contenido que pasa por detrás, también en el espacio entre la barra y el +
+            LinearGradient(colors: [K.bg.opacity(0), K.bg, K.bg], startPoint: .top, endPoint: .bottom)
+                .frame(height: 130)
+                .offset(y: 40)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// Tocar: nuevo gasto a mano. Mantener presionado: dictar, escribirle a Kuki o leer un recibo.
+    private var addButton: some View {
+        Menu {
+            Button { showScanner = VNDocumentCameraViewController.isSupported; showPhotos = !showScanner } label: {
+                Label("Foto del recibo", systemImage: "doc.text.viewfinder")
+            }
+            Button { showVoice = true } label: { Label("Dictar por voz", systemImage: "mic.fill") }
+            Button { tab = 1; focusChat = true } label: { Label("Escribirle a Kuki", systemImage: "sparkles") }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 26, weight: .heavy))
+                .foregroundStyle(K.inkDeep)
+                .frame(width: 66, height: 66)
+                .background(K.mint, in: .circle)
+                .overlay(Circle().stroke(K.buttonShadow.opacity(0.25), lineWidth: 1.5))
+                .shadow(color: K.mint.opacity(0.45), radius: 10, y: 4)
+        } primaryAction: {
+            adding = AddPrefill()
+        }
+        .accessibilityLabel("Agregar gasto")
+        .accessibilityHint("Mantén presionado para dictar, escribirle a Kuki o leer un recibo")
+    }
+
+    private var tabs4: some View {
             HStack(spacing: 4) {
                 ForEach(tabs.indices, id: \.self) { i in
                     Button {
@@ -128,7 +215,5 @@ struct RootView: View {
             }
             .padding(6)
             .kukiCard(radius: 34)
-            .padding(.horizontal, 20)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
