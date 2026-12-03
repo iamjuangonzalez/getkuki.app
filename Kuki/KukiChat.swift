@@ -25,7 +25,7 @@ final class KukiChat {
     private var history: [APIMessage] = []
 
     private static let url = URL(string: "https://getkuki.app/api/chat")!
-    private static let appKey = Bundle.main.object(forInfoDictionaryKey: "KukiAppKey") as? String ?? ""
+    static let appKey = Bundle.main.object(forInfoDictionaryKey: "KukiAppKey") as? String ?? ""
 
     func clear() {
         items = []
@@ -123,7 +123,7 @@ final class KukiChat {
         return (text, calls.keys.sorted().compactMap { calls[$0] })
     }
 
-    private static var deviceId: String {
+    static var deviceId: String {
         if let id = Store.defaults.string(forKey: "deviceId") { return id }
         let id = UUID().uuidString
         Store.defaults.set(id, forKey: "deviceId")

@@ -77,15 +77,18 @@ Corto y visual: muestra lo que hace Kuki, no pide datos. Pedir deudas o gastos f
 - [x] **M-6.2** Respuestas a "¿a qué deuda le abono?", "¿y si abono 100/200/500 mil al mes?", "¿y si abono 500 mil una vez?" y "¿reducir plazo o cuota?" con números del motor, ya calculados en el resumen.
 - [x] **M-6.3** Herramienta `simulate_debt` en el servidor para montos libres (ej. "¿y si abono 340 mil?"). Requiere deploy del Worker con tu OK. Ir junto con M-1.5 (quitar `set_budget`) y actualizar el prompt para que mencione deudas y diagnóstico.
 
-### M-7 · Lector de extractos (KUKI-101, KUKI-102)
-El más grande. Empieza cuando haya extractos reales para probar.
+### M-7 · Lector de extractos con IA (KUKI-101, KUKI-102)
+Cualquier banco y formato: el teléfono arma el texto y quita los datos personales, la IA lo entiende y devuelve datos estructurados, el teléfono los verifica y la persona confirma.
 
-- [ ] **M-7.0 Reunir 10 extractos reales** (con datos tachados) de Bancolombia, Davivienda, BBVA, Banco de Bogotá y Nequi. *Juan*
-- [ ] **M-7.1** Importar PDF (y PDF con clave) desde Archivos o "Compartir".
-- [ ] **M-7.2** Lector por plantilla para los bancos con muestras.
-- [ ] **M-7.3** Respaldo con IA para bancos sin plantilla: solo texto sin datos personales y con permiso.
-- [ ] **M-7.4** Revisión antes de guardar; sin duplicar lo que llegó por SMS o Apple Pay.
-- [ ] **M-7.5** Detectar deudas del extracto (cuotas diferidas, tasa, mora) y proponerlas para el inventario.
+- [~] **M-7.0 Reunir extractos reales.** Hay 3 de Bancolombia (2 tarjetas y cuenta de ahorros, sep. 2026), formato documentado en [extractos-formato.md](extractos-formato.md). Faltan Davivienda y un segundo mes. *Juan*
+- [~] **M-7.1 Importar PDF** (y PDF con clave) desde el botón "+" → "Subir extracto". Falta: "Compartir" desde otras apps, y fotos/pantallazos con Vision.
+- [x] **M-7.2 Texto por filas en el teléfono:** agrupar las líneas del PDF por posición (PDFKit) para que cada fila quede "fecha | descripción | valor | saldo" y quitar las repeticiones. Probado con los 3 extractos de Bancolombia.
+- [x] **M-7.3 Quitar datos personales en el teléfono** antes de enviar: nombre de la persona (el de su cuenta Kuki), direcciones, números de cuenta y cédula, teléfonos y correos.
+- [x] **M-7.4 Lectura con IA** (publicada; probada con los 3 extractos: tarjetas en ~6 s, cuenta trimestral de 414 movimientos en ~1 min, por trozos en paralelo) (`/api/statement` en el servidor, OpenAI con salida en JSON con esquema fijo): tipo de documento, banco, totales, deudas con cuotas y tasa, y movimientos. Sirve para cualquier banco, sin lectores por formato.
+- [x] **M-7.5 Verificación en el teléfono:** cuadrar los números (saldo anterior + abonos − cargos = saldo actual; deuda de tarjeta ≥ lo pendiente de cuotas y ≤ cupo; tasas razonables). Entrada/salida se corrige con el saldo de cada fila. Si no cuadra, se marca para revisar.
+- [x] **M-7.6 Revisión antes de guardar:** la persona ve lo leído, corrige y elige qué guardar; sin duplicar lo que llegó por SMS o Apple Pay; pagos de tarjeta no cuentan como gasto.
+- [~] **M-7.7 Deudas del extracto** (al guardar se crea o actualiza la tarjeta; las alertas se muestran en la revisión, falta llevarlas al diagnóstico) al inventario (tarjeta con su saldo, tasa y pago mínimo; compras diferidas) y banderas nuevas en el diagnóstico: compras pequeñas a muchas cuotas, refinanciaciones, intereses de mora, saldo en cero antes del pago.
+- [~] **M-7.8 Límites:** (hecho en el servidor; falta mostrar en la app cuántos quedan) permiso de IA (el que ya existe), 1 extracto al mes gratis e ilimitados con PRO, tamaño máximo y límite por usuario en el servidor.
 
 ---
 

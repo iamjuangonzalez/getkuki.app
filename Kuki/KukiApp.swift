@@ -1,4 +1,5 @@
 import SwiftUI
+import PDFKit
 import PhotosUI
 import VisionKit
 import SwiftData
@@ -60,6 +61,15 @@ struct RootView: View {
     @State private var focusChat = false
     @State private var reading = false
     @State private var quickOpen = false
+    @State private var showStatementPicker = false
+    @State private var lockedPDF: PDFDocument?
+    @State private var pdfPassword = ""
+    @State private var statement: StatementJob?
+    @State private var pendingStatement: String?
+    @State private var askAIConsent = false
+    @State private var statementError: String?
+    @AppStorage("aiConsent", store: Store.defaults) private var aiConsent = false
+    @Environment(Auth.self) private var auth
     #if DEBUG
     init() {
         if Demo.on { _tab = State(initialValue: Demo.tab); _adding = State(initialValue: Demo.openAdd ? AddPrefill() : nil) }
@@ -125,6 +135,35 @@ struct RootView: View {
             .ignoresSafeArea()
         }
         .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
+        .fileImporter(isPresented: $showStatementPicker, allowedContentTypes: [.pdf]) { result in
+            guard case .success(let url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let doc = PDFDocument(url: url) else { statementError = StatementError.unreadable.errorDescription; return }
+            if doc.isLocked { pdfPassword = ""; lockedPDF = doc } else { prepare(doc) }
+        }
+        .alert("Este PDF tiene clave", isPresented: Binding(get: { lockedPDF != nil }, set: { if !$0 { lockedPDF = nil } })) {
+            SecureField("Clave del PDF", text: $pdfPassword)
+            Button("Abrir") {
+                if let doc = lockedPDF, doc.unlock(withPassword: pdfPassword) { lockedPDF = nil; prepare(doc) }
+                else { lockedPDF = nil; statementError = "La clave no es correcta. Suele ser tu número de cédula." }
+            }
+            Button("Cancelar", role: .cancel) { lockedPDF = nil }
+        } message: {
+            Text("Escríbela para que Kuki pueda leerlo. No se guarda.")
+        }
+        .alert("No pude leer el extracto", isPresented: Binding(get: { statementError != nil }, set: { if !$0 { statementError = nil } })) {
+            Button("Entendido", role: .cancel) {}
+        } message: { Text(statementError ?? "") }
+        .sheet(isPresented: $askAIConsent) {
+            AIConsentView {
+                aiConsent = true
+                askAIConsent = false
+                if let t = pendingStatement { pendingStatement = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { statement = StatementJob(text: t) } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $statement) { StatementReviewView(text: $0.text) }
         .onChange(of: photo) {
             guard let item = photo else { return }
             photo = nil
@@ -148,6 +187,15 @@ struct RootView: View {
     }
 
     private func openQueued() { adding = queued; queued = nil }
+
+    /// Arma el texto del extracto en el iPhone (sin datos personales) y lo manda a revisar.
+    private func prepare(_ doc: PDFDocument) {
+        guard let text = StatementReader.preparedText(pdf: doc, name: auth.user?.name) else {
+            statementError = StatementError.empty.errorDescription
+            return
+        }
+        if aiConsent { statement = StatementJob(text: text) } else { pendingStatement = text; askAIConsent = true }
+    }
 
     /// Lee el recibo en el iPhone y abre "Nuevo gasto" con el total y el negocio.
     private func read(_ image: UIImage) {
@@ -205,6 +253,7 @@ struct RootView: View {
     /// Opciones con la cara de Kuki, encima del +, entrando en cascada.
     private var quickOptions: some View {
         let options: [(title: String, hint: String, icon: String?, color: Color, action: () -> Void)] = [
+            ("Subir extracto", "Kuki lee tu tarjeta o cuenta", "doc.richtext.fill", K.coral.opacity(0.55), { showStatementPicker = true }),
             ("Foto del recibo", "Kuki lee el total por ti", "doc.text.viewfinder", K.yellow, {
                 showScanner = VNDocumentCameraViewController.isSupported
                 showPhotos = !showScanner
@@ -276,4 +325,9 @@ struct RootView: View {
             .padding(6)
             .kukiCard(radius: 34)
     }
+}
+
+struct StatementJob: Identifiable {
+    let id = UUID()
+    let text: String
 }

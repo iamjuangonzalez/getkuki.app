@@ -87,6 +87,7 @@ final class Movement {
         case "widget": "Widget"
         case "kuki": "Kuki"
         case "fixed": "Gasto fijo"
+        case "statement": "Extracto"
         default: nil
         }
     }

@@ -182,6 +182,181 @@ app.post("/api/chat", async (c) => {
   });
 });
 
+// MARK: Extractos
+
+const STATEMENT_PROMPT = `Lees extractos bancarios de Latinoamérica (tarjeta de crédito, cuenta de ahorros o corriente, crédito/préstamo) y devuelves sus datos exactos en JSON.
+- El texto viene por filas; las columnas se separan con " | ". Los datos personales ya vienen tapados con [NOMBRE], [NÚMERO], etc.
+- Copia montos exactos como números positivos en la moneda del extracto, sin símbolos ni separadores. Detecta el formato: "1.234.567,89" y "1,234,567.89" valen 1234567.89.
+- En cuentas, cada fila suele traer el valor (negativo = salida) y el saldo después del movimiento: copia ese saldo en "balance_after" y usa el signo para decidir entrada o salida.
+- Fechas en formato AAAA-MM-DD. Si el año no aparece en la fila, usa el del periodo del extracto.
+- Movimientos: "kind" es "expense" para compras, pagos y retiros; "income" para ingresos y transferencias recibidas; "payment" para pagos o abonos a una tarjeta o crédito (no son gasto nuevo); "fee" para intereses, cuota de manejo, comisiones e impuestos; "transfer" para movimientos entre cuentas propias.
+- "movements": solo los movimientos del periodo de este extracto (cargos, abonos, intereses, cuotas de manejo, compras nuevas). Las compras diferidas hechas en periodos anteriores NO son movimientos: van solo en "installments".
+- "installments": compras o créditos diferidos a cuotas que aún tienen saldo pendiente, con cuota actual, total de cuotas, valor de la cuota, tasa efectiva anual en % y saldo pendiente.
+- Tarjeta de crédito: "current_balance" es la deuda total a la fecha de corte (igual o cercana al "Pago total"). El "Disponible" o "Cupo disponible" NO es deuda: es lo que queda libre del cupo; nunca lo pongas en current_balance. "total_credits" son los pagos y abonos del periodo; "total_debits" las compras, intereses y cargos nuevos.
+- Tasas: usa la efectiva anual (E.A.) en %; si solo hay mes vencido, conviértela: (1+mv)^12 − 1.
+- Si un dato no está en el texto usa null. No inventes.`;
+
+const num = { type: ["number", "null"] } as const;
+const str = { type: ["string", "null"] } as const;
+const STATEMENT_SCHEMA = {
+  name: "statement",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["document_type", "bank", "currency", "period_start", "period_end", "summary", "installments", "movements"],
+    properties: {
+      document_type: { type: "string", enum: ["credit_card", "savings_account", "checking_account", "loan", "other"] },
+      bank: str,
+      currency: str,
+      period_start: str,
+      period_end: str,
+      summary: {
+        type: "object",
+        description: "Totales del extracto. Tarjeta: current_balance = deuda total al corte, nunca el cupo disponible.",
+        additionalProperties: false,
+        required: ["product_last4", "previous_balance", "total_credits", "total_debits", "current_balance", "credit_limit",
+          "minimum_payment", "total_payment", "payment_due_date", "interest_charged", "late_interest", "fees", "purchase_rate_ea"],
+        properties: {
+          product_last4: str, previous_balance: num, total_credits: num, total_debits: num, current_balance: num,
+          credit_limit: num, minimum_payment: num, total_payment: num, payment_due_date: str,
+          interest_charged: num, late_interest: num, fees: num, purchase_rate_ea: num,
+        },
+      },
+      installments: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["description", "date", "original_amount", "current_installment", "total_installments", "installment_amount", "rate_ea", "pending_balance"],
+          properties: {
+            description: { type: "string" }, date: str, original_amount: num, current_installment: { type: ["integer", "null"] },
+            total_installments: { type: ["integer", "null"] }, installment_amount: num, rate_ea: num, pending_balance: num,
+          },
+        },
+      },
+      movements: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["date", "description", "amount", "kind", "balance_after"],
+          properties: {
+            date: str, description: { type: "string" }, amount: { type: "number" },
+            balance_after: { type: ["number", "null"], description: "Saldo de la cuenta después del movimiento, si el extracto lo muestra en la fila" },
+            kind: { type: "string", enum: ["expense", "income", "payment", "fee", "transfer"] },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+const MAX_STATEMENT_CHARS = 80_000;
+const CHUNK_CHARS = 4_500;
+
+type Statement = {
+  document_type: string; bank: string | null; currency: string | null; period_start: string | null; period_end: string | null;
+  summary: Record<string, unknown>; installments: Record<string, unknown>[]; movements: Record<string, unknown>[];
+};
+
+/** Parte el texto por páginas en trozos de ~CHUNK_CHARS para leerlos en paralelo (extractos largos). */
+function chunks(text: string): string[] {
+  const pages = text.split(/(?=^--- página )/m);
+  const out: string[] = [];
+  for (const p of pages) {
+    if (out.length && out[out.length - 1].length + p.length <= CHUNK_CHARS) out[out.length - 1] += p;
+    else out.push(p);
+  }
+  return out;
+}
+
+/** Une los trozos: datos generales y resumen del primero que los tenga; cuotas y movimientos en orden, sin repetir. */
+function merge(parts: Statement[]): Statement {
+  const first = parts[0];
+  const pick = <K extends keyof Statement>(k: K) => parts.map((p) => p[k]).find((v) => v !== null && v !== "other") ?? first[k];
+  const summary: Record<string, unknown> = {};
+  for (const key of Object.keys(first.summary)) summary[key] = parts.map((p) => p.summary[key]).find((v) => v !== null) ?? null;
+  const seen = new Set<string>();
+  const installments = parts.flatMap((p) => p.installments).filter((i) => {
+    const k = `${i.description}|${i.date}|${i.original_amount}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  return {
+    document_type: pick("document_type") as string, bank: pick("bank") as string | null, currency: pick("currency") as string | null,
+    period_start: pick("period_start") as string | null, period_end: pick("period_end") as string | null,
+    summary, installments, movements: parts.flatMap((p) => p.movements),
+  };
+}
+
+app.post("/api/statement", async (c) => {
+  const bearer = c.req.header("Authorization")?.replace(/^Bearer /, "") ?? "";
+  const userId = bearer ? await readSession(c.env, bearer) : null;
+  if (!userId && !(await sameSecret(c.req.header("X-Kuki-Key") ?? "", c.env.APP_KEY))) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
+  const device = userId ?? c.req.header("X-Device-Id") ?? c.req.header("CF-Connecting-IP") ?? "unknown";
+  if (!(await c.env.CHAT_LIMIT.limit({ key: `statement:${device}` })).success) return c.json({ error: "rate_limited" }, 429);
+
+  // Plan gratis: 1 extracto al mes. PRO: sin límite.
+  const proJws = c.req.header("X-Kuki-Pro");
+  const pro = proJws ? await isProTransaction(c.env, proJws) : false;
+  const usageKey = `statements:${device}:${new Date().toISOString().slice(0, 7)}`;
+  const used = pro ? 0 : Number(await c.env.USAGE.get(usageKey)) || 0;
+  if (!pro && used >= 1) return c.json({ error: "monthly_limit", limit: 1 }, 429);
+
+  let body: { text?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  if (typeof body.text !== "string" || body.text.length < 50 || body.text.length > MAX_STATEMENT_CHARS) {
+    return c.json({ error: "invalid_text" }, 400);
+  }
+
+  // Extractos largos (cuentas de varios meses): se leen por trozos en paralelo y se unen
+  const parts = chunks(body.text);
+  if (parts.length > 24) return c.json({ error: "too_long" }, 422);
+  const results = await Promise.all(parts.map(async (part, i) => {
+    // Filas que empiezan con fecha ("3/07 …", "15/09/2026 …"): se le dice a la IA cuántas son para que no se salte ninguna
+    const rows = part.split("\n").filter((l) => /^\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?\s/.test(l)).length;
+    const note = (parts.length > 1
+      ? `\n- Este texto es la parte ${i + 1} de ${parts.length} del mismo extracto. Si el resumen o el periodo no aparecen en esta parte, usa null; devuelve los movimientos y cuotas que sí estén aquí.`
+      : "") + (rows > 0 ? `\n- Esta parte tiene unas ${rows} filas que empiezan con fecha: devuelve un movimiento por cada fila, sin saltarte ninguna.` : "");
+    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${c.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: c.env.OPENAI_MODEL,
+        temperature: 0,
+        max_tokens: 16_000,
+        response_format: { type: "json_schema", json_schema: STATEMENT_SCHEMA },
+        messages: [
+          { role: "system", content: STATEMENT_PROMPT + note },
+          { role: "user", content: part },
+        ],
+      }),
+    });
+    if (!upstream.ok) {
+      console.log(JSON.stringify({ event: "openai_error", route: "statement", status: upstream.status }));
+      return "ai_unavailable" as const;
+    }
+    const data = (await upstream.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+    const choice = data.choices?.[0];
+    if (choice?.finish_reason === "length") return "too_long" as const;
+    try {
+      return JSON.parse(choice?.message?.content ?? "") as Statement;
+    } catch {
+      return "unreadable" as const;
+    }
+  }));
+  const failure = results.find((r) => typeof r === "string");
+  if (failure) return c.json({ error: failure }, failure === "ai_unavailable" ? 502 : 422);
+  if (!pro) c.executionCtx.waitUntil(c.env.USAGE.put(usageKey, String(used + 1), { expirationTtl: 60 * 60 * 24 * 40 }));
+  return c.json(merge(results as Statement[]));
+});
+
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 app.onError((err, c) => {

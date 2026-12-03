@@ -4,6 +4,16 @@ Registro corto de decisiones de producto y técnicas: qué se decidió, por qué
 
 ---
 
+## 2026-12-02 · Extractos: la IA los lee, no un lector por formato
+
+**Decisión:** el lector de extractos usa IA (OpenAI, vía nuestro servidor) para entender cualquier banco y formato. Antes de enviar, el teléfono arma el texto por filas y quita datos personales. La IA devuelve JSON con un esquema fijo; el teléfono verifica que los números cuadren y la persona confirma antes de guardar. Los cálculos (plan, diagnóstico) siguen en el motor.
+
+**Por qué:** hay demasiados bancos y formatos; mantener un lector por cada uno no escala (pedido de Juan). La prueba con extractos reales mostró que el texto por filas sale limpio (~7 mil caracteres una tarjeta, ~27 mil una cuenta trimestral).
+
+**Implica:** los extractos (sin datos personales) pasan por OpenAI, así que se pide el permiso de IA y se avisa claro. El servidor no guarda nada. Reemplaza la idea de "plantillas por banco" del plan; [extractos-formato.md](extractos-formato.md) queda como referencia para las pruebas y la verificación.
+
+---
+
 ## 2026-12-02 · Onboarding corto y visual, sin pedir datos
 
 **Decisión:** el ingreso son 4 pantallas que muestran lo que hace Kuki con animaciones. No se piden deudas, gastos fijos ni metas, ni hay pantallas de "así arrancas" o de avisos.
