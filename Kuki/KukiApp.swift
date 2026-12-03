@@ -168,7 +168,8 @@ struct RootView: View {
         .padding(.horizontal, 20)
         .background(alignment: .bottom) {
             // Tapa el contenido que pasa por detrás, también en el espacio entre la barra y el +
-            LinearGradient(colors: [K.bg.opacity(0), K.bg, K.bg], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: K.bg.opacity(0), location: 0), .init(color: K.bg, location: 0.3)],
+                           startPoint: .top, endPoint: .bottom)
                 .opacity(quickOpen ? 0 : 1)
                 .frame(height: 130)
                 .offset(y: 40)

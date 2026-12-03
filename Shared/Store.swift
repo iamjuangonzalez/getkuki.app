@@ -58,6 +58,7 @@ enum Store {
         Reminder.reschedule(recordedToday: recordedToday ?? hasEntryToday())
         let m = Stats.month(allMovements())
         Reminder.checkSpending(spent: m.spent, income: m.income)
+        Reminder.scheduleCharges()
     }
 
     static func hasEntryToday() -> Bool {

@@ -77,7 +77,7 @@ struct SettingsView: View {
         .onChange(of: reminderOn) { Store.didChange() }
         .onChange(of: reminderMinute) { Store.didChange() }
         .onChange(of: weekly) { Reminder.scheduleWeekly() }
-        .onChange(of: chargeAlerts) { Reminder.scheduleCharges(fixed) }
+        .onChange(of: chargeAlerts) { Reminder.scheduleCharges() }
         .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive) { auth.signOut() }
         } message: {

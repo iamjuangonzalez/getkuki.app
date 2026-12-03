@@ -74,11 +74,13 @@ enum Demo {
         // Metas de ejemplo
         let card = Goal(kind: .debt, name: "Tarjeta Visa", emoji: "💳", target: 1_800_000, monthlyPayment: 250_000, interestRate: 28)
         let loan = Goal(kind: .debt, name: "Crédito de libre inversión", emoji: "🏦", target: 8_000_000, monthlyPayment: 320_000, interestRate: 18)
-        loan.icon = "building.columns.fill"; loan.hex = 0xFFD43B
+        loan.icon = "building.columns.fill"; loan.hex = 0xFFD43B; loan.debtType = "freeInvestment"
+        loan.paymentDay = day(5)
         ctx.insert(loan)
         let trip = Goal(kind: .saving, name: "Viaje a Cartagena", emoji: "✈️", target: 2_400_000, initial: 600_000,
                         deadline: cal.date(byAdding: .month, value: 4, to: .now))
         let fund = Goal(kind: .saving, name: "Fondo de emergencia", emoji: "🛟", target: 5_000_000, initial: 1_350_000)
+        card.debtType = "card"; card.paymentDay = day(2)
         card.icon = "creditcard.fill"; trip.icon = "airplane"; trip.hex = 0x9CC3FF; fund.icon = "lifepreserver.fill"
         [card, trip, fund].forEach { ctx.insert($0) }
         for (g, amount, days) in [(card, 400_000, 40), (card, 250_000, 10), (trip, 300_000, 20)] {

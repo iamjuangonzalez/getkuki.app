@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import SwiftData
 
 /// Notificaciones locales de Kuki. Las preferencias viven en el App Group (Ajustes).
 enum Reminder {
@@ -43,11 +44,24 @@ enum Reminder {
              at: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 19, weekday: 1), repeats: true))
     }
 
-    /// Aviso a las 10 am del día antes de cada cobro fijo (los dos próximos de cada uno).
-    static func scheduleCharges(_ items: [FixedExpense]) {
+    /// Avisos a las 10 am: el día antes de cada cobro fijo, y 3 días antes y el día de cada cuota de deuda.
+    static func scheduleCharges() {
+        let ctx = ModelContext(Store.container)
+        let items = (try? ctx.fetch(FetchDescriptor<FixedExpense>())) ?? []
+        let goals = (try? ctx.fetch(FetchDescriptor<Goal>())) ?? []
+        let movements = (try? ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.goalID != "" }))) ?? []
         let cal = Calendar.current
         var plans: [(id: String, title: String, body: String, fire: Date)] = []
         if chargeAlertsOn {
+            for g in goals where g.monthlyPayment > 0 && g.target > g.progress(movements) {
+                guard let due = g.nextPayment(after: .now, cal: cal), !g.isPaid(due: due, movements, cal: cal) else { continue }
+                for (n, before) in [3, 0].enumerated() {
+                    guard let day = cal.date(byAdding: .day, value: -before, to: due),
+                          let fire = cal.date(bySettingHour: 10, minute: 0, second: 0, of: day), fire > .now else { continue }
+                    let title = before == 0 ? "Hoy se paga la cuota de \(g.name) 💳" : "En 3 días se paga la cuota de \(g.name)"
+                    plans.append(("charge-debt-\(g.uid)-\(n)", title, "\(g.monthlyPayment.money). Pagarla a tiempo evita intereses de mora y cuida tu historial.", fire))
+                }
+            }
             for f in items {
                 var after = Date.now
                 for n in 0..<2 {

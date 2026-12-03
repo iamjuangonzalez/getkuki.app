@@ -269,6 +269,12 @@ final class Goal {
     /// Ahorro: fecha en la que quieres lograrlo (opcional).
     var deadline: Date?
     var createdAt: Date = Date.now
+    /// Deuda: tipo (`DebtType.rawValue`); vacío en las creadas antes de M-2.
+    var debtType: String = ""
+    /// Deuda: día del mes en que se paga la cuota (0 = no se sabe).
+    var paymentDay: Int = 0
+    /// Deuda: cuota por la que la persona dijo "todavía no" (para no volver a preguntar).
+    var lastSkippedDue: Date?
 
     init(kind: Kind, name: String, emoji: String, target: Int, initial: Int = 0,
          monthlyPayment: Int = 0, interestRate: Double = 0, deadline: Date? = nil) {
@@ -301,6 +307,81 @@ final class Goal {
 
     func progress(_ movements: [Movement]) -> Int {
         initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
+    }
+
+    enum DebtType: String, CaseIterable, Identifiable {
+        case card, consumer, freeInvestment, vehicle, mortgage, digital, person
+        var id: String { rawValue }
+        var name: String {
+            switch self {
+            case .card: "Tarjeta de crédito"
+            case .consumer: "Crédito de consumo"
+            case .freeInvestment: "Libre inversión"
+            case .vehicle: "Vehículo"
+            case .mortgage: "Vivienda"
+            case .digital: "Crédito digital"
+            case .person: "Préstamo de alguien"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .card: "creditcard.fill"
+            case .consumer: "bag.fill"
+            case .freeInvestment: "building.columns.fill"
+            case .vehicle: "car.fill"
+            case .mortgage: "house.fill"
+            case .digital: "iphone"
+            case .person: "person.2.fill"
+            }
+        }
+        var hex: Int {
+            switch self {
+            case .card: 0xFFB8A3
+            case .consumer: 0xFFC2DD
+            case .freeInvestment: 0xFFD43B
+            case .vehicle: 0x9CC3FF
+            case .mortgage: 0xC9B6FF
+            case .digital: 0xB5EAD7
+            case .person: 0xE8DFD2
+            }
+        }
+    }
+    var type: DebtType? { DebtType(rawValue: debtType) }
+
+    /// Próxima fecha de pago de la cuota (hoy incluido), o nil si no tiene día.
+    func nextPayment(after now: Date = .now, cal: Calendar = .current) -> Date? {
+        guard kind == .debt, paymentDay > 0 else { return nil }
+        return FixedExpense.nextDue(cycle: .monthly, day: paymentDay, month: 1, after: now, cal: cal)
+    }
+
+    /// ¿Ya abonó a esta cuota? Cuenta cualquier abono en los 25 días antes del pago.
+    // ponytail: no distingue una cuota de un abono extra; basta para no avisar ni proyectar dos veces
+    func isPaid(due: Date, _ movements: [Movement], cal: Calendar = .current) -> Bool {
+        let from = cal.date(byAdding: .day, value: -25, to: cal.startOfDay(for: due))!
+        let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: due))!
+        return movements.contains { $0.goalID == uid && $0.amount < 0 && $0.date >= from && $0.date < to }
+    }
+
+    /// Cuota de este mes que aún no se ha pagado (para la proyección). 0 si no aplica.
+    func pendingPayment(_ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Int {
+        let remaining = target - progress(movements)
+        guard monthlyPayment > 0, remaining > 0, let due = nextPayment(after: now, cal: cal),
+              cal.isDate(due, equalTo: now, toGranularity: .month), !isPaid(due: due, movements, cal: cal) else { return 0 }
+        return min(monthlyPayment, remaining)
+    }
+
+    /// Cuota de hoy o de los últimos 5 días sin abono: el Home pregunta "¿Ya pagaste la cuota?".
+    func unpaidRecentDue(_ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Date? {
+        guard kind == .debt, paymentDay > 0, monthlyPayment > 0, target > progress(movements) else { return nil }
+        let today = cal.startOfDay(for: now)
+        let due = FixedExpense.nextDue(cycle: .monthly, day: paymentDay, month: 1, after: cal.date(byAdding: .day, value: -5, to: today)!, cal: cal)
+        guard due <= today, !isPaid(due: due, movements, cal: cal),
+              lastSkippedDue.map({ cal.isDate($0, inSameDayAs: due) }) != true else { return nil }
+        return due
+    }
+
+    static func stillToPay(_ goals: [Goal], _ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Int {
+        goals.reduce(0) { $0 + $1.pendingPayment(movements, now: now, cal: cal) }
     }
 }
 

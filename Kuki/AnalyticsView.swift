@@ -43,7 +43,8 @@ enum Insights {
 
     /// Gasto proyectado a fin de mes: lo gastado + ritmo diario de gastos variables × días que faltan.
     /// Al inicio del mes (menos de 7 días) usa el ritmo de los últimos 30 días, si hay historia.
-    /// `fixedToPay`: gastos fijos que faltan por cobrar este mes (ver `FixedExpense.stillToPay`).
+    /// `fixedToPay`: gastos fijos y cuotas de deudas que faltan por pagar este mes
+    /// (ver `FixedExpense.stillToPay` y `Goal.stillToPay`).
     static func projectedSpend(_ all: [Movement], fixedToPay: Int = 0, now: Date = .now, cal: Calendar = .current) -> Int {
         let month = inMonth(all, now, cal: cal)
         let spentSoFar = spent(month)
@@ -89,6 +90,7 @@ enum Insights {
 struct AnalyticsView: View {
     @Query(sort: \Movement.date, order: .reverse) private var movements: [Movement]
     @Query private var fixed: [FixedExpense]
+    @Query private var goals: [Goal]
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -164,7 +166,7 @@ struct AnalyticsView: View {
     }
 
     private func projection(spent: Int, income: Int) -> some View {
-        let toPay = FixedExpense.stillToPay(fixed, movements)
+        let toPay = FixedExpense.stillToPay(fixed, movements) + Goal.stillToPay(goals, movements)
         let projected = Insights.projectedSpend(movements, fixedToPay: toPay)
         let limit = income
         let diff = limit - projected
@@ -172,7 +174,7 @@ struct AnalyticsView: View {
             Text("A este ritmo terminarás el mes gastando **\(projected.money)**.")
                 .font(.kuki(16, .semibold))
             if toPay > 0 {
-                Text("Incluye \(toPay.money) de gastos fijos que faltan por cobrar.")
+                Text("Incluye \(toPay.money) de gastos fijos y cuotas que faltan por pagar.")
                     .font(.kuki(13, .medium)).foregroundStyle(K.muted)
             }
             if limit > 0 {

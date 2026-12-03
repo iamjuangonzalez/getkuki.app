@@ -266,6 +266,8 @@ enum KukiTools {
             var s = "- \(g.kind == .debt ? "Deuda" : "Ahorro") \(g.name): \(done.money) de \(g.target.money)"
             if g.interestRate > 0 { s += ", tasa \(g.interestRate)% EA" }
             if g.monthlyPayment > 0 { s += ", cuota \(g.monthlyPayment.money)" }
+            if g.paymentDay > 0 { s += ", paga el día \(g.paymentDay)" }
+            if let t = g.type { s += " (\(t.name))" }
             if let d = g.deadline { s += ", fecha \(d.formatted(.dateTime.day().month().year()))" }
             return s
         }.joined(separator: "\n")

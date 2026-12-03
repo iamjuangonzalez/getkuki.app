@@ -82,3 +82,42 @@ final class DebtEngineTests: XCTestCase {
         XCTAssertEqual(DebtEngine.plan([], extra: 0, strategy: .snowball)?.months, 0)
     }
 }
+
+final class DebtPaymentTests: XCTestCase {
+    let cal = Calendar(identifier: .gregorian)
+    func d(_ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: 2027, month: m, day: day, hour: 12))! }
+
+    func testPendingPayment() {
+        let card = Goal(kind: .debt, name: "Tarjeta", emoji: "", target: 1_000_000, monthlyPayment: 150_000, interestRate: 28)
+        // Sin día de pago no se proyecta nada
+        XCTAssertEqual(card.pendingPayment([], now: d(3, 5), cal: cal), 0)
+
+        card.paymentDay = 15
+        XCTAssertEqual(card.nextPayment(after: d(3, 5), cal: cal), cal.startOfDay(for: d(3, 15)))
+        XCTAssertEqual(card.pendingPayment([], now: d(3, 5), cal: cal), 150_000)    // falta pagar este mes
+        XCTAssertEqual(card.pendingPayment([], now: d(3, 20), cal: cal), 0)         // la próxima es en abril
+
+        // Ya abonó en los días antes del pago: no cuenta otra vez
+        let abono = Movement(title: "Abono · Tarjeta", category: .goals, amount: -150_000, date: d(3, 10))
+        abono.goalID = card.uid
+        XCTAssertTrue(card.isPaid(due: d(3, 15), [abono], cal: cal))
+        XCTAssertEqual(card.pendingPayment([abono], now: d(3, 12), cal: cal), 0)
+
+        // Si falta menos que la cuota, proyecta solo lo que falta
+        let almost = Goal(kind: .debt, name: "Casi", emoji: "", target: 100_000, monthlyPayment: 150_000)
+        almost.paymentDay = 15
+        XCTAssertEqual(almost.pendingPayment([], now: d(3, 5), cal: cal), 100_000)
+        XCTAssertEqual(Goal.stillToPay([card, almost], [], now: d(3, 5), cal: cal), 250_000)
+    }
+
+    func testUnpaidRecentDue() {
+        let card = Goal(kind: .debt, name: "Tarjeta", emoji: "", target: 1_000_000, monthlyPayment: 150_000)
+        card.paymentDay = 15
+        XCTAssertNil(card.unpaidRecentDue([], now: d(3, 14), cal: cal))                       // aún no llega
+        XCTAssertEqual(card.unpaidRecentDue([], now: d(3, 15), cal: cal), cal.startOfDay(for: d(3, 15)))
+        XCTAssertEqual(card.unpaidRecentDue([], now: d(3, 19), cal: cal), cal.startOfDay(for: d(3, 15)))
+        XCTAssertNil(card.unpaidRecentDue([], now: d(3, 22), cal: cal))                       // pasaron más de 5 días
+        card.lastSkippedDue = d(3, 15)
+        XCTAssertNil(card.unpaidRecentDue([], now: d(3, 16), cal: cal))                       // dijo "aún no"
+    }
+}

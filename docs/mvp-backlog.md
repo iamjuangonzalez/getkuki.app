@@ -41,10 +41,11 @@ Kuki deja de pedir un valor base. "Te quedan" es lo que te entró este mes menos
 ### M-2 · Inventario de deudas completo
 Hoy una deuda es una meta con saldo, tasa y cuota. Para el analista falta:
 
-- [ ] **M-2.1 Tipo de deuda:** tarjeta, crédito de consumo, libre inversión, vehículo, vivienda, crédito digital, préstamo de una persona.
-- [ ] **M-2.2 Día de pago** de cada deuda, con aviso 3 días antes y el día de pago (como los gastos fijos).
-- [ ] **M-2.3 Cuota mensual obligatoria** al crear una deuda (sin ella no hay plan). La tasa sigue opcional, con ayuda "¿dónde la encuentro?".
-- [ ] **M-2.4 Las cuotas cuentan como gasto fijo** en la proyección, sin duplicar los abonos.
+- [x] **M-2.1 Tipo de deuda:** tarjeta, crédito de consumo, libre inversión, vehículo, vivienda, crédito digital, préstamo de una persona.
+- [x] **M-2.2 Día de pago** de cada deuda, con aviso 3 días antes y el día de pago (como los gastos fijos).
+- [x] **M-2.3 Cuota mensual obligatoria** al crear una deuda (sin ella no hay plan). La tasa sigue opcional, con ayuda "¿dónde la encuentro?".
+- [x] **M-2.4 Las cuotas cuentan como gasto fijo** en la proyección, sin duplicar los abonos.
+- [x] **M-2.7** Mostrar las cuotas próximas en "Próximos cobros" del Home, con "¿Ya pagaste la cuota?" que abre Abonar.
 - [x] **M-2.5 Plan de pago** avalancha / bola de nieve con fecha de fin por deuda (KUKI-104).
 - [x] **M-2.6 Simulador de abono:** reducir plazo o reducir cuota, con pasos en la app del banco (KUKI-105).
 

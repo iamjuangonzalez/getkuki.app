@@ -102,7 +102,7 @@ struct GoalsView: View {
 
     private var plan: Planner.Plan {
         let limit = Stats.month(movements).income
-        let surplus = limit - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements))
+        let surplus = limit - Insights.projectedSpend(movements, fixedToPay: FixedExpense.stillToPay(fixed, movements) + Goal.stillToPay(goals, movements))
         return Planner.plan(goals: goals.map { state($0) }, surplus: surplus)
     }
 
@@ -233,6 +233,7 @@ struct GoalCard: View {
                 let months = Int((Double(remaining) / Double(goal.monthlyPayment)).rounded(.up))
                 parts.append(months == 1 ? "1 cuota más" : "~\(months) cuotas")
             }
+            if goal.paymentDay > 0 { parts.append("paga el \(goal.paymentDay)") }
             return parts.joined(separator: " · ")
         case .saving:
             if let d = goal.deadline {
@@ -399,6 +400,8 @@ struct GoalDraft: Identifiable {
     var initial = 0
     var monthlyPayment = 0
     var interestRate = 0.0
+    var debtType: Goal.DebtType?
+    var paymentDay = 0
     var hasDeadline = false
     var deadline = Calendar.current.date(byAdding: .month, value: 6, to: .now)!
 
@@ -406,7 +409,7 @@ struct GoalDraft: Identifiable {
     init(kind: Goal.Kind, name: String, icon: String, hex: Int) { self.kind = kind; self.name = name; self.icon = icon; self.hex = hex }
     init(_ g: Goal) {
         goal = g; kind = g.kind; name = g.name; icon = g.symbol; hex = g.hex != 0 ? g.hex : (g.kind == .debt ? 0xFFB8A3 : 0x8BE5B6); target = g.target; initial = g.initial
-        monthlyPayment = g.monthlyPayment; interestRate = g.interestRate
+        monthlyPayment = g.monthlyPayment; interestRate = g.interestRate; debtType = g.type; paymentDay = g.paymentDay
         hasDeadline = g.deadline != nil; deadline = g.deadline ?? deadline
     }
 }
@@ -427,8 +430,10 @@ struct GoalEditor: View {
                 }
                 .pickerStyle(.segmented)
 
+                if draft.kind == .debt { debtTypePicker }
+
                 field("Nombre") {
-                    TextField(draft.kind == .debt ? "Ej. Tarjeta Visa" : "Ej. Viaje a Cartagena", text: $draft.name)
+                    TextField(draft.kind == .debt ? (draft.debtType == .card ? "Ej. Visa Bancolombia" : "Ej. Crédito Davivienda") : "Ej. Viaje a Cartagena", text: $draft.name)
                         .font(.kuki(17, .semibold))
                 }
 
@@ -469,13 +474,21 @@ struct GoalEditor: View {
                 field(draft.kind == .debt ? "Ya pagado (opcional)" : "Ya tienes ahorrado (opcional)") { money($draft.initial) }
 
                 if draft.kind == .debt {
-                    field("Cuota mensual (opcional)") { money($draft.monthlyPayment) }
+                    field("Cuota mensual") { money($draft.monthlyPayment) }
+                    field("Día de pago") {
+                        Picker("Día de pago", selection: $draft.paymentDay) {
+                            Text("No sé").tag(0)
+                            ForEach(1...31, id: \.self) { Text("Día \($0)").tag($0) }
+                        }
+                        .tint(K.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     field("Tasa de interés efectiva anual % (opcional)") {
                         TextField("Ej. 28", value: $draft.interestRate, format: .number)
                             .keyboardType(.decimalPad)
                             .font(.kuki(17, .semibold))
                     }
-                    Text("Con la tasa, Kuki te sugiere pagar primero la deuda que más plata te cuesta.")
+                    Text("La tasa E.A. aparece en el extracto o en la app del banco, junto al saldo. Con ella Kuki sabe qué deuda te cuesta más.")
                         .font(.kuki(12, .medium)).foregroundStyle(K.muted)
                 } else {
                     Toggle("Tengo una fecha", isOn: $draft.hasDeadline.animation()).font(.kuki(16, .bold)).tint(K.mint)
@@ -498,7 +511,39 @@ struct GoalEditor: View {
         .background(K.bg)
     }
 
-    private var valid: Bool { !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.target > 0 }
+    /// Una deuda necesita su cuota: sin ella no hay plan de pago ni avisos.
+    private var valid: Bool {
+        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.target > 0 && (draft.kind == .saving || draft.monthlyPayment > 0)
+    }
+
+    private var debtTypePicker: some View {
+        ScrollViewReader { proxy in
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Goal.DebtType.allCases) { t in
+                    let on = draft.debtType == t
+                    Button {
+                        draft.debtType = t
+                        draft.icon = t.icon
+                        draft.hex = t.hex
+                    } label: {
+                        Label(t.name, systemImage: t.icon)
+                            .font(.kuki(14, .bold))
+                            .foregroundStyle(on ? K.onButton : K.ink)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(on ? K.button : K.card, in: .capsule)
+                            .overlay(Capsule().stroke(on ? K.button : K.line, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .id(t)
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 2)
+        }
+        .onAppear { if let t = draft.debtType { proxy.scrollTo(t, anchor: .center) } }
+        }
+        .padding(.horizontal, -20)
+    }
 
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -527,9 +572,12 @@ struct GoalEditor: View {
         g.initial = draft.initial
         g.monthlyPayment = draft.kind == .debt ? draft.monthlyPayment : 0
         g.interestRate = draft.kind == .debt ? draft.interestRate : 0
+        g.debtType = draft.kind == .debt ? (draft.debtType?.rawValue ?? "") : ""
+        g.paymentDay = draft.kind == .debt ? draft.paymentDay : 0
         g.deadline = draft.kind == .saving && draft.hasDeadline ? draft.deadline : nil
         if draft.goal == nil { context.insert(g) }
         try? context.save()
+        Reminder.scheduleCharges()
         dismiss()
     }
 }
