@@ -59,6 +59,7 @@ struct RootView: View {
     @State private var queued: AddPrefill?   // se abre al cerrar la hoja anterior (no se apilan dos hojas)
     @State private var focusChat = false
     @State private var reading = false
+    @State private var quickOpen = false
     #if DEBUG
     init() {
         if Demo.on { _tab = State(initialValue: Demo.tab); _adding = State(initialValue: Demo.openAdd ? AddPrefill() : nil) }
@@ -79,7 +80,15 @@ struct RootView: View {
             default: HomeView()
             }
 
+            if quickOpen {
+                // Oscurece la pantalla detrás de las opciones; tocar afuera las cierra
+                Color.black.opacity(0.28).ignoresSafeArea()
+                    .onTapGesture { closeQuick() }
+                    .transition(.opacity)
+            }
+
             VStack(spacing: 10) {
+                if quickOpen { quickOptions }
                 UndoToastView()
                 if reading {
                     Label("Leyendo el recibo…", systemImage: "doc.text.viewfinder")
@@ -99,9 +108,11 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .overlay(alignment: .top) {
             // Franja detrás del reloj y la batería para que el contenido no se superponga al hacer scroll
-            K.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
+            K.bg.overlay(Color.black.opacity(quickOpen ? 0.28 : 0))
+                .ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
         }
         .sensoryFeedback(.selection, trigger: tab)
+        .onChange(of: tab) { if quickOpen { closeQuick() } }
         .sheet(item: $adding) { AddExpenseView(prefill: $0) }
         .sheet(isPresented: $showVoice, onDismiss: openQueued) {
             VoiceCaptureView { queued = $0; showVoice = false }
@@ -158,6 +169,7 @@ struct RootView: View {
         .background(alignment: .bottom) {
             // Tapa el contenido que pasa por detrás, también en el espacio entre la barra y el +
             LinearGradient(colors: [K.bg.opacity(0), K.bg, K.bg], startPoint: .top, endPoint: .bottom)
+                .opacity(quickOpen ? 0 : 1)
                 .frame(height: 130)
                 .offset(y: 40)
                 .ignoresSafeArea(edges: .bottom)
@@ -166,27 +178,74 @@ struct RootView: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    /// Tocar: nuevo gasto a mano. Mantener presionado: dictar, escribirle a Kuki o leer un recibo.
+    /// Tocar: nuevo gasto a mano. Mantener presionado: opciones de Kuki (recibo, voz, chat).
     private var addButton: some View {
-        Menu {
-            Button { showScanner = VNDocumentCameraViewController.isSupported; showPhotos = !showScanner } label: {
-                Label("Foto del recibo", systemImage: "doc.text.viewfinder")
+        Image(systemName: "plus")
+            .font(.system(size: 26, weight: .heavy))
+            .foregroundStyle(quickOpen ? K.onButton : K.inkDeep)
+            .rotationEffect(.degrees(quickOpen ? 45 : 0))
+            .frame(width: 66, height: 66)
+            .background(quickOpen ? K.button : K.mint, in: .circle)
+            .overlay(Circle().stroke(K.buttonShadow.opacity(0.25), lineWidth: 1.5))
+            .shadow(color: K.mint.opacity(quickOpen ? 0 : 0.45), radius: 10, y: 4)
+            .contentShape(.circle)
+            .onTapGesture { if quickOpen { closeQuick() } else { adding = AddPrefill() } }
+            .onLongPressGesture(minimumDuration: 0.3) { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { quickOpen = true } }
+            .sensoryFeedback(.impact(weight: .medium), trigger: quickOpen)
+            .accessibilityElement()
+            .accessibilityLabel(quickOpen ? "Cerrar opciones" : "Agregar gasto")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if quickOpen { closeQuick() } else { adding = AddPrefill() } }
+            .accessibilityAction(named: "Más formas de anotar") { withAnimation { quickOpen = true } }
+    }
+
+    private func closeQuick() { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { quickOpen = false } }
+
+    /// Opciones con la cara de Kuki, encima del +, entrando en cascada.
+    private var quickOptions: some View {
+        let options: [(title: String, hint: String, icon: String?, color: Color, action: () -> Void)] = [
+            ("Foto del recibo", "Kuki lee el total por ti", "doc.text.viewfinder", K.yellow, {
+                showScanner = VNDocumentCameraViewController.isSupported
+                showPhotos = !showScanner
+            }),
+            ("Dictar por voz", "Di «18 mil de almuerzo»", "mic.fill", K.mint, { showVoice = true }),
+            ("Escribirle a Kuki", "Pídeselo con tus palabras", nil, K.mintSoft, { tab = 1; focusChat = true }),
+        ]
+        return VStack(alignment: .trailing, spacing: 10) {
+            ForEach(options.indices, id: \.self) { i in
+                let o = options[i]
+                Button {
+                    closeQuick()
+                    o.action()
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(o.title).font(.kuki(16, .heavy)).foregroundStyle(K.ink)
+                            Text(o.hint).font(.kuki(12, .semibold)).foregroundStyle(K.muted)
+                        }
+                        Group {
+                            if let icon = o.icon {
+                                Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(K.inkDeep)
+                            } else {
+                                Text(Pet.current.emoji).font(.system(size: 24))
+                            }
+                        }
+                        .frame(width: 46, height: 46)
+                        .background(o.color, in: .rect(cornerRadius: 15))
+                    }
+                    .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
+                    .kukiCard(radius: 24)
+                }
+                .buttonStyle(.plain)
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.7).delay(Double(options.count - 1 - i) * 0.05)),
+                    removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
-            Button { showVoice = true } label: { Label("Dictar por voz", systemImage: "mic.fill") }
-            Button { tab = 1; focusChat = true } label: { Label("Escribirle a Kuki", systemImage: "sparkles") }
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 26, weight: .heavy))
-                .foregroundStyle(K.inkDeep)
-                .frame(width: 66, height: 66)
-                .background(K.mint, in: .circle)
-                .overlay(Circle().stroke(K.buttonShadow.opacity(0.25), lineWidth: 1.5))
-                .shadow(color: K.mint.opacity(0.45), radius: 10, y: 4)
-        } primaryAction: {
-            adding = AddPrefill()
         }
-        .accessibilityLabel("Agregar gasto")
-        .accessibilityHint("Mantén presionado para dictar, escribirle a Kuki o leer un recibo")
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 20)
+        .padding(.bottom, 4)
     }
 
     private var tabs4: some View {
