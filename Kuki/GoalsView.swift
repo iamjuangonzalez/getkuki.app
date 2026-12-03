@@ -13,6 +13,11 @@ struct GoalsView: View {
     @State private var contributing: Contribution?
     @State private var detail: Goal?
     @State private var showPro = false
+    #if DEBUG
+    @State private var showDebtPlan = Demo.on && Demo.openDebtPlan
+    #else
+    @State private var showDebtPlan = false
+    #endif
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
 
     /// Plan gratis: hasta 2 metas. PRO: ilimitadas.
@@ -41,6 +46,7 @@ struct GoalsView: View {
                     templates
                 } else {
                     section("Deudas", goals.filter { $0.kind == .debt })
+                    if goals.contains(where: { $0.kind == .debt }) { debtPlanButton }
                     section("Ahorros", goals.filter { $0.kind == .saving })
                     if !isPro { freeLimitNote }
                 }
@@ -53,6 +59,25 @@ struct GoalsView: View {
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
         .sheet(item: $detail) { GoalDetail(goal: $0) }
         .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: plan.suggestions.first.map { _ in plan.available } ?? 0) }
+    }
+
+    private var debtPlanButton: some View {
+        Button { showDebtPlan = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.line.downtrend.xyaxis").font(.system(size: 16, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 40, height: 40).background(K.yellow, in: .rect(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Plan de pago").font(.kuki(16, .heavy)).foregroundStyle(K.ink)
+                    Text("Cuándo sales de deudas y a cuál abonar primero").font(.kuki(13, .medium)).foregroundStyle(K.muted)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
+            }
+            .padding(14)
+            .kukiCard(radius: 22)
+        }
+        .buttonStyle(.plain)
     }
 
     private var freeLimitNote: some View {
@@ -230,6 +255,7 @@ struct GoalDetail: View {
     @State private var contributing: Contribution?
     @State private var editing: GoalDraft?
     @State private var confirmDelete = false
+    @State private var simulating = false
 
     var body: some View {
         let abonos = movements.filter { $0.goalID == goal.uid }
@@ -241,6 +267,15 @@ struct GoalDetail: View {
                     contributing = Contribution(goal: goal, suggested: goal.monthlyPayment > 0 ? goal.monthlyPayment : nil)
                 }
                 .buttonStyle(PrimaryButton())
+                if goal.kind == .debt {
+                    Button { simulating = true } label: {
+                        Label("Simular abono: ¿reducir plazo o cuota?", systemImage: "arrow.left.arrow.right")
+                            .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                            .frame(maxWidth: .infinity).padding(.vertical, 14)
+                            .kukiCard(radius: 22)
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 Text("ABONOS").font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.leading, 4)
                 if abonos.isEmpty {
@@ -263,6 +298,7 @@ struct GoalDetail: View {
         .overlay(alignment: .bottom) { UndoToastView().padding(.bottom, 12) }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.medium]) }
         .sheet(item: $editing) { GoalEditor(draft: $0) }
+        .sheet(isPresented: $simulating) { PrepaymentView(goal: goal) }
         .confirmationDialog("¿Eliminar «\(goal.name)»?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Eliminar", role: .destructive) {
                 context.delete(goal)

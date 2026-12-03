@@ -1,0 +1,84 @@
+import XCTest
+@testable import Kuki
+
+/// Valores esperados calculados aparte (Python, misma convención: tasa mensual = (1+E.A.)^(1/12) − 1).
+/// Si Android implementa el motor, estos mismos casos deben dar igual.
+final class DebtEngineTests: XCTestCase {
+    func testRateAndPayment() {
+        XCTAssertEqual(DebtEngine.monthlyRate(ea: 28), 0.0207847, accuracy: 1e-7)
+        XCTAssertEqual(DebtEngine.monthlyRate(ea: 0), 0)
+        XCTAssertEqual(DebtEngine.payment(principal: 10_000_000, ea: 28, months: 36), 397_290)
+        XCTAssertEqual(DebtEngine.payment(principal: 1_200_000, ea: 0, months: 12), 100_000)
+        XCTAssertEqual(DebtEngine.payment(principal: 0, ea: 28, months: 12), 0)
+    }
+
+    func testSchedule() {
+        XCTAssertEqual(DebtEngine.schedule(balance: 10_000_000, ea: 28, payment: 397_290),
+                       .init(months: 36, interest: 4_302_432))
+        // La cuota no cubre los intereses (≈207.847 al mes): nunca se paga
+        XCTAssertNil(DebtEngine.schedule(balance: 10_000_000, ea: 28, payment: 200_000))
+    }
+
+    func testPrepaymentReduceTermVsInstallment() throws {
+        let p = try XCTUnwrap(DebtEngine.prepayment(balance: 10_000_000, ea: 28, monthsLeft: 36, extra: 2_000_000))
+        XCTAssertEqual(p.current, .init(months: 36, interest: 4_302_434))
+        XCTAssertEqual(p.currentPayment, 397_290)
+        // Reducir plazo: misma cuota, 9 meses menos
+        XCTAssertEqual(p.reduceTerm, .init(months: 27, interest: 2_472_090))
+        XCTAssertEqual(p.monthsGained, 9)
+        // Reducir cuota: 36 meses con cuota más baja
+        XCTAssertEqual(p.newPayment, 317_832)
+        XCTAssertEqual(p.reduceInstallment, .init(months: 36, interest: 3_441_948))
+        // Reducir plazo ahorra más intereses
+        XCTAssertGreaterThan(p.termSavings, p.installmentSavings)
+        XCTAssertNil(DebtEngine.prepayment(balance: 1_000, ea: 28, monthsLeft: 12, extra: 5_000))
+
+        // Partiendo de la cuota real del banco: reducir plazo conserva esa misma cuota
+        let real = try XCTUnwrap(DebtEngine.prepayment(balance: 8_000_000, ea: 18, payment: 320_000, extra: 320_000))
+        XCTAssertEqual(real.currentPayment, 320_000)
+        XCTAssertEqual(real.current.months, 31)
+        XCTAssertEqual(real.reduceInstallment.months, 31)
+        XCTAssertLessThan(real.newPayment, 320_000)
+        XCTAssertNil(DebtEngine.prepayment(balance: 8_000_000, ea: 18, payment: 100_000, extra: 320_000)) // cuota no cubre intereses
+    }
+
+    func testAvalancheVsSnowball() throws {
+        let debts = [
+            DebtEngine.Debt(id: "tarjeta", balance: 3_000_000, ea: 32, minimumPayment: 150_000),
+            DebtEngine.Debt(id: "celular", balance: 500_000, ea: 12, minimumPayment: 50_000),
+            DebtEngine.Debt(id: "consumo", balance: 8_000_000, ea: 18, minimumPayment: 300_000),
+        ]
+        let avalanche = try XCTUnwrap(DebtEngine.plan(debts, extra: 200_000, strategy: .avalanche))
+        XCTAssertEqual(avalanche.order, ["tarjeta", "consumo", "celular"])
+        XCTAssertEqual(avalanche.payoffMonth, ["tarjeta": 10, "celular": 11, "consumo": 20])
+        XCTAssertEqual(avalanche.totalInterest, 1_823_493)
+        XCTAssertEqual(avalanche.months, 20)
+
+        let snowball = try XCTUnwrap(DebtEngine.plan(debts, extra: 200_000, strategy: .snowball))
+        XCTAssertEqual(snowball.order, ["celular", "tarjeta", "consumo"])
+        XCTAssertEqual(snowball.payoffMonth, ["celular": 3, "tarjeta": 10, "consumo": 20])
+        XCTAssertEqual(snowball.totalInterest, 1_862_076)
+        // Avalancha paga menos intereses; bola de nieve termina la primera deuda antes
+        XCTAssertLessThan(avalanche.totalInterest, snowball.totalInterest)
+    }
+
+    func testExtraShortensPlan() throws {
+        let debts = [
+            DebtEngine.Debt(id: "tarjeta", balance: 3_000_000, ea: 28, minimumPayment: 150_000),
+            DebtEngine.Debt(id: "consumo", balance: 8_000_000, ea: 18, minimumPayment: 300_000),
+            DebtEngine.Debt(id: "digital", balance: 600_000, ea: 35, minimumPayment: 60_000),
+        ]
+        let none = try XCTUnwrap(DebtEngine.plan(debts, extra: 0, strategy: .avalanche))
+        let some = try XCTUnwrap(DebtEngine.plan(debts, extra: 200_000, strategy: .avalanche))
+        XCTAssertEqual(none.months, 29); XCTAssertEqual(none.totalInterest, 2_861_963)
+        XCTAssertEqual(some.months, 19); XCTAssertEqual(some.totalInterest, 1_825_517)
+        XCTAssertEqual(some.payoffMonth, ["digital": 3, "tarjeta": 10, "consumo": 19])
+    }
+
+    func testImpossiblePlanAndEmpty() {
+        // Mínimo menor que los intereses del mes: no hay plan
+        let stuck = [DebtEngine.Debt(id: "a", balance: 10_000_000, ea: 30, minimumPayment: 100_000)]
+        XCTAssertNil(DebtEngine.plan(stuck, extra: 0, strategy: .avalanche))
+        XCTAssertEqual(DebtEngine.plan([], extra: 0, strategy: .snowball)?.months, 0)
+    }
+}

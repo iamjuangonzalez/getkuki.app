@@ -12,6 +12,7 @@ enum Demo {
     static var openAll: Bool { UserDefaults.standard.bool(forKey: "all") }
     static var openStats: Bool { UserDefaults.standard.bool(forKey: "stats") }
     static var openFixed: Bool { UserDefaults.standard.bool(forKey: "fixed") }
+    static var openDebtPlan: Bool { UserDefaults.standard.bool(forKey: "debts") }
 
     /// Base de datos en memoria con un mes creíble; no toca los datos reales.
     static let container: ModelContainer = {
@@ -72,6 +73,9 @@ enum Demo {
         }
         // Metas de ejemplo
         let card = Goal(kind: .debt, name: "Tarjeta Visa", emoji: "💳", target: 1_800_000, monthlyPayment: 250_000, interestRate: 28)
+        let loan = Goal(kind: .debt, name: "Crédito de libre inversión", emoji: "🏦", target: 8_000_000, monthlyPayment: 320_000, interestRate: 18)
+        loan.icon = "building.columns.fill"; loan.hex = 0xFFD43B
+        ctx.insert(loan)
         let trip = Goal(kind: .saving, name: "Viaje a Cartagena", emoji: "✈️", target: 2_400_000, initial: 600_000,
                         deadline: cal.date(byAdding: .month, value: 4, to: .now))
         let fund = Goal(kind: .saving, name: "Fondo de emergencia", emoji: "🛟", target: 5_000_000, initial: 1_350_000)
