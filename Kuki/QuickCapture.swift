@@ -54,8 +54,9 @@ enum QuickParse {
             default: 1
             }
             let token = String(m.output[1].substring ?? "")
-            let value = mult > 1 ? Int((decimal(token) * Double(mult)).rounded()) : integer(token)
+            let value = mult > 1 ? (Int(money: decimal(token) * Double(mult)) ?? 0) : integer(token)
             if mult == 1, total > 0, value >= 1_000 { break }   // otro número suelto: no es parte del monto
+            guard value < 1_000_000_000_000 - total else { break }   // montos absurdos: no sumar (evita desbordar)
             total += value
             run = (run?.lowerBound ?? m.range.lowerBound)..<m.range.upperBound
         }
@@ -123,19 +124,32 @@ enum QuickParse {
     static func readReceipt(_ image: UIImage) async -> AddPrefill {
         guard let cg = image.cgImage else { return AddPrefill() }
         let lines: [String] = await withCheckedContinuation { c in
+            // Vision puede llamar al cierre y además lanzar error: reanudar dos veces cierra la app
+            let once = ResumeOnce(c)
             let request = VNRecognizeTextRequest { req, _ in
                 let obs = (req.results as? [VNRecognizedTextObservation] ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }
-                c.resume(returning: obs.compactMap { $0.topCandidates(1).first?.string })
+                once.resume(obs.compactMap { $0.topCandidates(1).first?.string })
             }
             request.recognitionLevel = .accurate
             request.recognitionLanguages = ["es-CO", "es-ES", "en-US"]
             request.usesLanguageCorrection = true
             DispatchQueue.global(qos: .userInitiated).async {
                 do { try VNImageRequestHandler(cgImage: cg, orientation: .init(image.imageOrientation)).perform([request]) }
-                catch { c.resume(returning: []) }
+                catch { once.resume([]) }
             }
         }
         return receipt(lines)
+    }
+}
+
+/// Reanuda una continuación una sola vez aunque la llamen varias veces.
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<[String], Never>?
+    init(_ c: CheckedContinuation<[String], Never>) { continuation = c }
+    func resume(_ value: [String]) {
+        lock.lock(); let c = continuation; continuation = nil; lock.unlock()
+        c?.resume(returning: value)
     }
 }
 
@@ -168,7 +182,13 @@ final class Dictation {
     private var task: SFSpeechRecognitionTask?
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "es-CO"))
 
+    private var starting = false
+
     func start() async {
+        // Tocar el micrófono dos veces mientras se piden permisos no debe arrancar dos veces
+        guard !starting, !listening else { return }
+        starting = true
+        defer { starting = false }
         let speechOK = await withCheckedContinuation { c in
             SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) }
         }
@@ -185,6 +205,7 @@ final class Dictation {
             req.shouldReportPartialResults = true
             if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true } // la voz no sale del iPhone
             let input = engine.inputNode
+            input.removeTap(onBus: 0)   // instalar un segundo tap cierra la app
             input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in req.append(buffer) }
             engine.prepare()
             try engine.start()
@@ -200,6 +221,7 @@ final class Dictation {
             }
         } catch {
             problem = "No pudimos usar el micrófono."
+            listening = true   // para que stop() limpie el tap y la sesión de audio aunque no alcanzó a arrancar
             stop()
         }
     }

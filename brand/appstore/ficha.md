@@ -108,7 +108,9 @@ Para rehacerlas: capturas sin marco en `raw/` (modo demo en el simulador iPhone 
 ```
 Kuki es una app de finanzas personales. Para entrar, use "Continuar con Apple" (funciona con cualquier Apple ID) o Google.
 
-Los movimientos se guardan en el dispositivo. El asistente Kuki (pestaña "Kuki") envía la pregunta y un resumen del mes a nuestro servidor (getkuki.app), que usa OpenAI para responder; no se guardan conversaciones.
+Por qué se pide cuenta: la cuenta identifica la suscripción Kuki PRO en todos los dispositivos, permite usar el asistente con IA (cada consulta se autentica para controlar el uso y el costo) y nos deja dar soporte. La cuenta se puede eliminar desde Más > Ajustes > Eliminar cuenta; eso borra los datos del dispositivo, de iCloud y de nuestro servidor, y revoca el acceso de Iniciar sesión con Apple.
+
+Los movimientos se guardan en el dispositivo y en el iCloud privado del usuario. El asistente Kuki (pestaña "Kuki") envía la pregunta y un resumen del mes a nuestro servidor (getkuki.app), que usa OpenAI para responder; no se guardan conversaciones.
 
 Kuki PRO (suscripción mensual/anual) quita el límite de 15 mensajes diarios del asistente y de 2 metas, y desbloquea todos los compañeros en Más > Tu Kuki. Se compra en Más > Ver planes o al intentar crear una tercera meta.
 
@@ -121,5 +123,4 @@ Contacto: tu nombre, teléfono y correo. **Iniciar sesión requerido: No hace fa
 ## Pendiente antes de enviar (no es parte de la ficha)
 - Privacidad de la app (cuestionario "App Privacy"): lo llenamos juntos.
 - Clasificación por edad: cuestionario corto en App Information.
-- Quitar del build final el diagnóstico de compras y la clave compartida `APP_KEY`.
 - Comprobar la compra PRO con una cuenta de pruebas (sandbox).

@@ -47,6 +47,15 @@ enum Category: String, Codable, CaseIterable, Sendable {
     }
 }
 
+extension Int {
+    /// Monto en pesos desde un Double que llega de afuera (Atajos, dictado). nil si no es un número razonable:
+    /// convertir un Double enorme o infinito a Int cierra la app.
+    init?(money d: Double) {
+        guard d.isFinite, abs(d) < 1e12 else { return nil }
+        self = Int(d.rounded())
+    }
+}
+
 // Todos los campos tienen valor por defecto y no hay @Attribute(.unique): así lo exige CloudKit
 // para sincronizar con iCloud más adelante sin migrar datos.
 @Model

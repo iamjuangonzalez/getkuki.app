@@ -24,7 +24,9 @@ enum Store {
             }
         }
         // Sin App Group (firma sin permiso): la app sigue funcionando, pero los widgets no ven los datos.
-        return try! ModelContainer(for: schema)
+        if let c = try? ModelContainer(for: schema) { return c }
+        // ponytail: última salida para no cerrar la app; los datos de esta sesión no se guardan
+        return try! ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }()
 
     static var isPro: Bool { defaults.bool(forKey: "isPro") }

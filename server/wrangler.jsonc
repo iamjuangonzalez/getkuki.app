@@ -24,19 +24,21 @@
     "APPLE_BUNDLE_ID": "co.kuki.app",
     // Mensajes de Kuki al día en el plan gratis (PRO: ilimitado)
     "FREE_DAILY_MESSAGES": "15",
-    // ponytail: 30 mientras Juan prueba en TestFlight; volver a "1" antes de enviar a la App Store
-    "FREE_MONTHLY_STATEMENTS": "30"
+    "FREE_MONTHLY_STATEMENTS": "1"
   },
   "ratelimits": [
     // 10 mensajes por minuto por dispositivo
     { "name": "CHAT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-    // 10 intentos de login por minuto por IP
-    { "name": "AUTH_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+    // 10 intentos de login por minuto por IP (también ping y eliminar cuenta, por usuario)
+    { "name": "AUTH_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // 3 extractos por minuto por usuario
+    { "name": "STATEMENT_LIMIT", "namespace_id": "1003", "simple": { "limit": 3, "period": 60 } },
+    // 30 llamadas a la IA por minuto por IP (varias cuentas desde el mismo lugar)
+    { "name": "IP_LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }
   ],
-  // Conteo de mensajes diarios del plan gratis
-  "kv_namespaces": [{ "binding": "USAGE", "id": "d955cdda0bb6472ca82bc74e89ebdd6c" }],
-  // Cuentas (identidad y plan, con correo y nombre cifrados). Las finanzas no van aquí.
+  // Cuentas (identidad y plan, con correo y nombre cifrados) y contadores del plan gratis. Las finanzas no van aquí.
   "d1_databases": [{ "binding": "DB", "database_name": "kuki-users", "database_id": "fb122ba1-e5de-4515-87eb-d1a2706b501b" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
-  // Secretos (no van aquí): OPENAI_API_KEY, APP_KEY, SESSION_SECRET y USER_DATA_KEY con `wrangler secret put`
+  // Secretos (no van aquí): OPENAI_API_KEY, SESSION_SECRET, USER_DATA_KEY, APPLE_TEAM_ID, APPLE_KEY_ID
+  // y APPLE_PRIVATE_KEY con `wrangler secret put`
 }

@@ -15,12 +15,12 @@ Se marca `[x]` cuando está hecho **y** probado. Cada ítem tiene su ID para ref
 | | ID | Qué | Quién |
 |---|---|---|---|
 | [x] | L-1 | Compra PRO: llegan el plan mensual y el anual | Juan (App Store Connect) |
-| [ ] | L-2 | Quitar del build final la pantalla "Diagnóstico de compras" | Claude |
-| [ ] | L-3 | Quitar la clave compartida `APP_KEY` de la app y rotarla en el servidor | Claude (deploy con tu OK) |
+| [x] | L-2 | Quitar del build final la pantalla "Diagnóstico de compras" | Claude |
+| [x] | L-3 | Quitar la clave compartida `APP_KEY` de la app y rotarla en el servidor | Claude (deploy con tu OK) |
 | [ ] | L-4 | Cuestionario de privacidad (App Privacy) y clasificación por edad | Juan, con guía |
 | [ ] | L-5 | Subir las 8 capturas nuevas y pegar el texto de `brand/appstore/ficha.md` | Juan |
 | [ ] | L-6 | Enviar a revisión de Apple | Juan |
-| [ ] | L-7 | Bajar `FREE_MONTHLY_STATEMENTS` de 30 a 1 en `server/wrangler.jsonc` y publicar | Claude |
+| [x] | L-7 | Bajar `FREE_MONTHLY_STATEMENTS` de 30 a 1 en `server/wrangler.jsonc` y publicar | Claude |
 
 > Recomendación: L-2 a L-6 pueden ir antes o en paralelo con la fase 1. Si la v1 sale con presupuesto y la v1.1 lo cambia por ingresos, no pasa nada.
 
@@ -136,6 +136,33 @@ Se guarda solo la cuenta. Las finanzas siguen en el iPhone y el iCloud; pasarlas
 - [x] Privacidad actualizada en español e inglés.
 - [x] En producción (2026-12-04): tabla aplicada, `USER_DATA_KEY` creada y servidor publicado.
 - [ ] Admin dentro de Cloudflare, detrás de Cloudflare Access: lista de usuarios con correo y nombre descifrados, activos y PRO. Será la base del CMS del portal de renta.
+
+### M-12 · Estabilizar para lanzar (2026-12-04)
+- [x] Servidor:
+  - Sin `APP_KEY`: chat y extractos exigen sesión.
+  - Cupos atómicos en D1, contados antes de llamar a OpenAI.
+  - Límite por IP y `STATEMENT_LIMIT`.
+  - Extracto con tope de tamaño.
+  - El chat valida mensajes y `tool_calls`.
+- [x] Eliminar cuenta: revoca el token de Apple (migración `0002`, `server/src/apple.ts`) y la app reintenta si falla.
+- [x] Diagnóstico de compras solo en DEBUG. Manifiesto de privacidad con Product Interaction.
+- [x] Cierres inesperados arreglados:
+  - Dictado doble.
+  - Foto del recibo.
+  - Montos enormes (`Int(money:)`).
+  - Deudas con id repetido.
+  - `try!` de la base.
+  - CloudPrefs.
+
+  Prueba: `KukiTests/CrashGuardTests.swift`.
+- [x] En producción (2026-12-04): migración `0002`, `APP_KEY` borrada, secretos de Apple (.p8) y deploy.
+- [ ] Después del lanzamiento:
+  - Ligar PRO al usuario (`appAccountToken`).
+  - Sesiones revocables.
+  - `Store.didChange` fuera del hilo principal.
+  - Quitar la UI del importador de extractos.
+  - Revisión del abogado.
+  - Admin de cuentas.
 
 ## Métricas (decidido 2026-12-02: por ahora solo herramientas gratis)
 - [ ] App Store Connect: descargas, suscriptores PRO, ingresos. *Juan*

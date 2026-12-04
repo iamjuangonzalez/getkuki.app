@@ -50,8 +50,7 @@ struct ApplePayIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let value = Int(amount.rounded())
-        guard value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", view: SavedSnippet(uid: nil)) }
+        guard let value = Int(money: amount), value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", view: SavedSnippet(uid: nil)) }
         let known = Store.paymentMethod(in: card)
         let cat = Categorizer.guess(merchant) ?? .other
         guard let uid = try Store.add(title: merchant, category: cat, amount: -value, source: "applepay",

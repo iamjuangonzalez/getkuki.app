@@ -115,7 +115,9 @@ enum DebtEngine {
     /// Cada mes: intereses, mínimo a todas y todo lo que sobra (`extra` + cuotas de deudas ya pagadas)
     /// a la primera de la lista. nil si los mínimos no alcanzan para que alguna deuda baje.
     static func plan(_ debts: [Debt], extra: Int, strategy: Strategy) -> Plan? {
-        let open = debts.filter { $0.balance > 0 }
+        // iCloud no impide ids repetidos: una deuda duplicada se cuenta una vez (si no, el plan nunca cierra)
+        var seen = Set<String>()
+        let open = debts.filter { $0.balance > 0 && seen.insert($0.id).inserted }
         guard !open.isEmpty else { return Plan(payoffMonth: [:], totalInterest: 0, months: 0, order: []) }
         let order = open.sorted { a, b in
             switch strategy {

@@ -758,11 +758,12 @@ struct CategoriesView: View {
 
 /// Muestra lo que Apple le responde a la app. No aparece en la versión de la App Store.
 struct PurchaseDiagnostics: View {
+    // Solo en builds de Xcode: TestFlight y la revisión de Apple también usan recibo sandbox, y el revisor no debe verla
     static var isTestBuild: Bool {
         #if DEBUG
         return true
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        return false
         #endif
     }
 

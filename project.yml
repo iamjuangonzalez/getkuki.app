@@ -25,7 +25,6 @@ targets:
     info:
       path: Kuki/Info.plist
       properties:
-        KukiAppKey: $(KUKI_APP_KEY)
         GoogleClientID: $(GOOGLE_IOS_CLIENT_ID)
         # CloudKit avisa en silencio cuando hay cambios de otro dispositivo
         UIBackgroundModes: [remote-notification]

@@ -144,8 +144,6 @@ enum StatementReader {
         req.timeoutInterval = 120
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token = Auth.sessionToken { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        else { req.setValue(KukiChat.appKey, forHTTPHeaderField: "X-Kuki-Key") }
-        req.setValue(KukiChat.deviceId, forHTTPHeaderField: "X-Device-Id")
         if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
         req.httpBody = try JSONSerialization.data(withJSONObject: ["text": String(text.prefix(80_000))])
         let (data, response) = try await URLSession.shared.data(for: req)

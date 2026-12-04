@@ -25,7 +25,6 @@ final class KukiChat {
     private var history: [APIMessage] = []
 
     private static let url = URL(string: "https://getkuki.app/api/chat")!
-    static let appKey = Bundle.main.object(forInfoDictionaryKey: "KukiAppKey") as? String ?? ""
 
     func clear() {
         items = []
@@ -75,12 +74,7 @@ final class KukiChat {
         req.httpMethod = "POST"
         req.timeoutInterval = 60
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token = Auth.sessionToken {
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        } else {
-            req.setValue(Self.appKey, forHTTPHeaderField: "X-Kuki-Key") // modo desarrollo sin cuenta
-        }
-        req.setValue(Self.deviceId, forHTTPHeaderField: "X-Device-Id")
+        if let token = Auth.sessionToken { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
         req.httpBody = try JSONEncoder().encode(ChatRequest(messages: history, context: summary))
 
@@ -121,13 +115,6 @@ final class KukiChat {
             }
         }
         return (text, calls.keys.sorted().compactMap { calls[$0] })
-    }
-
-    static var deviceId: String {
-        if let id = Store.defaults.string(forKey: "deviceId") { return id }
-        let id = UUID().uuidString
-        Store.defaults.set(id, forKey: "deviceId")
-        return id
     }
 }
 
@@ -294,7 +281,7 @@ enum KukiTools {
         let es = Locale(identifier: "es_CO")
         let month = { (n: Int) in (Calendar.current.date(byAdding: .month, value: n, to: now) ?? now).formatted(.dateTime.month(.wide).year().locale(es)) }
         let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.monthlyPayment > 0 }
-        let name = Dictionary(uniqueKeysWithValues: debts.map { ($0.uid, $0.name) })
+        let name = Dictionary(debts.map { ($0.uid, $0.name) }, uniquingKeysWith: { a, _ in a })
         var lines = ["Cálculos de la app (usa estos números tal cual; no hagas tus propias cuentas de intereses):"]
 
         let ready = debts.map { $0.engineDebt(movements) }

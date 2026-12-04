@@ -188,7 +188,7 @@ struct RootView: View {
                 Store.defaults.set(false, forKey: "openAdd")
                 adding = AddPrefill()
             }
-            if now == .active { Task { await Pro.refresh(); await Auth.ping() } }
+            if now == .active { Task { await Pro.refresh(); await Auth.retryPendingDelete(); await Auth.ping() } }
             if now == .background { Store.didChange() }
         }
     }

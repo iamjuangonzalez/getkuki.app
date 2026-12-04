@@ -27,13 +27,13 @@ final class Auth {
         }
     }
 
-    func signIn(provider: String, idToken: String, name: String? = nil) async throws {
+    func signIn(provider: String, idToken: String, name: String? = nil, code: String? = nil) async throws {
         var req = URLRequest(url: URL(string: "https://getkuki.app/api/auth")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(Self.appVersion, forHTTPHeaderField: "X-App-Version")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["provider": provider, "idToken": idToken, "name": name ?? ""])
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["provider": provider, "idToken": idToken, "name": name ?? "", "authorizationCode": code ?? ""])
 
         let (data, response) = try await URLSession.shared.data(for: req)
         struct Reply: Decodable { let token: String?; let user: User?; let error: String? }
@@ -60,6 +60,17 @@ final class Auth {
         return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
     }
 
+    /// Borra la cuenta en el servidor (y revoca Apple) si quedó pendiente de un intento anterior.
+    nonisolated static func retryPendingDelete() async {
+        guard let token = Keychain.get("pendingDelete") else { return }
+        var req = URLRequest(url: URL(string: "https://getkuki.app/api/account")!)
+        req.httpMethod = "DELETE"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (_, r) = try? await URLSession.shared.data(for: req), let status = (r as? HTTPURLResponse)?.statusCode else { return }
+        // 200 = borrada; 401 = sesión vencida (ya no se puede reintentar con ella)
+        if status == 200 || status == 401 { Keychain.set(nil, for: "pendingDelete") }
+    }
+
     /// Le cuenta al servidor que la app se abrió (última visita, plan y versión). Máximo cada 6 horas.
     nonisolated static func ping() async {
         let last = Store.defaults.double(forKey: "lastPing")
@@ -83,11 +94,9 @@ final class Auth {
         for f in (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? [] { context.delete(f) }
         try? context.save()
         if let token = Self.sessionToken {
-            var req = URLRequest(url: URL(string: "https://getkuki.app/api/account")!)
-            req.httpMethod = "DELETE"
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            // ponytail: si no hay internet, el registro queda en el servidor; reintentar o borrar a mano desde el admin
-            Task.detached { _ = try? await URLSession.shared.data(for: req) }
+            // Se guarda como pendiente hasta que el servidor confirme; si falla, se reintenta al abrir la app
+            Keychain.set(token, for: "pendingDelete")
+            Task.detached { await Self.retryPendingDelete() }
         }
         CloudPrefs.keys.forEach { NSUbiquitousKeyValueStore.default.removeObject(forKey: $0) }
         Store.defaults.removePersistentDomain(forName: Store.group)

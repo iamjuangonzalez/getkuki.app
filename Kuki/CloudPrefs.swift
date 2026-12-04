@@ -15,9 +15,10 @@ enum CloudPrefs {
         }
         NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { n in
             let changed = n.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? keys
-            for k in changed where keys.contains(k) { d.set(cloud.object(forKey: k), forKey: k) }
+            // Si iCloud no trae nada (otra cuenta, recién borrado) no se pisa lo local con vacío
+            for k in changed where keys.contains(k) { if let v = cloud.object(forKey: k) { d.set(v, forKey: k) } }
         }
-        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in push() }
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: d, queue: .main) { _ in push() }
     }
 
     /// Sube lo que cambió en este iPhone.

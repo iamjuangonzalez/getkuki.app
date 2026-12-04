@@ -1,5 +1,7 @@
 # Copia este archivo como .dev.vars para probar en local (nunca lo subas a git)
 OPENAI_API_KEY=sk-...
-APP_KEY=una-clave-larga-y-aleatoria
 SESSION_SECRET=otra-clave-larga-y-aleatoria
 USER_DATA_KEY=32-bytes-en-base64 (openssl rand -base64 32)
+APPLE_TEAM_ID=7L5D2GUBD5
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=

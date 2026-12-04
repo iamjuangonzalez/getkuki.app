@@ -82,7 +82,9 @@ struct LoginView: View {
             }
             // Apple solo manda el nombre la primera vez
             let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-            Task { await finish(provider: "apple", token: token, name: name) }
+            // El código de un solo uso deja al servidor revocar el acceso si la persona elimina su cuenta
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            Task { await finish(provider: "apple", token: token, name: name, code: code) }
         case .failure(let err as ASAuthorizationError) where err.code == .canceled:
             break
         case .failure(let err as ASAuthorizationError) where err.code == .unknown:
@@ -109,12 +111,12 @@ struct LoginView: View {
         }
     }
 
-    private func finish(provider: String, token: String, name: String?) async {
+    private func finish(provider: String, token: String, name: String?, code: String? = nil) async {
         error = nil
         busy = true
         defer { busy = false }
         do {
-            try await auth.signIn(provider: provider, idToken: token, name: name)
+            try await auth.signIn(provider: provider, idToken: token, name: name, code: code)
         } catch {
             self.error = (error as? AuthError)?.errorDescription ?? "Revisa tu conexión e intenta de nuevo."
         }

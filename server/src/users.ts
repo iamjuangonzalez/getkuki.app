@@ -79,9 +79,37 @@ export async function touchUser(env: Env, u: { id: string; email: string | null;
   await env.DB.prepare(`UPDATE users SET plan = ?2 WHERE id = ?1`).bind(await userKey(k, u.id), pro ? "pro" : "free").run();
 }
 
-/** Eliminar cuenta: borra el registro del servidor. */
-export async function deleteUser(env: Env, providerId: string) {
+/** Eliminar cuenta: devuelve el token de Apple guardado (para revocarlo) y borra el registro.
+ * Lanza error si falta la llave o la base: la app debe reintentar, no creer que se borró. */
+export async function deleteUser(env: Env, providerId: string): Promise<string | null> {
+  const k = await keys(env);
+  if (!k || !env.DB) throw new Error("users_not_configured");
+  const id = await userKey(k, providerId);
+  const row = await env.DB.prepare(`SELECT apple_refresh_enc FROM users WHERE id = ?1`).bind(id).first<{ apple_refresh_enc: string | null }>();
+  await env.DB.prepare(`DELETE FROM users WHERE id = ?1`).bind(id).run();
+  return row?.apple_refresh_enc ? await decrypt(k, row.apple_refresh_enc) : null;
+}
+
+/** Guarda (cifrado) el refresh token de Apple de la cuenta. */
+export async function saveAppleToken(env: Env, providerId: string, refreshToken: string) {
   const k = await keys(env);
   if (!k || !env.DB) return;
-  await env.DB.prepare(`DELETE FROM users WHERE id = ?1`).bind(await userKey(k, providerId)).run();
+  await env.DB.prepare(`UPDATE users SET apple_refresh_enc = ?2 WHERE id = ?1`)
+    .bind(await userKey(k, providerId), await encrypt(k, refreshToken)).run();
+}
+
+/** Suma 1 al contador y devuelve el total, de forma atómica. Limpia vencidos de vez en cuando. */
+export async function bumpUsage(env: Env, key: string, ttlSeconds: number): Promise<number> {
+  const t = now();
+  if (Math.random() < 0.01) await env.DB.prepare(`DELETE FROM usage WHERE expires_at < ?1`).bind(t).run();
+  const row = await env.DB.prepare(
+    `INSERT INTO usage (key, count, expires_at) VALUES (?1, 1, ?2)
+     ON CONFLICT (key) DO UPDATE SET count = usage.count + 1 RETURNING count`,
+  ).bind(key, t + ttlSeconds).first<{ count: number }>();
+  return row?.count ?? 1;
+}
+
+/** Devuelve 1 al contador (si la IA falló, no se cobra el intento). */
+export async function refundUsage(env: Env, key: string) {
+  await env.DB.prepare(`UPDATE usage SET count = MAX(count - 1, 0) WHERE key = ?1`).bind(key).run();
 }
