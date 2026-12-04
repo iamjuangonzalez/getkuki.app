@@ -13,6 +13,24 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Stats.streak([daysAgo(2)], today: today), 0)
     }
 
+    func testNoSpendDayKeepsStreak() {
+        let saved = Store.defaults.string(forKey: Store.noSpendKey)
+        defer { Store.defaults.set(saved, forKey: Store.noSpendKey) }
+        Store.defaults.removeObject(forKey: Store.noSpendKey)
+        let cal = Calendar.current
+        let yesterday = cal.date(byAdding: .day, value: -1, to: .now)!
+        let before = Movement(title: "Café", category: .food, amount: -5_000, date: cal.date(byAdding: .day, value: -2, to: .now)!)
+
+        XCTAssertEqual(Stats.streak(Store.streakDates([before])), 0)      // ayer sin nada: se rompió
+        Store.setNoSpend(true, day: yesterday)
+        XCTAssertTrue(Store.isNoSpend(yesterday))
+        XCTAssertEqual(Stats.streak(Store.streakDates([before])), 2)      // ayer sin gastos: sigue
+        Store.setNoSpend(true, day: yesterday)                             // marcar dos veces no duplica
+        XCTAssertEqual(Store.noSpendDays().count, 1)
+        Store.setNoSpend(false, day: yesterday)
+        XCTAssertFalse(Store.isNoSpend(yesterday))
+    }
+
     func testLevel() {
         XCTAssertEqual(Stats.level(records: 0).number, 1)
         XCTAssertEqual(Stats.level(records: 13).number, 2)

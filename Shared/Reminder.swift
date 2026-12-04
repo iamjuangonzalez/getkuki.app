@@ -5,6 +5,14 @@ import SwiftData
 /// Notificaciones locales de Kuki. Las preferencias viven en el App Group (Ajustes).
 enum Reminder {
     private static let ids = (0..<7).map { "reminder-\($0)" }
+    /// Si dejas de abrir Kuki: después de los 7 diarios, unos pocos más espaciados y luego silencio.
+    private static let winBack: [(day: Int, title: String, body: String)] = [
+        (7, "Tu racha se apagó 🔥", "Vuelve y empieza otra. Anotar te toma 5 segundos."),
+        (9, "¿Todo bien? 🐷", "Anota lo de hoy y mira cuánto te queda para el mes."),
+        (13, "Kuki te extraña", "¿Cuánto llevas gastado este mes? Ábrelo y lo vemos juntos."),
+        (20, "Tus cuentas te esperan 📒", "Un minuto basta para ponerte al día."),
+        (29, "Aquí sigo cuando quieras 🐷", "Tus datos están guardados. Vuelve cuando quieras retomar."),
+    ]
     private static var d: UserDefaults { Store.defaults }
 
     static var dailyOn: Bool { d.object(forKey: "reminderOn") as? Bool ?? true }
@@ -18,20 +26,29 @@ enum Reminder {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 
-    /// Aviso diario si ese día no anotaste nada: programa 7 días, saltando hoy si ya anotaste.
-    // ponytail: si no abres la app en 7 días se acaban los avisos; push desde servidor si eso importa
-    static func reschedule(recordedToday: Bool) {
+    /// Aviso diario si ese día no anotaste nada: programa 7 días, saltando hoy si ya anotaste,
+    /// y después los de "vuelve" (días 8, 10, 14, 21 y 30). Todo se reinicia cada vez que abres o anotas.
+    static func reschedule(recordedToday: Bool, streak: Int = 0) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removePendingNotificationRequests(withIdentifiers: ids + winBack.indices.map { "winback-\($0)" })
         guard dailyOn else { return }
         let cal = Calendar.current
+        for (n, w) in winBack.enumerated() {
+            guard let day = cal.date(byAdding: .day, value: w.day, to: .now) else { continue }
+            var when = cal.dateComponents([.year, .month, .day], from: day)
+            when.hour = minuteOfDay / 60
+            when.minute = minuteOfDay % 60
+            let title = n == 0 && streak > 1 ? "Tu racha de \(streak) días se apagó 🔥" : w.title
+            send(id: "winback-\(n)", title: title, body: w.body,
+                 at: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+        }
         for i in 0..<7 where !(i == 0 && recordedToday) {
             guard let day = cal.date(byAdding: .day, value: i, to: .now) else { continue }
             var when = cal.dateComponents([.year, .month, .day], from: day)
             when.hour = minuteOfDay / 60
             when.minute = minuteOfDay % 60
             send(id: ids[i], title: "¿Cómo te fue hoy? 🐷",
-                 body: "Anota tus gastos en 5 segundos y no pierdas tu racha 🔥",
+                 body: "Anota tus gastos, o si no gastaste nada, marca tu día sin gastos y no pierdas tu racha 🔥",
                  at: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
         }
     }
@@ -76,7 +93,7 @@ enum Reminder {
                 }
             }
         }
-        // iOS guarda máximo 64 avisos pendientes; los diarios y el semanal usan 8
+        // iOS guarda máximo 64 avisos pendientes; los diarios, los de "vuelve" y el semanal usan 13
         let next = plans.sorted { $0.fire < $1.fire }.prefix(40)
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { pending in

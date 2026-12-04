@@ -1,9 +1,11 @@
 import { Hono } from "hono";
-import { createSession, readSession, verifyProviderToken } from "./auth";
+import { createSession, readSession, readSessionUser, verifyProviderToken } from "./auth";
 import { isProTransaction } from "./pro";
+import { deleteUser, touchUser, upsertUser } from "./users";
 
 /**
- * API de Kuki. Solo intermediario hacia OpenAI: no guarda conversaciones ni datos de usuarios.
+ * API de Kuki. Intermediario hacia OpenAI: no guarda conversaciones ni finanzas.
+ * Guarda solo la cuenta (identidad cifrada, plan y fechas) en D1; ver users.ts.
  * La app ejecuta las herramientas (anotar gasto, consultar, simular deudas) en el iPhone.
  */
 const app = new Hono<{ Bindings: Env }>();
@@ -103,6 +105,8 @@ app.post("/api/auth", async (c) => {
   try {
     const user = await verifyProviderToken(c.env, body.provider, body.idToken);
     if (!user.name && typeof body.name === "string") user.name = body.name.slice(0, 80) || null;
+    const appVersion = c.req.header("X-App-Version");
+    c.executionCtx.waitUntil(upsertUser(c.env, user, appVersion).catch((e) => console.log(JSON.stringify({ event: "user_upsert_failed", message: String(e) }))));
     return c.json({ token: await createSession(c.env, user), user });
   } catch (err) {
     const reason = err instanceof Error ? err.message : "invalid_token";
@@ -111,6 +115,31 @@ app.post("/api/auth", async (c) => {
     const known = ["google_not_configured", "email_not_verified", "unknown_provider"];
     return c.json({ error: known.includes(reason) ? reason : "invalid_token" }, 401);
   }
+});
+
+/** Sesión de Kuki del encabezado Authorization, o null. */
+async function sessionUser(c: { req: { header: (n: string) => string | undefined }; env: Env }) {
+  const bearer = c.req.header("Authorization")?.replace(/^Bearer /, "");
+  return bearer ? await readSession(c.env, bearer) : null;
+}
+
+// La app avisa al abrirse (máximo cada pocas horas): última visita, plan y versión.
+app.post("/api/ping", async (c) => {
+  const bearer = c.req.header("Authorization")?.replace(/^Bearer /, "");
+  const user = bearer ? await readSessionUser(c.env, bearer) : null;
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const jws = c.req.header("X-Kuki-Pro");
+  const pro = jws ? await isProTransaction(c.env, jws) : false;
+  await touchUser(c.env, user, pro, c.req.header("X-App-Version"));
+  return c.json({ ok: true });
+});
+
+// Eliminar cuenta: borra el registro del servidor (la app borra el iPhone y el iCloud).
+app.delete("/api/account", async (c) => {
+  const userId = await sessionUser(c);
+  if (!userId) return c.json({ error: "unauthorized" }, 401);
+  await deleteUser(c.env, userId);
+  return c.json({ ok: true });
 });
 
 app.post("/api/chat", async (c) => {

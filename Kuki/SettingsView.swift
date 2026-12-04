@@ -52,7 +52,7 @@ struct SettingsView: View {
                         .foregroundStyle(K.muted)
                         .frame(maxWidth: .infinity)
                 }
-                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone 🐷")
+                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone y tu iCloud 🐷")
                     .font(.kuki(12, .medium))
                     .foregroundStyle(K.muted)
                     .frame(maxWidth: .infinity)
@@ -904,7 +904,7 @@ struct ProView: View {
         .subscriptionStoreControlStyle(.prominentPicker)
         .storeButton(.visible, for: .restorePurchases)
         .storeButton(.visible, for: .cancellation)
-        .subscriptionStorePolicyDestination(url: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!, for: .termsOfService)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://getkuki.app/terminos/")!, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: URL(string: "https://getkuki.app/privacidad/")!, for: .privacyPolicy)
         .tint(K.button)
         .containerBackground(K.bg, for: .subscriptionStoreFullHeight)

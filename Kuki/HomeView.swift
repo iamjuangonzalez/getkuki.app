@@ -238,13 +238,7 @@ struct HomeView: View {
                 .font(.kuki(36, .black))
                 .foregroundStyle(K.ink)
             Spacer()
-            Label("Tus datos, en tu iPhone", systemImage: "iphone")
-                .font(.kuki(13, .semibold))
-                .foregroundStyle(K.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(K.card, in: .capsule)
-                .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+            StreakBadge(dates: movements.map(\.date))
         }
         .padding(.top, 8)
     }
@@ -415,7 +409,6 @@ struct HomeView: View {
 
     private var levelCard: some View {
         let lvl = Stats.level(records: movements.count)
-        let streak = Stats.streak(movements.map(\.date))
         return HStack(spacing: 12) {
             VStack(spacing: -2) {
                 Text("NIVEL").font(.kuki(9, .heavy))
@@ -425,11 +418,7 @@ struct HomeView: View {
             .foregroundStyle(K.inkDeep)
             .background(K.yellow, in: .rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(lvl.name).font(.kuki(15, .heavy))
-                    Spacer()
-                    Text("🔥 \(streak) \(streak == 1 ? "día" : "días")").font(.kuki(13)).foregroundStyle(K.coral)
-                }
+                Text(lvl.name).font(.kuki(15, .heavy))
                 KukiProgress(value: lvl.progress).animation(.spring, value: lvl.progress)
             }
         }
@@ -457,6 +446,92 @@ struct HomeView: View {
                 MovementList(items: Array(movements.prefix(5)))
             }
         }
+    }
+}
+
+/// La racha arriba, estilo Duolingo: la llama se prende cuando ya anotaste hoy y salta cuando sube.
+/// Al tocarla muestra la semana; si hoy no gastaste nada, se marca el día sin gastos y la racha sigue.
+struct StreakBadge: View {
+    let dates: [Date]
+    @AppStorage(Store.noSpendKey, store: Store.defaults) private var noSpendRaw = ""
+    @State private var showWeek = false
+
+    var body: some View {
+        let cal = Calendar.current
+        let moved = Set(dates.map { cal.startOfDay(for: $0) })
+        let calm = Set(Store.noSpendDays(noSpendRaw).map { cal.startOfDay(for: $0) }).subtracting(moved)
+        let streak = Stats.streak(Array(moved) + Array(calm))
+        let today = cal.startOfDay(for: .now)
+        let lit = moved.contains(today) || calm.contains(today)
+        let calmThisMonth = calm.filter { cal.isDate($0, equalTo: today, toGranularity: .month) }.count
+        Button { showWeek = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(lit ? AnyShapeStyle(LinearGradient(colors: [K.yellow, K.coral], startPoint: .top, endPoint: .bottom))
+                                         : AnyShapeStyle(K.muted.opacity(0.5)))
+                    .symbolEffect(.bounce, value: streak)
+                Text("\(streak)")
+                    .font(.kuki(20, .black))
+                    .foregroundStyle(lit ? K.coral : K.muted)
+                    .contentTransition(.numericText(value: Double(streak)))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(K.card, in: .capsule)
+            .overlay(Capsule().stroke(lit ? K.coral.opacity(0.5) : K.line, lineWidth: 1.5))
+            .animation(.spring(duration: 0.4, bounce: 0.5), value: streak)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: streak) { old, new in new > old }
+        .accessibilityLabel("Racha de \(streak) \(streak == 1 ? "día" : "días")")
+        .popover(isPresented: $showWeek) {
+            VStack(spacing: 14) {
+                Text(streak == 0 ? "Empieza tu racha" : "\(streak) \(streak == 1 ? "día" : "días") de racha")
+                    .font(.kuki(18, .heavy)).foregroundStyle(K.ink)
+                    .contentTransition(.numericText(value: Double(streak)))
+                HStack(spacing: 10) {
+                    ForEach((0..<7).reversed(), id: \.self) { back in
+                        let d = cal.date(byAdding: .day, value: -back, to: today)!
+                        let tint = moved.contains(d) ? K.coral : calm.contains(d) ? K.income : K.line
+                        VStack(spacing: 6) {
+                            Text(d.formatted(.dateTime.weekday(.narrow).locale(Locale(identifier: "es_CO"))).uppercased())
+                                .font(.kuki(12, .bold)).foregroundStyle(back == 0 ? K.ink : K.muted)
+                            Image(systemName: moved.contains(d) ? "flame.fill" : calm.contains(d) ? "leaf.fill" : "circle")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(tint)
+                                .frame(width: 30, height: 30)
+                                .background(tint == K.line ? .clear : tint.opacity(0.12), in: .circle)
+                                .symbolEffect(.bounce, value: calm.contains(d))
+                        }
+                    }
+                }
+                if moved.contains(today) {
+                    Text("¡Ya anotaste hoy! Vuelve mañana 🐷").font(.kuki(14, .semibold)).foregroundStyle(K.muted)
+                } else if calm.contains(today) {
+                    HStack(spacing: 6) {
+                        Text("Hoy: día sin gastos 🌿").font(.kuki(14, .semibold)).foregroundStyle(K.income)
+                        Button("Deshacer") { mark(false) }.font(.kuki(14, .bold)).foregroundStyle(K.muted)
+                    }
+                } else {
+                    Text("Anota algo hoy para no perderla").font(.kuki(14, .semibold)).foregroundStyle(K.muted)
+                    Button { mark(true) } label: { Text("Hoy no gasté 🙌").frame(maxWidth: .infinity) }
+                        .buttonStyle(PrimaryButton())
+                }
+                if calmThisMonth > 0 {
+                    Text("Este mes: \(calmThisMonth) \(calmThisMonth == 1 ? "día" : "días") sin gastos")
+                        .font(.kuki(13, .semibold)).foregroundStyle(K.muted)
+                }
+            }
+            .padding(20)
+            .frame(width: 320)
+            .presentationCompactAdaptation(.popover)
+            .presentationBackground(K.card)
+        }
+    }
+
+    private func mark(_ on: Bool) {
+        withAnimation(.snappy) { Store.setNoSpend(on) }
+        Store.didChange(recordedToday: false)
     }
 }
 

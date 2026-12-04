@@ -32,6 +32,7 @@ final class Auth {
         req.httpMethod = "POST"
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(Self.appVersion, forHTTPHeaderField: "X-App-Version")
         req.httpBody = try JSONSerialization.data(withJSONObject: ["provider": provider, "idToken": idToken, "name": name ?? ""])
 
         let (data, response) = try await URLSession.shared.data(for: req)
@@ -54,13 +55,41 @@ final class Auth {
         user = nil
     }
 
-    /// Borra la cuenta en este iPhone: sesión, movimientos y preferencias. El servidor no guarda nada del usuario.
+    nonisolated static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
+    }
+
+    /// Le cuenta al servidor que la app se abrió (última visita, plan y versión). Máximo cada 6 horas.
+    nonisolated static func ping() async {
+        let last = Store.defaults.double(forKey: "lastPing")
+        guard let token = sessionToken, Date.now.timeIntervalSince1970 - last > 6 * 3600 else { return }
+        var req = URLRequest(url: URL(string: "https://getkuki.app/api/ping")!)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue(appVersion, forHTTPHeaderField: "X-App-Version")
+        if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
+        if let (_, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 {
+            Store.defaults.set(Date.now.timeIntervalSince1970, forKey: "lastPing")
+        }
+    }
+
+    /// Borra la cuenta: sesión, movimientos y preferencias, en este iPhone, en tu iCloud y en nuestro servidor.
     // ponytail: no revoca el token de Apple (requiere llave privada del servidor); agregar al publicar si Apple lo pide
     func deleteAccount(context: ModelContext) {
-        try? context.delete(model: Movement.self)
-        try? context.delete(model: Goal.self)
-        try? context.delete(model: FixedExpense.self)
+        // Uno por uno (no en lote) para que el borrado también se sincronice con iCloud
+        for m in (try? context.fetch(FetchDescriptor<Movement>())) ?? [] { context.delete(m) }
+        for g in (try? context.fetch(FetchDescriptor<Goal>())) ?? [] { context.delete(g) }
+        for f in (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? [] { context.delete(f) }
         try? context.save()
+        if let token = Self.sessionToken {
+            var req = URLRequest(url: URL(string: "https://getkuki.app/api/account")!)
+            req.httpMethod = "DELETE"
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            // ponytail: si no hay internet, el registro queda en el servidor; reintentar o borrar a mano desde el admin
+            Task.detached { _ = try? await URLSession.shared.data(for: req) }
+        }
+        CloudPrefs.keys.forEach { NSUbiquitousKeyValueStore.default.removeObject(forKey: $0) }
         Store.defaults.removePersistentDomain(forName: Store.group)
         Store.defaults.set(false, forKey: "onboarded")
         WidgetCenter.shared.reloadAllTimelines()

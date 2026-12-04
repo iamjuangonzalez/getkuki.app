@@ -35,6 +35,8 @@
   ],
   // Conteo de mensajes diarios del plan gratis
   "kv_namespaces": [{ "binding": "USAGE", "id": "d955cdda0bb6472ca82bc74e89ebdd6c" }],
+  // Cuentas (identidad y plan, con correo y nombre cifrados). Las finanzas no van aquí.
+  "d1_databases": [{ "binding": "DB", "database_name": "kuki-users", "database_id": "fb122ba1-e5de-4515-87eb-d1a2706b501b" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
-  // Secretos (no van aquí): OPENAI_API_KEY, APP_KEY y SESSION_SECRET con `wrangler secret put`
+  // Secretos (no van aquí): OPENAI_API_KEY, APP_KEY, SESSION_SECRET y USER_DATA_KEY con `wrangler secret put`
 }

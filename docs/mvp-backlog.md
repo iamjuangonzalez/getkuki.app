@@ -100,6 +100,43 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 - [x] **M-8.4** Medios de pago con tipo (efectivo, débito, crédito, billetera) y últimos 4 dígitos; los SMS y extractos los reconocen por "*1234".
 - [x] **M-8.5** Tarjeta de crédito conectada a su deuda: la compra suma a la deuda y cuenta como gasto; el pago de la tarjeta no resta de "Te quedan" (no se cuenta dos veces). Ver decisiones.
 
+### M-9 · Sincronizar con iCloud (2026-12-04)
+- [x] Movimientos, metas y gastos fijos van a CloudKit (base privada `iCloud.co.kuki.app`). Solo la app sincroniza; los widgets leen el mismo archivo sin sincronizar. Si falta el permiso de iCloud, la app sigue funcionando solo en el iPhone.
+- [x] Por iCloud llave-valor pasan los medios de pago, los días sin gastos, las categorías propias y ocultas, la moneda y la mascota. Los recordatorios y la apariencia son de cada teléfono.
+- [x] "Eliminar cuenta" borra uno por uno para que el borrado llegue también a iCloud.
+- [x] Los textos de la app y de la web (privacidad, soporte, landing) dicen "en tu iPhone y tu iCloud".
+- [x] Web publicada con los textos nuevos (2026-12-04).
+- [ ] Juan: antes del próximo TestFlight, crear el esquema en desarrollo y desplegarlo a producción. Sin este paso los builds de TestFlight no sincronizan, aunque tampoco fallan.
+  - Correr la app desde Xcode en un iPhone con iCloud y crear un movimiento, una meta y un gasto fijo.
+  - En CloudKit Console → `iCloud.co.kuki.app` → "Deploy Schema Changes" a Production.
+- [ ] Probar el cambio de celular: instalar en un segundo iPhone o en un simulador con la misma cuenta de iCloud y ver que llegan los datos.
+
+### M-10 · Páginas legales (2026-12-04)
+- [x] Términos de uso en `/terminos/` y `/en/terms/`. La licencia es la EULA estándar de Apple, se rige por la ley de Colombia y deja a salvo la Ley 1480.
+- [x] Privacidad reescrita:
+  - Un resumen "En corto".
+  - Qué se envía a OpenAI desde el chat y desde el lector de extractos.
+  - Una tabla de lo que guarda el servidor y por cuánto tiempo.
+  - Una tabla de proveedores, la transferencia internacional y los derechos de la Ley 1581 con sus plazos.
+- [x] Footers enlazan Términos. La app enlaza los términos en el login y en la tienda de PRO.
+- [x] Web publicada (2026-12-04).
+- [x] Responsable identificado con nombre y cédula en privacidad y términos.
+- [ ] Juan: que un abogado revise términos y privacidad antes del lanzamiento.
+- [ ] Juan: en App Store Connect, poner `https://getkuki.app/terminos/` como EULA personalizada o en la descripción.
+
+### M-11 · Cuentas en el servidor (2026-12-04)
+Se guarda solo la cuenta. Las finanzas siguen en el iPhone y el iCloud; pasarlas al servidor sería otra migración más grande, para Android, finanzas compartidas o el portal de renta.
+- [x] D1 `kuki-users` (binding `DB`), tabla `users`:
+  - `id` es el HMAC del id de Apple o Google.
+  - Correo y nombre se cifran con AES-GCM.
+  - Además: proveedor, plan, versión, fecha de registro y última visita.
+  - Las llaves salen de `USER_DATA_KEY` con HKDF (`server/src/users.ts`).
+- [x] Se crea o actualiza al iniciar sesión. `/api/ping` registra última visita, plan y versión (la app lo llama al abrirse, máximo cada 6 horas). `DELETE /api/account` borra el registro y la app lo llama al eliminar la cuenta.
+- [x] Prueba: `node --experimental-strip-types server/src/users.check.ts`.
+- [x] Privacidad actualizada en español e inglés.
+- [x] En producción (2026-12-04): tabla aplicada, `USER_DATA_KEY` creada y servidor publicado.
+- [ ] Admin dentro de Cloudflare, detrás de Cloudflare Access: lista de usuarios con correo y nombre descifrados, activos y PRO. Será la base del CMS del portal de renta.
+
 ## Métricas (decidido 2026-12-02: por ahora solo herramientas gratis)
 - [ ] App Store Connect: descargas, suscriptores PRO, ingresos. *Juan*
 - [ ] OpenAI: revisar gasto en platform.openai.com/usage y poner tope mensual en Billing → Limits. *Juan*
@@ -114,3 +151,10 @@ No se trabaja hasta cerrar la fase 1, salvo que se decida lo contrario en `decis
 - Favores financieros y créditos compartidos (KUKI-202).
 - "Listo para pedir crédito de vivienda" (KUKI-204).
 - App Android.
+- Declaración de renta con contadora (idea, 2026-12-03, sin definir). Servicio aparte, con pago adicional para iniciarlo. La app sería el portal para recoger los datos: extractos de todos los bancos y cuentas, más documentos. Tendría una sección dedicada al estado de la declaración. Una contadora la gestiona a mano desde un admin propio. El lector de extractos actual se mantiene y sería la base para recoger esos datos.
+- Push desde el servidor (2026-12-04, pronto; va antes o junto al portal de renta). Lo que falta:
+  - Llave .p8 de APNs en Apple Developer (la crea Juan) y guardada como `wrangler secret`.
+  - Permiso "Push Notifications" en la app.
+  - La app registra el token del teléfono en el Worker, ligado a la cuenta de Sign in with Apple.
+  - El Worker guarda los tokens por usuario (KV o D1) y tiene un endpoint que envía a través de APNs.
+  - Los avisos locales (racha, cobros, cuotas) se quedan en el teléfono.

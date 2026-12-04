@@ -27,6 +27,8 @@ targets:
       properties:
         KukiAppKey: $(KUKI_APP_KEY)
         GoogleClientID: $(GOOGLE_IOS_CLIENT_ID)
+        # CloudKit avisa en silencio cuando hay cambios de otro dispositivo
+        UIBackgroundModes: [remote-notification]
     entitlements:
       path: Kuki/Kuki.entitlements
       properties:
@@ -34,6 +36,11 @@ targets:
         # Iniciar sesión con Apple: descomentar cuando tengas la cuenta de Apple Developer (US$99).
         # Con la cuenta gratuita, este permiso hace fallar la firma.
         com.apple.developer.applesignin: [Default]
+        # iCloud: movimientos, metas y gastos fijos (CloudKit) y ajustes (llave-valor) pasan a un iPhone nuevo
+        com.apple.developer.icloud-container-identifiers: [iCloud.co.kuki.app]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.kuki.app

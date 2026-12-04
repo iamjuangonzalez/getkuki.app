@@ -58,7 +58,7 @@ struct OnboardingView: View {
             Text("Tu analista de bolsillo: anoto tus gastos, te ayudo a salir de deudas y te digo cómo vas.")
                 .font(.kuki(17, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
                 .padding(.top, 16).padding(.horizontal, 12)
-            Label("Tus datos se quedan en tu iPhone", systemImage: "iphone")
+            Label("Tus datos se quedan en tu iPhone y tu iCloud", systemImage: "iphone")
                 .font(.kuki(13, .semibold)).foregroundStyle(K.ink)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(K.card, in: .capsule).overlay(Capsule().stroke(K.line, lineWidth: 1.5))

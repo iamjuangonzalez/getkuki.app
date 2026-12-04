@@ -248,7 +248,7 @@ enum KukiTools {
         Hoy: \(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "es_CO"))))
         Moneda: \(Currency.current.rawValue)
         Kuki no usa presupuesto: lo que le queda es lo que entró este mes (\(m.income.money)) menos lo gastado. Gastado este mes: \(spent.money). Le quedan: \(m.left.money) para \(Stats.daysLeftInMonth()) días.
-        Racha: \(Stats.streak(all.map(\.date))) días.
+        Racha: \(Stats.streak(Store.streakDates(all))) días. Días sin gastos este mes: \(Store.noSpendDays().filter { Calendar.current.isDate($0, equalTo: .now, toGranularity: .month) }.count).
         Gastos por categoría este mes: \(byCategory.isEmpty ? "ninguno" : byCategory)
         Metas y deudas:
         \(goalsSummary(context, all))

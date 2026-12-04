@@ -12,7 +12,14 @@ enum Store {
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
             let url = dir.appending(path: "kuki.store")
             migrateLegacyStore(to: url)
-            if let c = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url)) {
+            // Solo la app sincroniza con iCloud; los widgets leen el mismo archivo sin sincronizar.
+            let isApp = !Bundle.main.bundlePath.hasSuffix(".appex")
+            if isApp, let c = try? ModelContainer(for: schema, configurations:
+                ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .private("iCloud.co.kuki.app"))) {
+                return c
+            }
+            // Sin iCloud (firma sin el permiso): funciona igual, solo en este iPhone.
+            if let c = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)) {
                 return c
             }
         }
@@ -68,8 +75,10 @@ enum Store {
 
     /// Avisar a widgets y recordatorio que los datos cambiaron.
     static func didChange(recordedToday: Bool? = nil) {
+        let logged = recordedToday ?? hasEntryToday()
+        if logged { setNoSpend(false) }      // si anotaste algo hoy, ya no fue un día sin gastos
         WidgetCenter.shared.reloadAllTimelines()
-        Reminder.reschedule(recordedToday: recordedToday ?? hasEntryToday())
+        Reminder.reschedule(recordedToday: logged || isNoSpend(), streak: Stats.streak(streakDates(allMovements())))
         let m = Stats.month(allMovements())
         Reminder.checkSpending(spent: m.spent, income: m.income)
         Reminder.scheduleCharges()
@@ -84,7 +93,34 @@ enum Store {
     /// Resumen para los widgets.
     static func summary() -> (left: Int, streak: Int) {
         let all = allMovements()
-        return (Stats.month(all).left, Stats.streak(all.map(\.date)))
+        return (Stats.month(all).left, Stats.streak(streakDates(all)))
+    }
+
+    // MARK: Días sin gastos ("Hoy no gasté"): cuentan para la racha sin anotar nada
+
+    static let noSpendKey = "noSpendDays"
+    /// Días marcados como "yyyy-MM-dd" separados por coma (texto plano para usarlo con @AppStorage).
+    static func noSpendDays(_ raw: String? = nil) -> [Date] {
+        (raw ?? defaults.string(forKey: noSpendKey) ?? "").split(separator: ",").compactMap { key in
+            let p = key.split(separator: "-").compactMap { Int($0) }
+            return p.count == 3 ? Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) : nil
+        }
+    }
+    static func dayKey(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    static func isNoSpend(_ day: Date = .now) -> Bool {
+        (defaults.string(forKey: noSpendKey) ?? "").split(separator: ",").contains { $0 == dayKey(day) }
+    }
+    static func setNoSpend(_ on: Bool, day: Date = .now) {
+        var keys = (defaults.string(forKey: noSpendKey) ?? "").split(separator: ",").map(String.init).filter { $0 != dayKey(day) }
+        if on { keys.append(dayKey(day)) }
+        defaults.set(keys.joined(separator: ","), forKey: noSpendKey)
+    }
+    /// Días que cuentan para la racha: los que tienen movimientos y los marcados sin gastos.
+    static func streakDates(_ movements: [Movement], raw: String? = nil) -> [Date] {
+        movements.map(\.date) + noSpendDays(raw)
     }
 
     /// Busca un movimiento por su uid en un contexto nuevo (para intents que corren fuera de la app).

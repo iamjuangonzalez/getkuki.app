@@ -6,6 +6,13 @@ import SwiftData
 
 @main
 struct KukiApp: App {
+    init() {
+        #if DEBUG
+        if Demo.on { return }       // los datos de demo no suben a iCloud
+        #endif
+        CloudPrefs.start()
+    }
+
     var body: some Scene {
         WindowGroup { AppGate() }
             .modelContainer(container)
@@ -181,7 +188,7 @@ struct RootView: View {
                 Store.defaults.set(false, forKey: "openAdd")
                 adding = AddPrefill()
             }
-            if now == .active { Task { await Pro.refresh() } }
+            if now == .active { Task { await Pro.refresh(); await Auth.ping() } }
             if now == .background { Store.didChange() }
         }
     }
@@ -253,7 +260,7 @@ struct RootView: View {
     /// Opciones con la cara de Kuki, encima del +, entrando en cascada.
     private var quickOptions: some View {
         let options: [(title: String, hint: String, icon: String?, color: Color, action: () -> Void)] = [
-            ("Subir extracto", "Kuki lee tu tarjeta o cuenta", "doc.richtext.fill", K.coral.opacity(0.55), { showStatementPicker = true }),
+            // ponytail: "Subir extracto" salió del + (2026-12-03); el lector sigue aquí para el portal de renta (ver mvp-backlog fase 2)
             ("Foto del recibo", "Kuki lee el total por ti", "doc.text.viewfinder", K.yellow, {
                 showScanner = VNDocumentCameraViewController.isSupported
                 showPhotos = !showScanner

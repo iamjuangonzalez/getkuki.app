@@ -50,6 +50,18 @@ export async function createSession(env: Env, user: SessionUser): Promise<string
     .sign(secret(env));
 }
 
+/** La sesión completa (id, correo y nombre) si es válida, o null. */
+export async function readSessionUser(env: Env, token: string): Promise<SessionUser | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret(env), { issuer: "getkuki.app", algorithms: ["HS256"] });
+    if (!payload.sub) return null;
+    const str = (v: unknown) => (typeof v === "string" ? v : null);
+    return { id: payload.sub, email: str(payload.email), name: str(payload.name) };
+  } catch {
+    return null;
+  }
+}
+
 /** Devuelve el id del usuario si la sesión es válida, o null. */
 export async function readSession(env: Env, token: string): Promise<string | null> {
   try {

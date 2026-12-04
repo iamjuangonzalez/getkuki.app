@@ -16,7 +16,7 @@ struct LoginView: View {
                 .padding(.bottom, 36)
             Text("Entra a").font(.kuki(30, .heavy)).foregroundStyle(K.ink)
             Highlight(text: "Kuki").font(.kuki(42, .black)).foregroundStyle(K.inkDeep)
-            Text("Tu cuenta identifica a Kuki ✨ y tu plan PRO.\nTus movimientos siguen viviendo en tu iPhone.")
+            Text("Tu cuenta identifica a Kuki ✨ y tu plan PRO.\nTus movimientos viven en tu iPhone y tu iCloud.")
                 .font(.kuki(15, .medium))
                 .foregroundStyle(K.muted)
                 .multilineTextAlignment(.center)
@@ -62,7 +62,7 @@ struct LoginView: View {
                     .padding(.top, 12)
             }
 
-            Text("Al continuar aceptas nuestra [política de privacidad](https://getkuki.app/privacidad/).")
+            Text("Al continuar aceptas los [términos de uso](https://getkuki.app/terminos/) y la [política de privacidad](https://getkuki.app/privacidad/).")
                 .font(.kuki(12, .medium))
                 .foregroundStyle(K.muted)
                 .tint(K.ink)
