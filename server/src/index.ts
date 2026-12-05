@@ -1,12 +1,14 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { createSession, readSession, readSessionUser, verifyProviderToken } from "./auth";
 import { appleRefreshToken, revokeApple } from "./apple";
 import { isProTransaction } from "./pro";
-import { bumpUsage, deleteUser, refundUsage, saveAppleToken, touchUser, upsertUser } from "./users";
+import {
+  bumpUsage, deleteUser, loadBackup, MAX_BACKUP_BYTES, refundUsage, saveAppleToken, saveBackup, touchUser, upsertUser, userStatus,
+} from "./users";
 
 /**
- * API de Kuki. Intermediario hacia OpenAI: no guarda conversaciones ni finanzas. Todo pide sesión de Kuki.
- * Guarda solo la cuenta (identidad cifrada, plan y fechas) en D1; ver users.ts.
+ * API de Kuki. Intermediario hacia OpenAI: no guarda conversaciones. Todo pide sesión de Kuki.
+ * Guarda la cuenta (identidad cifrada, plan y fechas) y una copia cifrada de los datos para restaurar en D1; ver users.ts.
  * La app ejecuta las herramientas (anotar gasto, consultar, simular deudas) en el iPhone.
  */
 const app = new Hono<{ Bindings: Env }>();
@@ -105,6 +107,7 @@ app.post("/api/auth", async (c) => {
 
   try {
     const user = await verifyProviderToken(c.env, body.provider, body.idToken);
+    if ((await userStatus(c.env, user.id)).banned) return c.json({ error: "banned" }, 403);
     if (!user.name && typeof body.name === "string") user.name = body.name.slice(0, 80) || null;
     const appVersion = c.req.header("X-App-Version");
     const code = body.provider === "apple" && typeof body.authorizationCode === "string" && body.authorizationCode.length < 2_000
@@ -131,16 +134,59 @@ async function sessionUser(c: { req: { header: (n: string) => string | undefined
   return bearer ? await readSession(c.env, bearer) : null;
 }
 
-// La app avisa al abrirse (máximo cada pocas horas): última visita, plan y versión.
-app.post("/api/ping", async (c) => {
+/** Sesión válida y cuenta no suspendida; si no, la respuesta de error lista para devolver. */
+async function account(c: Context<{ Bindings: Env }>) {
   const bearer = c.req.header("Authorization")?.replace(/^Bearer /, "");
   const user = bearer ? await readSessionUser(c.env, bearer) : null;
-  if (!user) return c.json({ error: "unauthorized" }, 401);
-  if (!(await c.env.AUTH_LIMIT.limit({ key: `ping:${user.id}` })).success) return c.json({ error: "rate_limited" }, 429);
+  if (!user) return { error: c.json({ error: "unauthorized" }, 401) } as const;
+  const status = await userStatus(c.env, user.id);
+  if (status.banned) return { error: c.json({ error: "banned" }, 403) } as const;
+  return { user, planOverride: status.planOverride };
+}
+
+/** PRO: lo que se puso desde el administrador gana; si no, la compra verificada con la firma de Apple. */
+async function isPro(c: Context<{ Bindings: Env }>, planOverride: string | null) {
+  if (planOverride) return planOverride === "pro";
   const jws = c.req.header("X-Kuki-Pro");
-  const pro = jws ? await isProTransaction(c.env, jws) : false;
-  await touchUser(c.env, user, pro, c.req.header("X-App-Version"));
-  return c.json({ ok: true });
+  return jws ? await isProTransaction(c.env, jws) : false;
+}
+
+// La app avisa al abrirse (máximo cada pocas horas): última visita, plan y versión.
+app.post("/api/ping", async (c) => {
+  const a = await account(c);
+  if ("error" in a) return a.error;
+  if (!(await c.env.AUTH_LIMIT.limit({ key: `ping:${a.user.id}` })).success) return c.json({ error: "rate_limited" }, 429);
+  const jws = c.req.header("X-Kuki-Pro");
+  await touchUser(c.env, a.user, jws ? await isProTransaction(c.env, jws) : false, c.req.header("X-App-Version"));
+  return c.json({ ok: true, plan: (await isPro(c, a.planOverride)) ? "pro" : "free", override: a.planOverride });
+});
+
+// Copia de los datos de la app (solo para restaurar en otro equipo). La app manda el JSON completo cada vez.
+app.put("/api/backup", async (c) => {
+  const a = await account(c);
+  if ("error" in a) return a.error;
+  if (!(await c.env.AUTH_LIMIT.limit({ key: `backup:${a.user.id}` })).success) return c.json({ error: "rate_limited" }, 429);
+  const json = new Uint8Array(await c.req.arrayBuffer());
+  if (json.length > 20_000_000) return c.json({ error: "too_large" }, 413);
+  let items = 0;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(json)) as Record<string, unknown>;
+    items = ["movements", "goals", "fixed"].reduce((n, k) => n + (Array.isArray(parsed[k]) ? (parsed[k] as unknown[]).length : 0), 0);
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const at = await saveBackup(c.env, a.user.id, json, items);
+  if (at === null) return c.json({ error: "too_large", max: MAX_BACKUP_BYTES }, 413);
+  return c.json({ updated_at: at });
+});
+
+app.get("/api/backup", async (c) => {
+  const a = await account(c);
+  if ("error" in a) return a.error;
+  if (!(await c.env.AUTH_LIMIT.limit({ key: `backup:${a.user.id}` })).success) return c.json({ error: "rate_limited" }, 429);
+  const b = await loadBackup(c.env, a.user.id);
+  if (!b) return c.json({ error: "not_found" }, 404);
+  return new Response(b.json, { headers: { "Content-Type": "application/json", "X-Updated-At": String(b.updatedAt) } });
 });
 
 // Eliminar cuenta: revoca el acceso a Apple y borra el registro (la app borra el iPhone y el iCloud).
@@ -156,8 +202,9 @@ app.delete("/api/account", async (c) => {
 
 app.post("/api/chat", async (c) => {
   // 1. Solo con sesión de Kuki (Apple o Google)
-  const userId = await sessionUser(c);
-  if (!userId) return c.json({ error: "unauthorized" }, 401);
+  const a = await account(c);
+  if ("error" in a) return a.error;
+  const userId = a.user.id;
 
   // 2. Límites por minuto: por usuario y por IP (varias cuentas desde el mismo lugar)
   const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
@@ -167,8 +214,7 @@ app.post("/api/chat", async (c) => {
 
   // 3. Plan gratis: N mensajes al día. PRO (compra verificada con la firma de Apple): sin límite.
   // Se suma antes de llamar a la IA (D1, atómico): pedir en paralelo no se salta el límite.
-  const proJws = c.req.header("X-Kuki-Pro");
-  const pro = proJws ? await isProTransaction(c.env, proJws) : false;
+  const pro = await isPro(c, a.planOverride);
   const limit = Number(c.env.FREE_DAILY_MESSAGES) || 15;
   const usageKey = `chat:${userId}:${new Date().toISOString().slice(0, 10)}`;
   const used = pro ? 0 : await bumpUsage(c.env, usageKey, 60 * 60 * 48);
@@ -335,16 +381,16 @@ function merge(parts: Statement[]): Statement {
 }
 
 app.post("/api/statement", async (c) => {
-  const userId = await sessionUser(c);
-  if (!userId) return c.json({ error: "unauthorized" }, 401);
+  const a = await account(c);
+  if ("error" in a) return a.error;
+  const userId = a.user.id;
   const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
   if (!(await c.env.STATEMENT_LIMIT.limit({ key: userId })).success || !(await c.env.IP_LIMIT.limit({ key: ip })).success) {
     return c.json({ error: "rate_limited" }, 429);
   }
 
   // Plan gratis: N extractos al mes (FREE_MONTHLY_STATEMENTS, 1 al lanzar). PRO: sin límite.
-  const proJws = c.req.header("X-Kuki-Pro");
-  const pro = proJws ? await isProTransaction(c.env, proJws) : false;
+  const pro = await isPro(c, a.planOverride);
   const usageKey = `statements:${userId}:${new Date().toISOString().slice(0, 7)}`;
   const statementLimit = Number(c.env.FREE_MONTHLY_STATEMENTS) || 1;
   const used = pro ? 0 : await bumpUsage(c.env, usageKey, 60 * 60 * 24 * 40);

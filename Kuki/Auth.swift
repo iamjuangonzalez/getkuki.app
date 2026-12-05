@@ -17,6 +17,8 @@ final class Auth {
 
     private(set) var user: User?
     var signedIn: Bool { user != nil }
+    /// Entró sin cuenta: todo funciona en el iPhone y el iCloud, pero sin Kuki ✨, extractos, PRO ni copia en la nube.
+    var isGuest: Bool { user?.provider == "guest" || user?.provider == "dev" }
 
     /// Token para llamar a la API (el chat lo lee desde aquí).
     nonisolated static var sessionToken: String? { Keychain.get("session") }
@@ -44,12 +46,20 @@ final class Auth {
         save(token: token, user: user)
     }
 
-    #if DEBUG
-    /// Solo en builds de desarrollo: entrar sin cuenta mientras Apple/Google no estén configurados.
-    func devSignIn() { save(token: nil, user: User(id: "dev:local", email: nil, name: "Modo desarrollo")) }
-    #endif
+    /// Entrar sin cuenta. Más adelante puede crearla desde Ajustes y sus datos se suben a la copia.
+    func continueAsGuest() { save(token: nil, user: User(id: "guest:local", email: nil, name: nil)) }
+
+    static let suspendedNotice = "accountSuspended"
+
+    /// El servidor dice que la cuenta está suspendida (desde el administrador): se cierra la sesión y el login lo explica.
+    /// Los datos se quedan en el iPhone.
+    nonisolated static func accountSuspended() {
+        Store.defaults.set(true, forKey: suspendedNotice)
+        Task { @MainActor in NotificationCenter.default.post(name: .kukiSuspended, object: nil) }
+    }
 
     func signOut() {
+        Store.defaults.removeObject(forKey: CloudBackup.hashKey)   // otra cuenta en este iPhone debe recibir su copia
         Keychain.set(nil, for: "session")
         Keychain.set(nil, for: "user")
         user = nil
@@ -80,8 +90,16 @@ final class Auth {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue(appVersion, forHTTPHeaderField: "X-App-Version")
         if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
-        if let (_, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 {
-            Store.defaults.set(Date.now.timeIntervalSince1970, forKey: "lastPing")
+        guard let (data, r) = try? await URLSession.shared.data(for: req), let status = (r as? HTTPURLResponse)?.statusCode else { return }
+        if status == 403 { accountSuspended(); return }
+        guard status == 200 else { return }
+        Store.defaults.set(Date.now.timeIntervalSince1970, forKey: "lastPing")
+        // Plan puesto a mano desde el administrador ('pro', 'free' o nada = lo que diga App Store)
+        struct Reply: Decodable { let override: String? }
+        let override = (try? JSONDecoder().decode(Reply.self, from: data))?.override
+        if override != Store.defaults.string(forKey: Pro.overrideKey) {
+            Store.defaults.set(override, forKey: Pro.overrideKey)
+            await Pro.refresh()
         }
     }
 
@@ -112,6 +130,10 @@ final class Auth {
     }
 }
 
+extension Notification.Name {
+    static let kukiSuspended = Notification.Name("kukiSuspended")
+}
+
 enum AuthError: LocalizedError {
     case server(String)
     case cancelled
@@ -124,6 +146,7 @@ enum AuthError: LocalizedError {
             "El inicio con Google aún no está configurado. Revisa los pasos de configuración."
         case .server("email_not_verified"): "Tu correo de Google no está verificado."
         case .server("rate_limited"): "Demasiados intentos. Espera un minuto 🐷"
+        case .server("banned"): "Tu cuenta está suspendida. Escríbenos a soporte@getkuki.app."
         case .server: "No pudimos verificar tu cuenta. Intenta de nuevo."
         case .cancelled: nil
         case .noToken: "No recibimos respuesta del proveedor. Intenta de nuevo."

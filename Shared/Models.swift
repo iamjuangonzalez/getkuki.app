@@ -246,9 +246,15 @@ enum Pro {
         if isActive(t) { Store.defaults.set(true, forKey: "isPro") }
     }
 
+    /// Plan puesto a mano desde el administrador: "pro", "free" o nil (= lo que diga App Store). Lo trae el ping.
+    static let overrideKey = "planOverride"
+
     /// Actualiza isPro en el App Group (lo leen la app, el chat y los widgets).
     static func refresh() async {
-        Store.defaults.set(await signedTransaction() != nil, forKey: "isPro")
+        let override = Store.defaults.string(forKey: overrideKey)
+        let bought = override == nil ? await signedTransaction() != nil : false
+        let pro = override == "pro" || bought
+        Store.defaults.set(pro, forKey: "isPro")
     }
 
     /// Escucha renovaciones, cancelaciones y compras hechas fuera de la app mientras está abierta.

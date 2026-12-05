@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "kuki-admin", "runtimeExecutable": "pnpm", "runtimeArgs": ["--dir", "../kuki-admin", "dev"], "port": 3200 }
+  ]
+}

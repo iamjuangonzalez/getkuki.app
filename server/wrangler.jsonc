@@ -36,8 +36,9 @@
     // 30 llamadas a la IA por minuto por IP (varias cuentas desde el mismo lugar)
     { "name": "IP_LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }
   ],
-  // Cuentas (identidad y plan, con correo y nombre cifrados) y contadores del plan gratis. Las finanzas no van aquí.
-  "d1_databases": [{ "binding": "DB", "database_name": "kuki-users", "database_id": "fb122ba1-e5de-4515-87eb-d1a2706b501b" }],
+  // La base de Kuki: cuentas (correo y nombre cifrados), copia cifrada de los datos, contadores del plan gratis y,
+  // con prefijo admin_*, el equipo del administrador (repo kuki-admin, admin.getkuki.app). Las finanzas en claro no van aquí.
+  "d1_databases": [{ "binding": "DB", "database_name": "kuki", "database_id": "b3a0e246-43f8-4c9f-8957-01d923606643" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
   // Secretos (no van aquí): OPENAI_API_KEY, SESSION_SECRET, USER_DATA_KEY, APPLE_TEAM_ID, APPLE_KEY_ID
   // y APPLE_PRIVATE_KEY con `wrangler secret put`

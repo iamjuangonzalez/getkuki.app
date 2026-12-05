@@ -5,6 +5,8 @@ struct ChatView: View {
     /// Viene del botón + ("Escribirle a Kuki"): abre el teclado al entrar.
     @Binding var startTyping: Bool
     @Environment(\.modelContext) private var context
+    @Environment(Auth.self) private var auth
+    @State private var showLogin = false
     @State private var chat = KukiChat()
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -42,6 +44,7 @@ struct ChatView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
         }
         .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: Binding(get: { showLogin && auth.isGuest }, set: { showLogin = $0 })) { LoginView(allowGuest: false) }
         .sheet(isPresented: $askConsent) {
             AIConsentView {
                 aiConsent = true
@@ -113,6 +116,17 @@ struct ChatView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            if auth.isGuest {
+                Button { showLogin = true } label: {
+                    Label("Crea tu cuenta para hablar con Kuki ✨", systemImage: "person.crop.circle.badge.plus")
+                        .font(.kuki(15))
+                        .foregroundStyle(K.inkDeep)
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                        .background(K.yellow, in: .rect(cornerRadius: 18))
+                }
+                .buttonStyle(.plain)
             }
             Text("Kuki es una IA: envía tu pregunta y un resumen de tu mes a OpenAI para responder. No guardamos tus conversaciones.")
                 .font(.kuki(12, .medium))
@@ -212,6 +226,8 @@ struct ChatView: View {
 
     private func submit(_ text: String) {
         guard !chat.busy, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        // Kuki ✨ usa nuestro servidor: sin cuenta, primero crearla
+        guard !auth.isGuest else { showLogin = true; return }
         // Antes de que algo salga del iPhone, la persona acepta compartirlo con la IA (guía 5.1.2(i))
         guard aiConsent else { pending = text; askConsent = true; return }
         draft = ""

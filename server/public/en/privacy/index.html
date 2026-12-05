@@ -23,78 +23,81 @@
     <main class="doc">
       <h1>Privacy <span class="hl">policy</span></h1>
       <p class="date">Last updated: December 4, 2026</p>
-
       <div class="short">
-        <p><strong>In short</strong></p>
-        <ul>
-          <li>Your transactions, goals, debts and fixed expenses live on your iPhone and in your private iCloud. Our server only holds your account (encrypted email and name, plan and dates), never your finances.</li>
-          <li>If you don't use Kuki ✨ or the statement reader, no transaction leaves your iPhone to us.</li>
-          <li>We don't sell your data, we don't use it for advertising, and there are no trackers in the app.</li>
-          <li>You can erase everything, on your iPhone and in your iCloud, with “Delete account” in More → Settings.</li>
-        </ul>
+      <p><strong>In short</strong></p>
+      <ul>
+      <li>Your transactions, goals, debts and fixed expenses live on your iPhone and in your private iCloud.</li>
+      <li>If you have an account, we also keep an encrypted copy of that data so you can recover it on another phone. We don&#x27;t read it or use it for anything else.</li>
+      <li>You can use Kuki without an account: then none of your finances reach us.</li>
+      <li>We don&#x27;t sell your data, we don&#x27;t use it for advertising, and there are no trackers in the app.</li>
+      <li>You can erase everything, on your iPhone, your iCloud and our server, with “Delete account” in More → Settings.</li>
+      </ul>
       </div>
-
       <h2>Who is responsible</h2>
       <p>The controller of the data described here is Juan José González Dulcey, Colombian ID (cédula) 1116501723, creator of Kuki, in Colombia. For any question or request write to <a href="mailto:soporte@getkuki.app">soporte@getkuki.app</a>.</p>
-
       <h2>Where your data lives</h2>
       <p>Your transactions, goals, debts, fixed expenses, payment methods (name, type and only the last 4 digits of a card) and preferences are stored on your device and synced to your private iCloud account (Apple CloudKit), so you keep them when you change iPhones. Apple keeps that copy in your iCloud and Kuki cannot see it. If you turn off iCloud for Kuki in iOS Settings, the data stays only on your iPhone.</p>
-
+      <p>If you signed in with an account, the app also sends our server a copy of that same data whenever it changes, so that when you sign in on another phone (even with a different Apple ID) you get it back. Our server compresses it and encrypts it with a key specific to your account before storing it. We don&#x27;t read it, analyze it, use it for advertising or share it; our account admin has no way to see it. It is deleted when you delete your account.</p>
       <h2>Your account</h2>
-      <p>You sign in to Kuki with Apple or Google. We receive your account identifier and, if the provider shares them, your name and email. With that we create a signed session stored on your iPhone and an account record on our server (see “What our server keeps”). You can sign out or delete your account at any time from More → Settings: deleting it removes your session, transactions and settings from the device, from your iCloud and from our server. <a href="/en/support/#delete-account">How to delete your account</a>.</p>
-
+      <p>You can use Kuki without an account: everything that lives on your iPhone and iCloud works, without Kuki ✨, the statement reader, PRO or the copy on our server. If you want those, you sign in with Apple or Google. We receive your account identifier and, if the provider shares them, your name and email. With that we create a signed session stored on your iPhone and an account record on our server (see “What our server keeps”). You can sign out or delete your account at any time from More → Settings: deleting it removes your session, transactions and settings from the device, from your iCloud and from our server (including the copy). <a href="/en/support/#delete-account">How to delete your account</a>.</p>
       <h2>Logging expenses</h2>
       <ul>
-        <li><strong>Apple Pay and bank text automations (Shortcuts app):</strong> the amount, merchant and message text are processed on your iPhone. They do not leave your device.</li>
-        <li><strong>Receipt photo:</strong> the total is read on your iPhone. The photo is not stored or sent.</li>
-        <li><strong>Voice input:</strong> uses Apple speech recognition, which may process audio on your iPhone or on Apple servers. Kuki does not keep the audio.</li>
+      <li><strong>Apple Pay and bank text automations (Shortcuts app):</strong> the amount, merchant and message text are processed on your iPhone. They do not leave your device.</li>
+      <li><strong>Receipt photo:</strong> the total is read on your iPhone. The photo is not stored or sent.</li>
+      <li><strong>Voice input:</strong> uses Apple speech recognition, which may process audio on your iPhone or on Apple servers. Kuki does not keep the audio.</li>
       </ul>
-
       <h2>Kuki ✨ (chat)</h2>
       <p>Before your first message, the app asks for your permission to share data. When you chat, we send our server your message and a summary of your finances so the answer makes sense: month totals, spending by category, your goals and debts (name, balance, installment and rate), your fixed expenses, your indicators and your latest transactions (title, amount, category and date). Our server forwards it to OpenAI to generate the answer and does not store the conversation. OpenAI handles this data under its API policy, which says it does not use it to train its models.</p>
       <p>Answers are generated by artificial intelligence, may contain mistakes and are not professional financial advice.</p>
-
       <h2>Statement reader</h2>
       <p>When you upload a bank statement PDF, your iPhone reads it and, before sending anything, removes your name, address, account and card numbers (keeping only the last 4 digits), emails and phone numbers. That text without personal data goes to our server and then to OpenAI, which organizes it into transactions and debt details. Our server does not store the text or the result. You review what was read before anything is saved. The PDF never leaves your iPhone.</p>
-
       <h2>What our server keeps</h2>
       <table>
-        <tr><th>Data</th><th>Purpose</th><th>How long</th></tr>
-        <tr><td>Your account: email and name (encrypted), whether you signed in with Apple or Google, plan (free or PRO), app version, sign-up date and last visit. Your Apple or Google identifier is stored transformed (not in plain text).</td><td>Know who uses Kuki, give you support and contact you about your account</td><td>Until you delete your account</td></tr>
-        <tr><td>Daily message counter, tied to your account identifier or an anonymous device identifier</td><td>Apply the free plan limit</td><td>48 hours</td></tr>
-        <tr><td>Monthly statement counter, with the same identifier</td><td>Apply the free plan limit</td><td>40 days</td></tr>
-        <tr><td>Requests per minute</td><td>Prevent abuse</td><td>A few minutes</td></tr>
-        <tr><td>Technical error logs (without the content of your messages or transactions)</td><td>Fix problems</td><td>As kept by Cloudflare, usually a few days</td></tr>
+      <tr>
+      <th>Data</th><th>Purpose</th><th>How long</th></tr>
+      <tr>
+      <td>Your account: email and name (encrypted), whether you signed in with Apple or Google, plan (free or PRO), app version, sign-up date and last visit. Your Apple or Google identifier is stored transformed (not in plain text).</td><td>Know who uses Kuki, give you support and contact you about your account</td><td>Until you delete your account</td></tr>
+      <tr>
+      <td>Copy of your data (transactions, goals, debts, fixed expenses, payment methods with only the last 4 digits, and preferences), compressed and encrypted</td><td>So you recover your data when you sign in on another phone</td><td>Replaced on every change; deleted when you delete your account</td></tr>
+      <tr>
+      <td>Whether your account was suspended or given PRO manually</td><td>Managing accounts (for example, stopping abuse)</td><td>Until you delete your account</td></tr>
+      <tr>
+      <td>Daily message counter, tied to your account identifier or an anonymous device identifier</td><td>Apply the free plan limit</td><td>48 hours</td></tr>
+      <tr>
+      <td>Monthly statement counter, with the same identifier</td><td>Apply the free plan limit</td><td>40 days</td></tr>
+      <tr>
+      <td>Requests per minute</td><td>Prevent abuse</td><td>A few minutes</td></tr>
+      <tr>
+      <td>Technical error logs (without the content of your messages or transactions)</td><td>Fix problems</td><td>As kept by Cloudflare, usually a few days</td></tr>
       </table>
-      <p>Email and name are encrypted with a key only Kuki holds, and are decrypted only to give you support. We do not store conversations, statements or transactions.</p>
-
+      <p>Email and name are encrypted with a key only Kuki holds, and are decrypted only to give you support. The copy of your data is encrypted with a separate key specific to your account and is decrypted only to return it to you. We do not store conversations or statements.</p>
       <h2>Providers</h2>
       <table>
-        <tr><th>Provider</th><th>Purpose</th></tr>
-        <tr><td>Apple</td><td>iCloud (copy of your data), Sign in with Apple, Kuki PRO payments, speech recognition and notifications</td></tr>
-        <tr><td>Google</td><td>Sign in with Google</td></tr>
-        <tr><td>Cloudflare (United States)</td><td>Hosts our server, the account records and this website</td></tr>
-        <tr><td>OpenAI (United States)</td><td>Generates Kuki ✨ answers and reads statements</td></tr>
+      <tr>
+      <th>Provider</th><th>Purpose</th></tr>
+      <tr>
+      <td>Apple</td><td>iCloud (copy of your data), Sign in with Apple, Kuki PRO payments, speech recognition and notifications</td></tr>
+      <tr>
+      <td>Google</td><td>Sign in with Google</td></tr>
+      <tr>
+      <td>Cloudflare (United States)</td><td>Hosts our server, the account records, the encrypted copy of your data and this website</td></tr>
+      <tr>
+      <td>OpenAI (United States)</td><td>Generates Kuki ✨ answers and reads statements</td></tr>
       </table>
       <p>Some of these providers process data outside Colombia, mainly in the United States. By using Kuki ✨ or the statement reader you authorize that transfer, made with providers that offer data protection safeguards.</p>
-
       <h2>Notifications</h2>
       <p>Reminders, charge and installment alerts, and spending alerts are generated and scheduled on your iPhone.</p>
-
       <h2>Analytics and website</h2>
       <p>The app has no third-party analytics or advertising trackers. If you choose to share data with developers in your iPhone settings, Apple shows us aggregated, anonymous statistics (for example installs and crashes). This website uses no cookies; fonts are loaded from Google Fonts.</p>
-
       <h2>Kuki PRO</h2>
-      <p>Payments are processed by Apple. Kuki does not receive or store your card details; it only checks Apple's signature to confirm your subscription is active.</p>
-
+      <p>Payments are processed by Apple. Kuki does not receive or store your card details; it only checks Apple&#x27;s signature to confirm your subscription is active.</p>
       <h2>Children</h2>
       <p>Kuki is not directed to children under 13.</p>
-
       <h2>Your rights</h2>
       <p>Under Colombian Law 1581 of 2012, you may access, update, correct and request deletion of your data, revoke your authorization and file complaints with the Superintendence of Industry and Commerce (SIC). Since your data lives on your iPhone and in your iCloud, you can view, change and erase it yourself in the app. For anything else write to <a href="mailto:soporte@getkuki.app">soporte@getkuki.app</a>: we answer queries within 10 business days and claims within 15 business days.</p>
-
       <h2>Changes</h2>
       <p>If we change this policy, we will update the date above and let you know in the app when the change is significant. See also the <a href="/en/terms/">terms of use</a>.</p>
+      
     </main>
     <footer>
       <span>© 2026 Kuki · Made in Colombia 🇨🇴</span>

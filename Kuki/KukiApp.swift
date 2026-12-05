@@ -31,6 +31,7 @@ struct AppGate: View {
     @State private var auth = Auth()
     @AppStorage("onboarded", store: Store.defaults) private var onboarded = false
     @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
+    @State private var restoring = false
 
     var body: some View {
         Group {
@@ -38,6 +39,8 @@ struct AppGate: View {
                 OnboardingView { onboarded = true }
             } else if !auth.signedIn {
                 LoginView()
+            } else if restoring {
+                RestoreView(name: auth.user?.firstName) { restoring = false }
             } else {
                 RootView()
             }
@@ -45,14 +48,21 @@ struct AppGate: View {
         .transition(.opacity)
         .animation(.snappy, value: onboarded)
         .animation(.snappy, value: auth.signedIn)
+        .animation(.snappy, value: restoring)
         .environment(auth)
         .task {
             #if DEBUG
-            if Demo.on { auth.devSignIn(); return }
+            if Demo.on { auth.continueAsGuest(); return }
             #endif
             await Pro.refresh()
         }
         .task { await Pro.listen() }
+        // Recién entró con cuenta (también si venía sin cuenta): RestoreView trae su copia y sube lo de este iPhone
+        .onChange(of: auth.user?.id) { _, id in
+            guard let id, !auth.isGuest, !id.isEmpty else { return }
+            restoring = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kukiSuspended)) { _ in auth.signOut() }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
     }
 }
@@ -188,8 +198,8 @@ struct RootView: View {
                 Store.defaults.set(false, forKey: "openAdd")
                 adding = AddPrefill()
             }
-            if now == .active { Task { await Pro.refresh(); await Auth.retryPendingDelete(); await Auth.ping() } }
-            if now == .background { Store.didChange() }
+            if now == .active { Task { await Pro.refresh(); await Auth.retryPendingDelete(); await Auth.ping(); await CloudBackup.sync() } }
+            if now == .background { Store.didChange(); Task { await CloudBackup.upload() } }
         }
     }
 

@@ -126,7 +126,7 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 
 ### M-11 · Cuentas en el servidor (2026-12-04)
 Se guarda solo la cuenta. Las finanzas siguen en el iPhone y el iCloud; pasarlas al servidor sería otra migración más grande, para Android, finanzas compartidas o el portal de renta.
-- [x] D1 `kuki-users` (binding `DB`), tabla `users`:
+- [x] D1 `kuki` (binding `DB`; antes `kuki-users`), tabla `users`:
   - `id` es el HMAC del id de Apple o Google.
   - Correo y nombre se cifran con AES-GCM.
   - Además: proveedor, plan, versión, fecha de registro y última visita.
@@ -164,11 +164,35 @@ Se guarda solo la cuenta. Las finanzas siguen en el iPhone y el iCloud; pasarlas
   - Revisión del abogado.
   - Admin de cuentas.
 
+### M-13 · Copia en la nube, sin cuenta y administrador (2026-12-04)
+- [x] Copia cifrada por cuenta en D1:
+  - `PUT/GET /api/backup`, tabla `backups` (migración `0003`).
+  - JSON comprimido y cifrado con llave propia (`kuki-backup-aes`) atada al id de la cuenta.
+  - La app sube al cambiar (huella SHA-256) y al pasar a segundo plano.
+  - Al iniciar sesión o al abrir vacío, suma lo que falte por uid y limpia repetidos (`Kuki/CloudBackup.swift`).
+- [x] Sin cuenta ("Continuar sin cuenta"):
+  - Todo local más iCloud.
+  - Kuki ✨ y PRO piden crear cuenta.
+  - En Ajustes: "Crear cuenta" y nota de dónde están los datos.
+- [x] Administrador en su propio repo (`kuki-admin`, Worker en `admin.getkuki.app`), con la misma base que bison (TanStack Start, Hono, Better Auth, Drizzle, shadcn):
+  - Una sola base D1 (`kuki`): las tablas del admin llevan el prefijo `admin_*` y tienen su propia tabla de migraciones.
+  - Equipo propio con invitación (enlace de un solo uso, 48 h) y roles owner, admin y soporte.
+  - Resumen, Cuentas (correo descifrado, filtros en la URL, panel lateral) y Actividad.
+  - Suspender, plan a mano y eliminar (revoca Apple). Permisos validados también en la API. No puede ver la copia.
+  - La web (getkuki.app) y la API de la app siguen en `server/`.
+- [x] Cuenta suspendida: 403 en auth, ping, chat, extractos y copia → la app cierra sesión y lo explica. Eliminar cuenta sigue funcionando.
+- [x] Privacidad (ES/EN), notas para el revisor y pruebas (`users.check.ts`, `CloudBackupTests`).
+- [ ] Juan: migración `0003` remota, deploy de `server/` (quita el admin viejo), secretos y deploy de `kuki-admin`, crear el owner con `/api/setup`, borrar la base `kuki-admin` que ya no se usa.
+- [ ] Después:
+  - Cambios por registro (borrados entre equipos con distinto Apple ID).
+  - Índice HMAC del correo para buscar pasando ~10 mil cuentas.
+  - Rol para la contadora (agregarlo en `kuki-admin/src/lib/permissions.ts`).
+
 ## Métricas (decidido 2026-12-02: por ahora solo herramientas gratis)
 - [ ] App Store Connect: descargas, suscriptores PRO, ingresos. *Juan*
 - [ ] OpenAI: revisar gasto en platform.openai.com/usage y poner tope mensual en Billing → Limits. *Juan*
 - [ ] Cloudflare Web Analytics para getkuki.app (sin cookies). *Juan*
-- [ ] Más adelante: panel `getkuki.app/admin` con eventos anónimos (Analytics Engine, usuario cifrado, sin contenido) detrás de Cloudflare Access. Requiere actualizar la política de privacidad.
+- [ ] Más adelante: pantalla en `getkuki.app/admin` con eventos anónimos (Analytics Engine, usuario cifrado, sin contenido). Requiere actualizar la política de privacidad.
 
 ## Después del MVP (fase 2)
 

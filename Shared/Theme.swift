@@ -42,32 +42,36 @@ extension Font {
     }
 }
 
+/// Colombia primero; luego Latinoamérica, y al final dólar y euro. El orden es el del selector.
 enum Currency: String, CaseIterable, Identifiable {
-    case COP, USD, MXN, PEN, CLP, ARS, EUR
+    case COP, MXN, PEN, CLP, ARS, VES, BOB, PYG, UYU, BRL, DOP, CRC, GTQ, HNL, NIO, USD, EUR
     var id: String { rawValue }
 
-    var name: String {
+    private var info: (name: String, locale: String, flag: String, country: String) {
         switch self {
-        case .COP: "Peso colombiano"
-        case .USD: "Dólar"
-        case .MXN: "Peso mexicano"
-        case .PEN: "Sol peruano"
-        case .CLP: "Peso chileno"
-        case .ARS: "Peso argentino"
-        case .EUR: "Euro"
+        case .COP: ("Peso colombiano", "es_CO", "🇨🇴", "Colombia")
+        case .MXN: ("Peso mexicano", "es_MX", "🇲🇽", "México")
+        case .PEN: ("Sol peruano", "es_PE", "🇵🇪", "Perú")
+        case .CLP: ("Peso chileno", "es_CL", "🇨🇱", "Chile")
+        case .ARS: ("Peso argentino", "es_AR", "🇦🇷", "Argentina")
+        case .VES: ("Bolívar venezolano", "es_VE", "🇻🇪", "Venezuela")
+        case .BOB: ("Boliviano", "es_BO", "🇧🇴", "Bolivia")
+        case .PYG: ("Guaraní paraguayo", "es_PY", "🇵🇾", "Paraguay")
+        case .UYU: ("Peso uruguayo", "es_UY", "🇺🇾", "Uruguay")
+        case .BRL: ("Real brasileño", "pt_BR", "🇧🇷", "Brasil")
+        case .DOP: ("Peso dominicano", "es_DO", "🇩🇴", "República Dominicana")
+        case .CRC: ("Colón costarricense", "es_CR", "🇨🇷", "Costa Rica")
+        case .GTQ: ("Quetzal guatemalteco", "es_GT", "🇬🇹", "Guatemala")
+        case .HNL: ("Lempira hondureño", "es_HN", "🇭🇳", "Honduras")
+        case .NIO: ("Córdoba nicaragüense", "es_NI", "🇳🇮", "Nicaragua")
+        case .USD: ("Dólar estadounidense", "en_US", "🇺🇸", "Estados Unidos, Ecuador, Panamá, El Salvador")
+        case .EUR: ("Euro", "es_ES", "🇪🇺", "España y la zona euro")
         }
     }
-    var locale: Locale {
-        switch self {
-        case .COP: Locale(identifier: "es_CO")
-        case .USD: Locale(identifier: "en_US")
-        case .MXN: Locale(identifier: "es_MX")
-        case .PEN: Locale(identifier: "es_PE")
-        case .CLP: Locale(identifier: "es_CL")
-        case .ARS: Locale(identifier: "es_AR")
-        case .EUR: Locale(identifier: "es_ES")
-        }
-    }
+    var name: String { info.name }
+    var locale: Locale { Locale(identifier: info.locale) }
+    var flag: String { info.flag }
+    var country: String { info.country }
     var symbol: String { locale.currencySymbol ?? "$" }
 
     static var current: Currency { Currency(rawValue: Store.defaults.string(forKey: "currency") ?? "") ?? .COP }

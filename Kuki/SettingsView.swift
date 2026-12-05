@@ -5,6 +5,7 @@ import UserNotifications
 
 struct SettingsView: View {
     @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
+    @State private var choosingCurrency = false
     @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
     @AppStorage("reminderOn", store: Store.defaults) private var reminderOn = true
     @AppStorage("reminderMinute", store: Store.defaults) private var reminderMinute = 21 * 60
@@ -33,6 +34,8 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    @State private var showLogin = false
+    @AppStorage(CloudBackup.atKey, store: Store.defaults) private var backupAt = 0.0
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -52,7 +55,7 @@ struct SettingsView: View {
                         .foregroundStyle(K.muted)
                         .frame(maxWidth: .infinity)
                 }
-                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Tus datos viven en tu iPhone y tu iCloud 🐷")
+                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") 🐷")
                     .font(.kuki(12, .medium))
                     .foregroundStyle(K.muted)
                     .frame(maxWidth: .infinity)
@@ -67,6 +70,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showCategories) { CategoriesView() }
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
         .sheet(isPresented: $showDiagnostics) { PurchaseDiagnostics() }
+        .sheet(isPresented: Binding(get: { showLogin && auth.isGuest }, set: { showLogin = $0 })) { LoginView(allowGuest: false) }
         .sheet(item: $guide) { GuideView(guide: $0) }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
         .task {
@@ -82,20 +86,22 @@ struct SettingsView: View {
                      message: "Tus movimientos se quedan en este iPhone y vuelves a verlos al entrar de nuevo.",
                      confirm: "Cerrar sesión", destructive: false, height: 340) { auth.signOut() }
         .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar tu cuenta?",
-                     message: "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.",
-                     confirm: "Eliminar cuenta y datos", height: 400) { auth.deleteAccount(context: context) }
+                     message: auth.isGuest
+                        ? "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone y tu iCloud. No se puede deshacer."
+                        : "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone, tu iCloud y la copia en la nube. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.",
+                     confirm: auth.isGuest ? "Borrar mis datos" : "Eliminar cuenta y datos", height: 400) { auth.deleteAccount(context: context) }
     }
 
-    private var accountSection: some View {
+    @ViewBuilder private var accountSection: some View {
         SettingsSection(title: "Cuenta") {
             HStack(spacing: 14) {
-                Text(String(auth.user?.name?.first ?? "K"))
+                Text(String((auth.isGuest ? nil : auth.user?.name?.first) ?? "K"))
                     .font(.kuki(18, .black))
                     .foregroundStyle(K.inkDeep)
                     .frame(width: 44, height: 44)
                     .background(K.mintSoft, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(auth.user?.name ?? "Tu cuenta").font(.kuki(16)).foregroundStyle(K.ink)
+                    Text(auth.isGuest ? "Sin cuenta" : auth.user?.name ?? "Tu cuenta").font(.kuki(16)).foregroundStyle(K.ink)
                     Text([auth.user?.email, providerName].compactMap { $0 }.joined(separator: " · "))
                         .font(.kuki(13, .medium))
                         .foregroundStyle(K.muted)
@@ -106,23 +112,52 @@ struct SettingsView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             RowDivider()
-            Button { confirmSignOut = true } label: {
-                SettingRow(icon: "rectangle.portrait.and.arrow.right", color: Category.home.color, title: "Cerrar sesión") { EmptyView() }
+            if auth.isGuest {
+                Button { showLogin = true } label: {
+                    SettingRow(icon: "person.crop.circle.badge.plus", color: K.mintSoft, title: "Crear cuenta") { EmptyView() }
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button { confirmSignOut = true } label: {
+                    SettingRow(icon: "rectangle.portrait.and.arrow.right", color: Category.home.color, title: "Cerrar sesión") { EmptyView() }
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             RowDivider()
             Button { confirmDelete = true } label: {
-                SettingRow(icon: "trash.fill", color: K.coral, title: "Eliminar cuenta") { EmptyView() }
+                SettingRow(icon: "trash.fill", color: K.coral, title: auth.isGuest ? "Borrar mis datos" : "Eliminar cuenta") { EmptyView() }
             }
             .buttonStyle(.plain)
         }
+        cloudNote
+    }
+
+    /// Debajo de la cuenta: dónde están los datos.
+    private var cloudNote: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: auth.isGuest ? "icloud.fill" : "checkmark.icloud.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(K.income)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(auth.isGuest ? "Tus datos están en tu iPhone y tu iCloud" : "Tus datos están en la nube")
+                    .font(.kuki(14))
+                    .foregroundStyle(K.ink)
+                Text(auth.isGuest ? "Crea una cuenta para recuperarlos en cualquier celular."
+                     : backupAt > 0 ? "Última copia \(Date(timeIntervalSince1970: backupAt).formatted(.relative(presentation: .named)))"
+                     : "Cifrados. Los recuperas al entrar con tu cuenta en otro celular.")
+                    .font(.kuki(12, .medium))
+                    .foregroundStyle(K.muted)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 6)
     }
 
     private var providerName: String? {
         switch auth.user?.provider {
         case "apple": "Apple"
         case "google": "Google"
-        case "dev": "Desarrollo"
+        case "dev", "guest": "Solo en este iPhone"
         default: nil
         }
     }
@@ -197,20 +232,18 @@ struct SettingsView: View {
     private var moneySection: some View {
         SettingsSection(title: "Dinero", footer: "«Te quedan» es lo que te entró este mes menos lo que gastaste. Cambiar la moneda no convierte montos ya anotados.") {
             SettingRow(icon: "dollarsign.circle.fill", color: Category.health.color, title: "Moneda") {
-                Menu {
-                    Picker("Moneda", selection: $currency) {
-                        ForEach(Currency.allCases) { Text("\($0.name) (\($0.rawValue))").tag($0.rawValue) }
-                    }
-                } label: {
+                Button { choosingCurrency = true } label: {
                     HStack(spacing: 6) {
-                        Text("\(Currency.current.symbol) \(currency)").font(.kuki(15, .heavy))
-                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .bold))
+                        Text("\(Currency.current.flag) \(currency)").font(.kuki(15, .heavy))
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
                     }
                     .foregroundStyle(K.ink)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(K.line, in: .capsule)
                 }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $choosingCurrency) { CurrencyPicker(selection: $currency) }
             }
             RowDivider()
             Button { showFixed = true } label: {
@@ -886,8 +919,14 @@ struct PurchaseDiagnostics: View {
 
 struct ProView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(Auth.self) private var auth
 
     var body: some View {
+        // PRO es Kuki ✨ sin límite (va por nuestro servidor): sin cuenta, primero crearla
+        if auth.isGuest { LoginView(allowGuest: false) } else { store }
+    }
+
+    private var store: some View {
         SubscriptionStoreView(productIDs: ["co.kuki.pro.yearly", "co.kuki.pro.monthly"]) {
             VStack(spacing: 14) {
                 Text("🐷✨").font(.system(size: 64))

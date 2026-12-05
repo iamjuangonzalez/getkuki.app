@@ -106,11 +106,11 @@ Para rehacerlas: capturas sin marco en `raw/` (modo demo en el simulador iPhone 
 
 ## Notas para el revisor (App Review Information)
 ```
-Kuki es una app de finanzas personales. Para entrar, use "Continuar con Apple" (funciona con cualquier Apple ID) o Google.
+Kuki es una app de finanzas personales. Se puede usar sin cuenta ("Continuar sin cuenta"): todo funciona en el dispositivo y el iCloud del usuario.
 
-Por qué se pide cuenta: la cuenta identifica la suscripción Kuki PRO en todos los dispositivos, permite usar el asistente con IA (cada consulta se autentica para controlar el uso y el costo) y nos deja dar soporte. La cuenta se puede eliminar desde Más > Ajustes > Eliminar cuenta; eso borra los datos del dispositivo, de iCloud y de nuestro servidor, y revoca el acceso de Iniciar sesión con Apple.
+La cuenta ("Continuar con Apple" o Google) solo se pide para lo que pasa por nuestro servidor: el asistente con IA (cada consulta se autentica para controlar el uso y el costo), la suscripción Kuki PRO y una copia cifrada de los datos para recuperarlos en otro dispositivo. La cuenta se puede eliminar desde Más > Ajustes > Eliminar cuenta; eso borra los datos del dispositivo, de iCloud y de nuestro servidor (incluida la copia), y revoca el acceso de Iniciar sesión con Apple.
 
-Los movimientos se guardan en el dispositivo y en el iCloud privado del usuario. El asistente Kuki (pestaña "Kuki") envía la pregunta y un resumen del mes a nuestro servidor (getkuki.app), que usa OpenAI para responder; no se guardan conversaciones.
+Los movimientos se guardan en el dispositivo y en el iCloud privado del usuario; con cuenta, también en una copia cifrada en nuestro servidor que solo se usa para restaurarlos. El asistente Kuki (pestaña "Kuki") envía la pregunta y un resumen del mes a nuestro servidor (getkuki.app), que usa OpenAI para responder; no se guardan conversaciones.
 
 Kuki PRO (suscripción mensual/anual) quita el límite de 15 mensajes diarios del asistente y de 2 metas, y desbloquea todos los compañeros en Más > Tu Kuki. Se compra en Más > Ver planes o al intentar crear una tercera meta.
 

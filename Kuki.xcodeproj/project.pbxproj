@@ -19,6 +19,7 @@
 		2DC35A15848E39C8A5ADB03E /* CloudPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4EC42BC187AE793D11796CF /* CloudPrefs.swift */; };
 		2E660EA8D8AB5460065D0B9C /* DiagnosisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 714BB5EBF745B55548ADEA62 /* DiagnosisTests.swift */; };
 		2EBB0763BAE7F066FAB4A046 /* AnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3456012001AE5000F1FA4683 /* AnalyticsView.swift */; };
+		30A6B30A06BE2648AACC1FA4 /* CloudBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7BBC49CE6348E6C90F5781A /* CloudBackup.swift */; };
 		34472F0B9EEE598879410E98 /* DiagnosisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E88D42A4A0A20DD9814E561 /* DiagnosisView.swift */; };
 		3579E690C133B69A84AD8F53 /* StatementCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C3BE47DD6A7A8E24BAEACF4 /* StatementCheckTests.swift */; };
 		36535180D121C26524E4BF8D /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29427F45382CCE381DEBA864 /* Intents.swift */; };
@@ -56,6 +57,7 @@
 		B46FE48E4EB8D36389F7F59B /* FixedExpensesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E212E7D6A7DC120E2D6244 /* FixedExpensesView.swift */; };
 		B67B9746D73044569BA38F19 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ACEEA652476847B61D2FF9 /* SettingsView.swift */; };
 		B80376EA6364D19933817AFB /* Planner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3193A2C8A9CAD56CC1A402 /* Planner.swift */; };
+		B89743A72BFFB9E7BC49D9FC /* CloudBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4339B3A6EE3117A78832105 /* CloudBackupTests.swift */; };
 		C1626AA44238D0237F638BCC /* KukiWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12E064A5E06F10D942C39F7 /* KukiWidgets.swift */; };
 		D386C27457F01EC06A55EDD7 /* Diagnosis.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382374025411D714B945ED9 /* Diagnosis.swift */; };
 		D982226A91C8CE3EDD02BD3D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
@@ -145,7 +147,9 @@
 		D9E212E7D6A7DC120E2D6244 /* FixedExpensesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedExpensesView.swift; sourceTree = "<group>"; };
 		E03DF65161F732A960B8F682 /* StatementTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementTextTests.swift; sourceTree = "<group>"; };
 		EF10945D288AFCB01F85D203 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		F4339B3A6EE3117A78832105 /* CloudBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBackupTests.swift; sourceTree = "<group>"; };
 		F4EC42BC187AE793D11796CF /* CloudPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudPrefs.swift; sourceTree = "<group>"; };
+		F7BBC49CE6348E6C90F5781A /* CloudBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBackup.swift; sourceTree = "<group>"; };
 		F884769992A94199F70228F9 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		F8B621C77AEF74E44B50BB34 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F8F6A191F0D78EA40B5AEB16 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -178,6 +182,7 @@
 				1D4C906685C6DCF4EA4A0484 /* Assets.xcassets */,
 				88D84CD776139F19A959086C /* Auth.swift */,
 				01D38671561281B543998ED8 /* ChatView.swift */,
+				F7BBC49CE6348E6C90F5781A /* CloudBackup.swift */,
 				F4EC42BC187AE793D11796CF /* CloudPrefs.swift */,
 				89EF4A50A9678D83517C11F5 /* DebtPlanView.swift */,
 				EF10945D288AFCB01F85D203 /* Demo.swift */,
@@ -208,6 +213,7 @@
 			children = (
 				A9D21E3A79CEB3B240605973 /* AnalystSummaryTests.swift */,
 				D169CBC8155DAE22F0741A7D /* BrandTests.swift */,
+				F4339B3A6EE3117A78832105 /* CloudBackupTests.swift */,
 				502CA4FD741799C016898C35 /* CrashGuardTests.swift */,
 				95F9951E36A5C63DC137DA45 /* DebtEngineTests.swift */,
 				714BB5EBF745B55548ADEA62 /* DiagnosisTests.swift */,
@@ -394,6 +400,7 @@
 			files = (
 				B1B52AEB2B03AA38E9BBF579 /* AnalystSummaryTests.swift in Sources */,
 				489DF235DD8AFC891A25BB8A /* BrandTests.swift in Sources */,
+				B89743A72BFFB9E7BC49D9FC /* CloudBackupTests.swift in Sources */,
 				855AC0A4881AB7734A956466 /* CrashGuardTests.swift in Sources */,
 				496D4E34C4210EFCD1B01033 /* DebtEngineTests.swift in Sources */,
 				2E660EA8D8AB5460065D0B9C /* DiagnosisTests.swift in Sources */,
@@ -432,6 +439,7 @@
 				2EBB0763BAE7F066FAB4A046 /* AnalyticsView.swift in Sources */,
 				1FEA476455F90993D93198CA /* Auth.swift in Sources */,
 				4291F35C53BD6B00A8F0AC09 /* ChatView.swift in Sources */,
+				30A6B30A06BE2648AACC1FA4 /* CloudBackup.swift in Sources */,
 				2DC35A15848E39C8A5ADB03E /* CloudPrefs.swift in Sources */,
 				7B1515380836170A45A41D60 /* DebtEngine.swift in Sources */,
 				4FC3980EE5FAF845AE93B66A /* DebtPlanView.swift in Sources */,
@@ -556,7 +564,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -617,7 +625,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7L5D2GUBD5;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

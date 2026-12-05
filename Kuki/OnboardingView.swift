@@ -1,272 +1,314 @@
 import SwiftUI
 
-/// Primera vez: 4 pantallas que muestran lo que hace Kuki, sin pedir datos.
+/// Primera vez: hola → cómo te llamo → cómo conociste Kuki → tu moneda → tu compañero. Después sigue el login.
 /// Los permisos de avisos se piden al entrar a la app (RootView).
 struct OnboardingView: View {
     let onFinish: () -> Void
-    @State private var page = 0
-    private let count = 4
+    @AppStorage("nickname", store: Store.defaults) private var nickname = ""
+    // ponytail: solo queda en el iPhone; mandarlo en /api/ping cuando se quiera ver en el admin
+    @AppStorage("referral", store: Store.defaults) private var referral = ""
+    @AppStorage("pet", store: Store.defaults) private var pet = Pet.pig.rawValue
+    @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
+    @State private var step = 0
+    @State private var choosingCurrency = false
+    @FocusState private var typing: Bool
+    private let questions = 4 // nombre, cómo conociste Kuki, moneda, compañero
+
+    private var name: String { nickname.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                if page < count - 1 {
-                    Button("Saltar") { onFinish() }.font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+            if (1...questions).contains(step) { topBar }
+            Group {
+                switch step {
+                case 0: welcome
+                case 1: nameStep
+                case 2: sourceStep
+                case 3: currencyStep
+                default: companionStep
                 }
             }
-            .frame(height: 30)
-            .padding(.horizontal, 24)
-
-            TabView(selection: $page) {
-                welcome.tag(0)
-                Showcase(title: "Anota", highlight: "en segundos",
-                         text: "Apple Pay, los SMS de tu banco, tu voz o una foto del recibo. Kuki anota por ti.") { CaptureDemo() }.tag(1)
-                Showcase(title: "Sal de deudas", highlight: "con un plan",
-                         text: "Te digo a qué deuda abonar primero, cuándo quedas libre y cuánto te ahorras.") { DebtDemo() }.tag(2)
-                Showcase(title: "Pregúntale", highlight: "a Kuki ✨",
-                         text: "Tu asistente con IA conoce tus números y te responde en tus palabras.") { ChatDemo() }.tag(3)
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-
-            HStack(spacing: 8) {
-                ForEach(0..<count, id: \.self) { i in
-                    Capsule().fill(i == page ? K.button : K.line).frame(width: i == page ? 26 : 8, height: 8)
-                }
-            }
-            .animation(.spring(duration: 0.3), value: page)
-            .padding(.bottom, 22)
-            .accessibilityHidden(true)
-
-            Button(page == count - 1 ? "Empezar" : "Siguiente") {
-                if page == count - 1 { onFinish() } else { withAnimation { page += 1 } }
-            }
-            .buttonStyle(PrimaryButton())
-            .padding(.horizontal, 24)
+            .id(step)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            .frame(maxHeight: .infinity)
         }
-        .padding(.vertical, 20)
+        .padding(24)
         .background(K.bg)
-        .sensoryFeedback(.selection, trigger: page)
+        .sensoryFeedback(.selection, trigger: step)
+    }
+
+    private func next() {
+        typing = false
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { step += 1 }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 14) {
+            Button { withAnimation(.snappy) { step -= 1 } } label: {
+                Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)).foregroundStyle(K.ink)
+                    .frame(width: 44, height: 44).background(K.card, in: .circle)
+                    .overlay(Circle().stroke(K.line, lineWidth: 1.5))
+            }
+            .accessibilityLabel("Atrás")
+            ProgressView(value: Double(step) / Double(questions)).tint(K.mint)
+                .animation(.spring, value: step)
+        }
+    }
+
+    private func title(_ text: String, _ highlight: String) -> some View {
+        VStack(spacing: 2) {
+            Text(text).font(.kuki(30, .heavy)).foregroundStyle(K.ink)
+            Highlight(text: highlight).font(.kuki(36, .black)).foregroundStyle(K.inkDeep)
+        }
+        .multilineTextAlignment(.center)
     }
 
     private var welcome: some View {
         VStack(spacing: 0) {
             Spacer()
             Mascot(size: 170).padding(.bottom, 36)
-            Text("¡Hola, soy").font(.kuki(32, .heavy)).foregroundStyle(K.ink)
-            Highlight(text: "Kuki!").font(.kuki(42, .black)).foregroundStyle(K.inkDeep)
-            Text("Tu analista de bolsillo: anoto tus gastos, te ayudo a salir de deudas y te digo cómo vas.")
-                .font(.kuki(17, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
-                .padding(.top, 16).padding(.horizontal, 12)
-            Label("Tus datos se quedan en tu iPhone y tu iCloud", systemImage: "iphone")
-                .font(.kuki(13, .semibold)).foregroundStyle(K.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(K.card, in: .capsule).overlay(Capsule().stroke(K.line, lineWidth: 1.5))
-                .padding(.top, 22)
+            title("¡Hola, soy", "Kuki!")
+            Text("Tu analista de bolsillo.").font(.kuki(18, .medium)).foregroundStyle(K.muted).padding(.top, 16)
             Spacer()
+            Button("Empezar") { next() }.buttonStyle(PrimaryButton())
         }
-        .padding(.horizontal, 24)
+    }
+
+    private var nameStep: some View {
+        VStack(spacing: 0) {
+            title("¿Cómo te", "llamo?").padding(.top, 36)
+            TextField("Tu nombre", text: $nickname)
+                .font(.kuki(20, .semibold)).foregroundStyle(K.ink)
+                .textContentType(.givenName).textInputAutocapitalization(.words).autocorrectionDisabled()
+                .submitLabel(.next).focused($typing)
+                .onSubmit { if !name.isEmpty { next() } }
+                .onChange(of: nickname) { _, v in if v.count > 30 { nickname = String(v.prefix(30)) } }
+                .padding(.horizontal, 20).frame(height: 60).kukiCard(radius: 20)
+                .padding(.top, 32)
+            Spacer()
+            Button("Continuar") { next() }
+                .buttonStyle(PrimaryButton()).disabled(name.isEmpty).opacity(name.isEmpty ? 0.5 : 1)
+        }
+        .onAppear { typing = true }
+    }
+
+    private static let sources: [(name: String, icon: String, hex: UInt)] = [
+        ("Instagram", "camera.fill", 0xFFC2DD), ("TikTok", "music.note", 0xC9B6FF), ("Un amigo", "person.2.fill", 0xFFD43B),
+        ("App Store", "apple.logo", 0x9CC3FF), ("Google", "magnifyingglass", 0x8BE5B6), ("Otro", "ellipsis", 0xE8DFD2),
+    ]
+
+    /// Se guardan separadas por coma, en el orden de la lista.
+    private var picked: Set<String> { Set(referral.split(separator: ",").map(String.init)) }
+
+    private func toggle(_ source: String) {
+        var p = picked
+        if !p.insert(source).inserted { p.remove(source) }
+        referral = Self.sources.map(\.name).filter(p.contains).joined(separator: ",")
+    }
+
+    private var sourceStep: some View {
+        VStack(spacing: 0) {
+            Text("¡Un gusto, \(name)! 👋").font(.kuki(17, .bold)).foregroundStyle(K.muted).padding(.top, 36).padding(.bottom, 8)
+            title("¿Cómo conociste", "Kuki?")
+            Text("Puedes elegir varias.").font(.kuki(15, .medium)).foregroundStyle(K.muted).padding(.top, 12)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                ForEach(Self.sources, id: \.name) { s in
+                    let on = picked.contains(s.name)
+                    Button { toggle(s.name) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: s.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
+                                .frame(width: 34, height: 34).background(Color(hex: s.hex), in: .circle)
+                            Text(s.name).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(K.mint) }
+                        }
+                        .padding(10)
+                        .kukiCard(fill: on ? K.mint.opacity(0.3) : K.card, radius: 22)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.top, 28)
+            Spacer()
+            if picked.isEmpty {
+                Button("Prefiero no decirlo") { next() }
+                    .font(.kuki(16, .semibold)).foregroundStyle(K.muted).frame(height: 64)
+            } else {
+                Button("Continuar") { next() }.buttonStyle(PrimaryButton())
+            }
+        }
+        .sensoryFeedback(.selection, trigger: referral)
+    }
+
+    private var currencyStep: some View {
+        let c = Currency(rawValue: currency) ?? .COP
+        return VStack(spacing: 0) {
+            title("¿Cuál es tu", "moneda?").padding(.top, 36)
+            Text("Puedes cambiarla después en Ajustes.").font(.kuki(15, .medium)).foregroundStyle(K.muted).padding(.top, 12)
+            Button { choosingCurrency = true } label: {
+                HStack(spacing: 10) {
+                    Text(c.flag).font(.system(size: 26))
+                    Text(c.name).font(.kuki(18, .heavy)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(c.rawValue).font(.kuki(13, .heavy)).foregroundStyle(K.inkDeep)
+                        .padding(.horizontal, 8).padding(.vertical, 4).background(K.mint.opacity(0.35), in: .capsule)
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(K.ink)
+                }
+                .padding(.horizontal, 20).frame(height: 58)
+                .kukiCard(radius: 29)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 32)
+            .sheet(isPresented: $choosingCurrency) { CurrencyPicker(selection: $currency) }
+            Text("ASÍ SE VERÁN TUS NÚMEROS").font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.top, 32)
+            Highlight(text: 1_234_500.money).font(.kuki(34, .black)).foregroundStyle(K.inkDeep)
+                .contentTransition(.numericText()).padding(.top, 10)
+                .id(currency)
+            Spacer()
+            Button("Continuar") { next() }.buttonStyle(PrimaryButton())
+        }
+        .sensoryFeedback(.selection, trigger: currency)
+    }
+
+    private var companionStep: some View {
+        VStack(spacing: 0) {
+            title("Elige tu", "compañero").padding(.top, 36)
+            Text("Desbloqueas más subiendo de nivel.").font(.kuki(15, .medium)).foregroundStyle(K.muted).padding(.top, 12)
+            Spacer()
+            Mascot(size: 150)
+                .background(Circle().fill(K.mint).frame(width: 180, height: 180))
+            Spacer()
+            HStack(spacing: 12) {
+                ForEach(Pet.allCases.filter { $0.level == 1 }) { p in
+                    let on = pet == p.rawValue
+                    Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { pet = p.rawValue } } label: {
+                        VStack(spacing: 6) {
+                            Text(p.emoji).font(.system(size: 40))
+                            Text(p.name).font(.kuki(14, .bold)).foregroundStyle(K.ink)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .kukiCard(fill: on ? K.mint.opacity(0.3) : K.card, radius: 22)
+                        .scaleEffect(on ? 1.06 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.bottom, 24)
+            Button("Empezar") { onFinish() }.buttonStyle(PrimaryButton())
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: pet)
     }
 }
 
-/// Una pantalla del recorrido: mini pantalla animada arriba, título y texto abajo.
-private struct Showcase<Demo: View>: View {
-    let title: String
-    let highlight: String
-    let text: String
-    @ViewBuilder let demo: () -> Demo
+/// Hoja para elegir la moneda principal: buscador por país, moneda o código.
+struct CurrencyPicker: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+
+    private var results: [Currency] {
+        let q = Self.fold(query.trimmingCharacters(in: .whitespaces))
+        guard !q.isEmpty else { return Currency.allCases }
+        return Currency.allCases.filter { Self.fold("\($0.country) \($0.name) \($0.rawValue)").contains(q) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(results) { c in
+                Button { selection = c.rawValue; dismiss() } label: {
+                    HStack(spacing: 12) {
+                        Text(c.flag).font(.system(size: 30))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.country).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                            Text(c.name).font(.kuki(13, .medium)).foregroundStyle(K.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Text(c.rawValue).font(.kuki(13, .heavy)).foregroundStyle(K.inkDeep)
+                            .padding(.horizontal, 8).padding(.vertical, 4).background(K.mint.opacity(0.35), in: .capsule)
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(K.ink)
+                            .opacity(selection == c.rawValue ? 1 : 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(K.card)
+                .accessibilityAddTraits(selection == c.rawValue ? .isSelected : [])
+            }
+            .scrollContentBackground(.hidden)
+            .background(K.bg)
+            .overlay { if results.isEmpty { ContentUnavailableView.search(text: query) } }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Busca un país o moneda")
+            .navigationTitle("Moneda principal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+        }
+    }
+}
+
+/// Al entrar con una cuenta: trae su copia. Si tiene datos, muestra qué se recuperó; si no, pasa directo a la app.
+struct RestoreView: View {
+    let name: String?
+    let onDone: () -> Void
+    @AppStorage("nickname", store: Store.defaults) private var nickname = ""
+    @State private var items: [String] = []
+    @State private var done = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var shownName: String {
+        let n = nickname.trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? (name ?? "") : n
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            demo()
-                .frame(maxWidth: 340, minHeight: 300, maxHeight: 300, alignment: .top)
-                .clipped()
-                .padding(18)
-                .background(K.mint.opacity(0.22), in: .rect(cornerRadius: 32))
-                .padding(.bottom, 32)
-            Text(title).font(.kuki(30, .heavy)).foregroundStyle(K.ink)
-            Highlight(text: highlight).font(.kuki(36, .black)).foregroundStyle(K.inkDeep)
-            Text(text).font(.kuki(16, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
-                .padding(.top, 14).padding(.horizontal, 8)
-            Spacer(minLength: 8)
-        }
-        .padding(.horizontal, 24)
-    }
-}
-
-/// Repite una secuencia de pasos (0…steps) mientras la pantalla está visible.
-private struct Sequence: ViewModifier {
-    @Binding var step: Int
-    let steps: Int
-    var pause: Double = 0.9
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.task {
-            if reduceMotion { step = steps; return }
-            while !Task.isCancelled {
-                step = 0
-                for i in 1...steps {
-                    try? await Task.sleep(for: .seconds(pause))
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { step = i }
-                }
-                try? await Task.sleep(for: .seconds(2.6))
+            Spacer()
+            Mascot(size: 150).padding(.bottom, 32)
+            Text(items.isEmpty ? "Buscando tus datos…" : shownName.isEmpty ? "Trayendo tus datos…" : "Trayendo tus datos, \(shownName)…")
+                .font(.kuki(28, .heavy)).foregroundStyle(K.ink).multilineTextAlignment(.center)
+                .contentTransition(.opacity)
+            if items.isEmpty {
+                ProgressView().tint(K.ink).padding(.top, 28)
             }
-        }
-    }
-}
-
-// MARK: - Mini pantallas
-
-private struct DemoRow: View {
-    let icon: String
-    let color: Color
-    let title: String
-    let detail: String
-    let amount: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
-                .frame(width: 38, height: 38).background(color, in: .rect(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.kuki(15, .bold)).foregroundStyle(K.ink)
-                Text(detail).font(.kuki(12, .medium)).foregroundStyle(K.muted)
-            }
-            Spacer(minLength: 4)
-            Text(amount).font(.kuki(15, .heavy)).foregroundStyle(K.ink)
-        }
-        .padding(12)
-        .kukiCard(radius: 18)
-    }
-}
-
-private struct CaptureDemo: View {
-    @State private var step = 0
-
-    var body: some View {
-        VStack(spacing: 10) {
-            bubble(icon: "message.fill", text: "Bancolombia: Compraste $45.000 en RAPPI con tu tarjeta…")
-            if step >= 1 {
-                DemoRow(icon: "fork.knife", color: Category.food.color, title: "Rappi", detail: "Comida · SMS", amount: "-$45.000")
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            if step >= 2 {
-                bubble(icon: "mic.fill", text: "«18 mil de almuerzo»")
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-            }
-            if step >= 3 {
-                DemoRow(icon: "fork.knife", color: Category.food.color, title: "Almuerzo", detail: "Comida · Voz", amount: "-$18.000")
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .modifier(Sequence(step: $step, steps: 3))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ejemplo: un SMS del banco y un dictado se convierten en gastos anotados")
-    }
-
-    private func bubble(icon: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(K.inkDeep)
-                .frame(width: 26, height: 26).background(K.yellow, in: .circle)
-            Text(text).font(.kuki(13, .semibold)).foregroundStyle(K.ink).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .background(K.card.opacity(0.7), in: .rect(cornerRadius: 16))
-    }
-}
-
-private struct DebtDemo: View {
-    @State private var step = 0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Quedas libre de deudas en").font(.kuki(13, .bold)).foregroundStyle(K.inkDeep.opacity(0.75))
-                Highlight(text: step >= 3 ? "febrero 2028" : "julio 2028", color: K.yellow, tight: true)
-                    .font(.kuki(24, .black)).foregroundStyle(K.inkDeep)
-                    .contentTransition(.numericText())
-                if step >= 3 {
-                    Text("Con 170 mil extra: 5 meses antes 🎉").font(.kuki(13, .heavy)).foregroundStyle(K.inkDeep)
-                        .transition(.opacity)
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(items.indices, id: \.self) { i in
+                    HStack(spacing: 12) {
+                        Image(systemName: i < done ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 24, weight: .bold)).foregroundStyle(i < done ? K.mint : K.line)
+                            .contentTransition(.symbolEffect(.replace))
+                        Text(items[i]).font(.kuki(16, .semibold)).foregroundStyle(i < done ? K.ink : K.muted)
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(K.mint, in: .rect(cornerRadius: 20))
-
-            debt(n: 1, icon: "creditcard.fill", color: Color(hex: 0xFFB8A3), name: "Tarjeta Visa", rate: "28% EA",
-                 progress: step >= 1 ? (step >= 3 ? 1 : 0.7) : 0.36)
-            debt(n: 2, icon: "building.columns.fill", color: K.yellow, name: "Crédito libre inversión", rate: "18% EA",
-                 progress: step >= 2 ? (step >= 3 ? 0.55 : 0.3) : 0.1)
+            .padding(.top, 28)
+            Spacer()
         }
-        .modifier(Sequence(step: $step, steps: 3, pause: 1.1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ejemplo: plan de pago que muestra cuándo quedas libre de deudas")
-    }
-
-    private func debt(n: Int, icon: String, color: Color, name: String, rate: String, progress: Double) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Text("\(n)").font(.kuki(13, .black)).foregroundStyle(K.inkDeep)
-                    .frame(width: 24, height: 24).background(n == 1 ? K.yellow : K.line, in: .circle)
-                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(K.inkDeep)
-                    .frame(width: 30, height: 30).background(color, in: .rect(cornerRadius: 10))
-                Text(name).font(.kuki(14, .bold)).foregroundStyle(K.ink).lineLimit(1)
-                Spacer(minLength: 4)
-                Text(rate).font(.kuki(12, .bold)).foregroundStyle(K.muted)
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .background(K.bg)
+        .task {
+            let s = await CloudBackup.restore()
+            CloudBackup.removeDuplicates(Store.container.mainContext)
+            Task { await CloudBackup.upload() }
+            guard let s, s.movements.count + s.goals.count + s.fixed.count > 0 else { onDone(); return }
+            withAnimation { items = Self.lines(s) }
+            for i in 1...items.count {
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : 0.6))
+                withAnimation(.spring) { done = i }
             }
-            KukiProgress(value: progress)
+            try? await Task.sleep(for: .seconds(0.8))
+            onDone()
         }
-        .padding(12)
-        .kukiCard(radius: 18)
-    }
-}
-
-private struct ChatDemo: View {
-    @State private var step = 0
-
-    var body: some View {
-        VStack(spacing: 10) {
-            if step >= 1 { user("¿A qué deuda le abono primero?") }
-            if step >= 2 {
-                kuki("A la **Tarjeta Visa**: cobra 28% E.A., la más cara. Si le abonas 200 mil extra al mes, sales 5 meses antes 🎉")
-            }
-            if step >= 3 { user("Anota 25 mil de Uber") }
-            if step >= 4 {
-                Label("Anoté Uber · -$25.000", systemImage: "checkmark")
-                    .font(.kuki(13, .heavy)).foregroundStyle(K.inkDeep)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(K.mintSoft, in: .capsule)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.scale(scale: 0.8, anchor: .leading).combined(with: .opacity))
-            }
-        }
-        .modifier(Sequence(step: $step, steps: 4, pause: 1.0))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ejemplo: conversación con Kuki sobre a qué deuda abonar")
+        .sensoryFeedback(.success, trigger: done)
     }
 
-    private func user(_ text: String) -> some View {
-        Text(text).font(.kuki(14, .semibold)).foregroundStyle(K.onButton)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(K.button, in: .rect(cornerRadius: 18))
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .transition(.move(edge: .trailing).combined(with: .opacity))
-    }
-
-    private func kuki(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(Pet.current.emoji).font(.system(size: 22))
-            Text((try? AttributedString(markdown: text)) ?? AttributedString(text))
-                .font(.kuki(14, .semibold)).foregroundStyle(K.ink)
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(K.card, in: .rect(cornerRadius: 18))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .transition(.move(edge: .leading).combined(with: .opacity))
+    static func lines(_ s: CloudBackup.Snapshot) -> [String] {
+        func count(_ n: Int, _ one: String, _ many: String) -> String? { n == 0 ? nil : "\(n) \(n == 1 ? one : many)" }
+        return [count(s.movements.count, "movimiento", "movimientos"),
+                count(s.goals.count, "meta o deuda", "metas y deudas"),
+                count(s.fixed.count, "gasto fijo", "gastos fijos"),
+                s.prefs == nil ? nil : "Tus ajustes"].compactMap { $0 }
     }
 }
