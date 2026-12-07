@@ -66,17 +66,18 @@ enum Reminder {
         let ctx = ModelContext(Store.container)
         let items = (try? ctx.fetch(FetchDescriptor<FixedExpense>())) ?? []
         let goals = (try? ctx.fetch(FetchDescriptor<Goal>())) ?? []
-        let movements = (try? ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.goalID != "" }))) ?? []
+        let movements = (try? ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.goalID != "" || $0.chargedDebtID != "" }))) ?? []
         let cal = Calendar.current
         var plans: [(id: String, title: String, body: String, fire: Date)] = []
         if chargeAlertsOn {
-            for g in goals where g.monthlyPayment > 0 && g.target > g.progress(movements) {
-                guard let due = g.nextPayment(after: .now, cal: cal), !g.isPaid(due: due, movements, cal: cal) else { continue }
+            for g in goals where g.target > g.progress(movements) {
+                guard let due = g.nextPayment(after: .now, cal: cal), g.payment(movements, due: due, cal: cal) > 0,
+                      !g.isPaid(due: due, movements, cal: cal) else { continue }
                 for (n, before) in [3, 0].enumerated() {
                     guard let day = cal.date(byAdding: .day, value: -before, to: due),
                           let fire = cal.date(bySettingHour: 10, minute: 0, second: 0, of: day), fire > .now else { continue }
                     let title = before == 0 ? "Hoy se paga la cuota de \(g.name) 💳" : "En 3 días se paga la cuota de \(g.name)"
-                    plans.append(("charge-debt-\(g.uid)-\(n)", title, "\(g.monthlyPayment.money). Pagarla a tiempo evita intereses de mora y cuida tu historial.", fire))
+                    plans.append(("charge-debt-\(g.uid)-\(n)", title, "\(g.payment(movements, due: due, cal: cal).money). Pagarla a tiempo evita intereses de mora y cuida tu historial.", fire))
                 }
             }
             for f in items {

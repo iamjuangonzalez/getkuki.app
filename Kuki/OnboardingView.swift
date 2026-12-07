@@ -116,11 +116,12 @@ struct OnboardingView: View {
                     let on = picked.contains(s.name)
                     Button { toggle(s.name) } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: s.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
-                                .frame(width: 34, height: 34).background(Color(hex: s.hex), in: .circle)
-                            Text(s.name).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                            // El check va sobre el ícono: no le quita ancho al nombre en pantallas angostas
+                            Image(systemName: on ? "checkmark" : s.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
+                                .frame(width: 34, height: 34).background(on ? K.mint : Color(hex: s.hex), in: .circle)
+                                .contentTransition(.symbolEffect(.replace))
+                            Text(s.name).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.85)
                             Spacer(minLength: 0)
-                            if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(K.mint) }
                         }
                         .padding(10)
                         .kukiCard(fill: on ? K.mint.opacity(0.3) : K.card, radius: 22)

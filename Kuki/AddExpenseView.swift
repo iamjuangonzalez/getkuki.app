@@ -19,6 +19,7 @@ struct AddExpenseView: View {
     @FocusState private var writingNote: Bool
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
     @State private var methods = Store.paymentMethods
+    @State private var installments = 1
     private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
 
     enum Sheet: String, Identifiable { case category, method, date; var id: String { rawValue } }
@@ -52,6 +53,7 @@ struct AddExpenseView: View {
                 Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
                     .font(.kuki(44, .black))
                     .foregroundStyle(K.inkDeep)
+                    .lineLimit(1).minimumScaleFactor(0.5) // hasta 9.999.999.999 en pantallas angostas
                     .contentTransition(.numericText())
                     .animation(.snappy, value: digits)
                     .frame(maxWidth: .infinity)
@@ -153,6 +155,10 @@ struct AddExpenseView: View {
                     .font(.kuki(16, .bold)).foregroundStyle(method.isEmpty ? K.muted : K.ink).lineLimit(1)
             }
             RowDivider().padding(.leading, -48)
+            if onCard {
+                installmentsRow
+                RowDivider().padding(.leading, -48)
+            }
             row("Fecha") { sheet = .date } value: {
                 Text(dayText).font(.kuki(16, .bold)).foregroundStyle(K.ink)
             }
@@ -169,6 +175,28 @@ struct AddExpenseView: View {
         }
         .kukiCard(radius: 22)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// Gasto con una tarjeta de crédito enlazada a su deuda: se puede diferir a cuotas.
+    private var onCard: Bool { !isIncome && !PaymentMethod.debtFor(label: method, amount: -1).isEmpty }
+
+    private var installmentsRow: some View {
+        Menu {
+            Picker("Cuotas", selection: $installments) {
+                ForEach([1, 2, 3, 6, 12, 24, 36], id: \.self) { Text($0 == 1 ? "1 cuota" : "\($0) cuotas").tag($0) }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text("Cuotas").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
+                Spacer(minLength: 8)
+                Text(installments == 1 ? "1 cuota" : "\(installments) cuotas").font(.kuki(16, .bold)).foregroundStyle(K.ink)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func row<V: View>(_ label: String, action: @escaping () -> Void, @ViewBuilder value: () -> V) -> some View {
@@ -252,6 +280,7 @@ struct AddExpenseView: View {
                          paymentMethod: methods.contains(method) ? method : "",
                          customCategory: own?.id ?? "")
         m.chargedDebtID = PaymentMethod.debtFor(label: m.paymentMethod, amount: m.amount)
+        if !m.chargedDebtID.isEmpty { m.installments = installments }
         context.insert(m)
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()

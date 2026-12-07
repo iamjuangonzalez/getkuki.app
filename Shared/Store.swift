@@ -69,6 +69,8 @@ enum Store {
 
         let m = Movement(title: title, category: category, amount: amount, source: source, paymentMethod: paymentMethod)
         m.chargedDebtID = PaymentMethod.debtFor(label: paymentMethod, amount: amount)
+        // El banco no dice a cuántas cuotas fue: 0 = por confirmar (Inicio pregunta; mientras tanto cuenta como 1)
+        if !m.chargedDebtID.isEmpty { m.installments = 0 }
         ctx.insert(m)
         try ctx.save()
         didChange(recordedToday: true)

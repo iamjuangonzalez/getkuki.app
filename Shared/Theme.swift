@@ -202,3 +202,31 @@ struct Mascot: View {
             .background(Circle().fill(.white.opacity(0.35)))
     }
 }
+
+extension Binding where Value: AdditiveArithmetic {
+    /// Para campos numéricos: con 0 el campo queda vacío (se ve el placeholder) y al escribir no queda un 0 adelante.
+    var orEmpty: Binding<Value?> {
+        Binding<Value?>(get: { wrappedValue == .zero ? nil : wrappedValue }, set: { wrappedValue = $0 ?? .zero })
+    }
+}
+
+/// Campo de monto con los separadores de la moneda mientras se escribe (29.939). Con 0 queda vacío.
+struct MoneyField: View {
+    @Binding var value: Int
+    @State private var text = ""
+
+    private static func parse(_ t: String) -> Int { Int(String(t.filter { $0.isASCII && $0.isNumber }.prefix(12))) ?? 0 }
+    private static func show(_ v: Int) -> String { v == 0 ? "" : v.formatted(.number.locale(Currency.current.locale)) }
+
+    var body: some View {
+        TextField("0", text: $text)
+            .onAppear { text = Self.show(value) }
+            .onChange(of: text) { _, t in
+                let v = Self.parse(t)
+                if Self.show(v) != t { text = Self.show(v) }
+                if v != value { value = v }
+            }
+            // Cambios desde afuera (los chips de monto)
+            .onChange(of: value) { _, v in if Self.parse(text) != v { text = Self.show(v) } }
+    }
+}

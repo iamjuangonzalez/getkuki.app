@@ -12,6 +12,7 @@ struct GoalsView: View {
     @State private var contributing: Contribution?
     @State private var detail: Goal?
     @State private var showPro = false
+    @State private var simulatingPurchase = false
     #if DEBUG
     @State private var showDebtPlan = Demo.on && Demo.openDebtPlan
     #else
@@ -43,9 +44,11 @@ struct GoalsView: View {
 
                 if goals.isEmpty {
                     templates
+                    purchaseButton
                 } else {
                     section("Deudas", goals.filter { $0.kind == .debt })
                     if goals.contains(where: { $0.kind == .debt }) { debtPlanButton }
+                    purchaseButton
                     section("Ahorros", goals.filter { $0.kind == .saving })
                     if !isPro { freeLimitNote }
                 }
@@ -58,17 +61,28 @@ struct GoalsView: View {
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(item: $detail) { GoalDetail(goal: $0) }
         .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: $simulatingPurchase) { PurchaseSimView(surplus: plan.surplus) }
         .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: plan.suggestions.first.map { _ in plan.available } ?? 0) }
     }
 
     private var debtPlanButton: some View {
-        Button { showDebtPlan = true } label: {
+        toolRow(icon: "chart.line.downtrend.xyaxis", color: K.yellow, title: "Plan de pago",
+                subtitle: "Cuándo sales de deudas y a cuál abonar primero") { showDebtPlan = true }
+    }
+
+    private var purchaseButton: some View {
+        toolRow(icon: "creditcard", color: K.mintSoft, title: "Simular una compra",
+                subtitle: "Cuánto te cuesta a cuotas antes de pasar la tarjeta") { simulatingPurchase = true }
+    }
+
+    private func toolRow(icon: String, color: Color, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: "chart.line.downtrend.xyaxis").font(.system(size: 16, weight: .bold)).foregroundStyle(K.inkDeep)
-                    .frame(width: 40, height: 40).background(K.yellow, in: .rect(cornerRadius: 13))
+                Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 40, height: 40).background(color, in: .rect(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Plan de pago").font(.kuki(16, .heavy)).foregroundStyle(K.ink)
-                    Text("Cuándo sales de deudas y a cuál abonar primero").font(.kuki(13, .medium)).foregroundStyle(K.muted)
+                    Text(title).font(.kuki(16, .heavy)).foregroundStyle(K.ink)
+                    Text(subtitle).font(.kuki(13, .medium)).foregroundStyle(K.muted)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
@@ -131,6 +145,7 @@ struct GoalsView: View {
                 .font(.kuki(11, .medium)).opacity(0.6)
         }
         .foregroundStyle(K.inkDeep)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(K.mint, in: .rect(cornerRadius: 26))
     }
@@ -246,6 +261,7 @@ struct GoalDetail: View {
     @State private var editing: GoalDraft?
     @State private var confirmDelete = false
     @State private var simulating = false
+    @State private var updatingBalance = false
 
     var body: some View {
         let abonos = movements.filter { $0.goalID == goal.uid }
@@ -254,12 +270,22 @@ struct GoalDetail: View {
                 SheetHeader(title: goal.name)
                 GoalCard(goal: goal, progress: goal.progress(movements))
                 Button(goal.kind == .debt ? "Abonar a la deuda" : "Abonar a la meta") {
-                    contributing = Contribution(goal: goal, suggested: goal.monthlyPayment > 0 ? goal.monthlyPayment : nil)
+                    let cuota = goal.payment(movements)
+                    contributing = Contribution(goal: goal, suggested: cuota > 0 ? cuota : nil)
                 }
                 .buttonStyle(PrimaryButton())
                 if goal.kind == .debt {
                     Button { simulating = true } label: {
                         Label("Simular abono: ¿reducir plazo o cuota?", systemImage: "arrow.left.arrow.right")
+                            .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                            .frame(maxWidth: .infinity).padding(.vertical, 14)
+                            .kukiCard(radius: 22)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if goal.type == .card {
+                    Button { updatingBalance = true } label: {
+                        Label("Actualizar saldo con el del banco", systemImage: "arrow.triangle.2.circlepath")
                             .font(.kuki(15, .bold)).foregroundStyle(K.ink)
                             .frame(maxWidth: .infinity).padding(.vertical, 14)
                             .kukiCard(radius: 22)
@@ -289,11 +315,65 @@ struct GoalDetail: View {
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(item: $editing) { GoalEditor(draft: $0) }
         .sheet(isPresented: $simulating) { PrepaymentView(goal: goal) }
+        .sheet(isPresented: $updatingBalance) { BalanceSheet(goal: goal).presentationDetents([.medium]) }
         .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar «\(goal.name)»?",
                      message: "Los abonos que hiciste se quedan en tus movimientos.", confirm: "Eliminar", height: 330) {
             context.delete(goal)
             try? context.save()
             dismiss()
+        }
+    }
+}
+
+// MARK: - Actualizar saldo (tarjeta)
+
+/// La tarjeta cambia con compras que no pasan por Kuki: se iguala con el saldo que muestra el banco.
+struct BalanceSheet: View {
+    let goal: Goal
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query private var movements: [Movement]
+    @State private var balance = 0
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: "Actualizar saldo")
+            Text("¿Cuánto debes hoy en \(goal.name)? Míralo en la app del banco o en el extracto.")
+                .font(.kuki(15, .semibold)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Text(Currency.current.symbol).font(.kuki(34, .black))
+                MoneyField(value: $balance)
+                    .keyboardType(.numberPad)
+                    .focused($focused)
+                    .font(.kuki(34, .black))
+            }
+            .foregroundStyle(K.ink)
+            .padding(16)
+            .kukiCard(radius: 22)
+            Text("En Kuki llevabas \(max(0, goal.target - goal.progress(movements)).money). No cambia lo que has gastado este mes.")
+                .font(.kuki(13, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("Guardar saldo") {
+                let previous = goal.target
+                let context = context
+                goal.setBalance(balance, movements)
+                try? context.save()
+                Store.didChange()
+                UndoToast.shared.show("Saldo de \(goal.name) actualizado") {
+                    goal.target = previous
+                    try? context.save()
+                    Store.didChange()
+                }
+                dismiss()
+            }
+            .buttonStyle(PrimaryButton())
+        }
+        .padding(20)
+        .background(K.bg)
+        .onAppear {
+            balance = max(0, goal.target - goal.progress(movements))
+            focused = true
         }
     }
 }
@@ -336,7 +416,7 @@ struct ContributeSheet: View {
 
             HStack(spacing: 6) {
                 Text(Currency.current.symbol).font(.kuki(34, .black))
-                TextField("0", value: $amount, format: .number.locale(Currency.current.locale))
+                MoneyField(value: $amount)
                     .keyboardType(.numberPad)
                     .focused($focused)
                     .font(.kuki(34, .black))
@@ -393,8 +473,8 @@ struct ContributeSheet: View {
         let after = max(0, remaining - amount)
         var lines = [after == 0 ? (g.kind == .debt ? "¡Con esto la terminas de pagar! 🎉" : "¡Con esto logras tu meta! 🎉")
                                 : "Después de este abono te faltan \(after.money)."]
-        if g.kind == .debt, after > 0, g.monthlyPayment > 0,
-           let r = DebtEngine.prepayment(balance: remaining, ea: g.interestRate, payment: g.monthlyPayment, extra: amount), r.monthsGained > 0 {
+        if g.kind == .debt, after > 0, g.payment(movements) > 0,
+           let r = DebtEngine.prepayment(balance: remaining, ea: g.interestRate, payment: g.payment(movements), extra: amount), r.monthsGained > 0 {
             lines.append("Terminas \(r.monthsGained) \(r.monthsGained == 1 ? "mes" : "meses") antes y te ahorras \(r.termSavings.money) en intereses (si eliges reducir plazo).")
         }
         return VStack(alignment: .leading, spacing: 4) {
@@ -409,7 +489,7 @@ struct ContributeSheet: View {
     private func quickAmounts(remaining: Int) -> [(String, Int)] {
         var out: [(String, Int)] = []
         let suggested = contribution.suggested.map { min($0, remaining) } ?? 0
-        let cuota = contribution.goal.monthlyPayment
+        let cuota = contribution.goal.payment(movements)
         if cuota > 0, cuota < remaining, cuota != suggested { out.append(("Una cuota", cuota)) }
         for v in [50_000, 100_000, 200_000, 500_000] where v < remaining && v != suggested && v != cuota && out.count < 3 { out.append(("Abonar", v)) }
         if remaining > 0, remaining != suggested { out.append(("Todo lo que falta", remaining)) }
@@ -418,16 +498,22 @@ struct ContributeSheet: View {
 
     private func save(remaining: Int) {
         let g = contribution.goal
-        let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -amount, source: "goal")
-        m.goalID = g.uid // el abono queda enlazado a la meta
-        m.isTransfer = g.type == .card // pagar la tarjeta no es gasto nuevo: las compras ya contaron
+        // El abono sale de tu plata, salvo la parte que paga compras ya anotadas con esa tarjeta (esas ya contaron al comprar)
+        let covered = g.type == .card ? min(amount, g.unpaidCharges(movements)) : 0
+        let parts = [(amount - covered, false), (covered, true)].filter { $0.0 > 0 }
+        let added = parts.map { value, transfer in
+            let m = Movement(title: "Abono · \(g.name)", category: .goals, amount: -value, source: "goal")
+            m.goalID = g.uid // el abono queda enlazado a la meta
+            m.isTransfer = transfer
+            return m
+        }
         let context = context
-        context.insert(m)
+        added.forEach(context.insert)
         try? context.save()
         Store.didChange(recordedToday: true)
         dismiss()
         UndoToast.shared.show("Abonaste \(amount.money) a \(g.name) \(Pet.current.emoji)") {
-            context.delete(m)
+            added.forEach(context.delete)
             try? context.save()
             Store.didChange()
         }
@@ -488,7 +574,11 @@ struct GoalEditor: View {
                 field(draft.kind == .debt ? "Ya pagado (opcional)" : "Ya tienes ahorrado (opcional)") { money($draft.initial) }
 
                 if draft.kind == .debt {
-                    field("Cuota mensual") { money($draft.monthlyPayment) }
+                    field(draft.debtType == .card ? "Cuota del saldo que ya traes (opcional)" : "Cuota mensual") { money($draft.monthlyPayment) }
+                    if draft.debtType == .card {
+                        Text("Las compras que anotes con esta tarjeta a cuotas se suman solas a la cuota de cada mes.")
+                            .font(.kuki(13, .medium)).foregroundStyle(K.muted)
+                    }
                     field("Día de pago") {
                         Picker("Día de pago", selection: $draft.paymentDay) {
                             Text("No sé").tag(0)
@@ -498,7 +588,7 @@ struct GoalEditor: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     field("Tasa de interés efectiva anual % (opcional)") {
-                        TextField("Ej. 28", value: $draft.interestRate, format: .number)
+                        TextField("Ej. 28", value: $draft.interestRate.orEmpty, format: .number)
                             .keyboardType(.decimalPad)
                             .font(.kuki(17, .semibold))
                     }
@@ -536,7 +626,7 @@ struct GoalEditor: View {
 
     /// Una deuda necesita su cuota: sin ella no hay plan de pago ni avisos.
     private var valid: Bool {
-        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.target > 0 && (draft.kind == .saving || draft.monthlyPayment > 0)
+        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.target > 0 && (draft.kind == .saving || draft.monthlyPayment > 0 || draft.debtType == .card) // la tarjeta suma la cuota de sus compras
     }
 
     private var debtTypePicker: some View {
@@ -578,7 +668,7 @@ struct GoalEditor: View {
     private func money(_ value: Binding<Int>) -> some View {
         HStack(spacing: 4) {
             Text(Currency.current.symbol).font(.kuki(17, .bold))
-            TextField("0", value: value, format: .number.locale(Currency.current.locale))
+            MoneyField(value: value)
                 .keyboardType(.numberPad)
                 .font(.kuki(17, .semibold))
         }

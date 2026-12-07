@@ -16,6 +16,7 @@ struct HomeView: View {
     @Query private var goals: [Goal]
     @State private var editingFixed: FixedDraft?
     @State private var contributing: Contribution?
+    @State private var goalDetail: Goal?
     @State private var editingGoal: GoalDraft?
     @State private var showDebtPlan = false
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
@@ -35,6 +36,7 @@ struct HomeView: View {
                 header
                 hero
                 planCard
+                cuotasQuestions
                 upcoming
                 if !movements.isEmpty || !goals.isEmpty {
                     Button { showDiagnosis = true } label: {
@@ -60,6 +62,7 @@ struct HomeView: View {
         .sheet(item: $editingFixed) { FixedEditor(draft: $0) }
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
+        .sheet(item: $goalDetail) { GoalDetail(goal: $0) }
         .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
         .sheet(item: $editingGoal) { GoalEditor(draft: $0) }
         .sheet(isPresented: $showDebtPlan) { DebtPlanView(suggestedExtra: Planner.thisMonth(movements: movements, goals: goals, fixed: fixed).available) }
@@ -114,12 +117,65 @@ struct HomeView: View {
             return (f.uid, f.icon, f.color, f.name, days(due), f.amount, { editingFixed = FixedDraft(f) })
         }
         let debtSoon = goals.compactMap { g -> (id: String, icon: String, color: Color, name: String, days: Int, amount: Int, open: () -> Void)? in
-            guard g.monthlyPayment > 0, g.target > g.progress(movements), let due = g.nextPayment(),
+            guard g.target > g.progress(movements), let due = g.nextPayment(), g.payment(movements, due: due) > 0,
                   (1...7).contains(days(due)), !g.isPaid(due: due, movements) else { return nil }
-            return (g.uid, g.symbol, g.color, "Cuota \(g.name)", days(due), min(g.monthlyPayment, g.target - g.progress(movements)),
-                    { contributing = Contribution(goal: g, suggested: g.monthlyPayment) })
+            return (g.uid, g.symbol, g.color, "Cuota \(g.name)", days(due), min(g.payment(movements, due: due), g.target - g.progress(movements)),
+                    { contributing = Contribution(goal: g, suggested: g.payment(movements, due: due)) })
         }
         return (fixedSoon + debtSoon).sorted { $0.days < $1.days }
+    }
+
+    /// Compras con tarjeta que llegaron por SMS o Apple Pay: el banco no dice a cuántas cuotas fueron.
+    @ViewBuilder private var cuotasQuestions: some View {
+        let unknown = movements.filter { $0.installments == 0 && !$0.chargedDebtID.isEmpty }
+        if !unknown.isEmpty {
+            VStack(spacing: 10) {
+                ForEach(unknown.prefix(3)) { m in cuotasQuestion(m) }
+            }
+            .animation(.snappy, value: unknown.count)
+        }
+    }
+
+    private func cuotasQuestion(_ m: Movement) -> some View {
+        let card = goals.first { $0.uid == m.chargedDebtID }
+        let set = { (n: Int) in
+            let context = context
+            withAnimation(.snappy) { m.installments = n }
+            try? context.save()
+            Store.didChange()
+            UndoToast.shared.show(n == 1 ? "Anotada a 1 cuota" : "Anotada a \(n) cuotas") {
+                withAnimation(.snappy) { m.installments = 0 }
+                try? context.save()
+                Store.didChange()
+            }
+        }
+        return HStack(spacing: 12) {
+            Image(systemName: "creditcard").font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                .frame(width: 38, height: 38).background(card?.color ?? K.mintSoft, in: .rect(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("¿A cuántas cuotas?").font(.kuki(15, .heavy)).foregroundStyle(K.ink).lineLimit(1)
+                Text("\(m.title) · \((-m.amount).money)").font(.kuki(13, .semibold)).foregroundStyle(K.muted)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 4)
+            Menu {
+                ForEach([2, 3, 6, 12, 24, 36], id: \.self) { n in Button("\(n) cuotas") { set(n) } }
+            } label: {
+                Text("Más").font(.kuki(14, .bold)).foregroundStyle(K.ink).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(K.line, in: .capsule)
+            }
+            .accessibilityLabel("Elegir más cuotas")
+            Button { set(1) } label: {
+                Text("1").font(.kuki(14, .bold)).foregroundStyle(K.onButton)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(K.button, in: .capsule)
+            }
+            .accessibilityLabel("A una cuota")
+        }
+        .buttonStyle(.plain)
+        .padding(12)
+        .kukiCard(radius: 20)
     }
 
     /// Sí: abre Abonar con la cuota (la persona confirma el monto). Todavía no: deja de preguntar por esa cuota.
@@ -128,13 +184,20 @@ struct HomeView: View {
         let when = cal.isDateInToday(due) ? "se paga hoy" : cal.isDateInYesterday(due) ? "tocaba ayer"
             : "tocaba el " + due.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "es_CO")))
         return HStack(spacing: 12) {
-            Image(systemName: g.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
-                .frame(width: 38, height: 38).background(g.color, in: .rect(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 1) {
-                Text("¿Ya pagaste la cuota de \(g.name)?").font(.kuki(15, .heavy)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.75)
-                Text("\(g.monthlyPayment.money) · \(when)").font(.kuki(13, .semibold)).foregroundStyle(K.muted).lineLimit(1)
+            // Tocar el nombre abre el detalle de la deuda
+            Button { goalDetail = g } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: g.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(K.inkDeep)
+                        .frame(width: 38, height: 38).background(g.color, in: .rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("¿Ya pagaste la cuota de \(g.name)?").font(.kuki(15, .heavy)).foregroundStyle(K.ink).lineLimit(1).minimumScaleFactor(0.75)
+                        Text("\(g.payment(movements, due: due).money) · \(when)").font(.kuki(13, .semibold)).foregroundStyle(K.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                }
+                .contentShape(.rect)
             }
-            Spacer(minLength: 4)
+            .accessibilityHint("Ver el detalle de \(g.name)")
             Button {
                 let previous = g.lastSkippedDue
                 let context = context
@@ -150,7 +213,7 @@ struct HomeView: View {
                     .background(K.line, in: .capsule)
             }
             .accessibilityLabel("Todavía no la he pagado")
-            Button { contributing = Contribution(goal: g, suggested: g.monthlyPayment) } label: {
+            Button { contributing = Contribution(goal: g, suggested: g.payment(movements, due: due)) } label: {
                 Text("Sí").font(.kuki(14, .bold)).foregroundStyle(K.onButton)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(K.button, in: .capsule)
@@ -204,6 +267,8 @@ struct HomeView: View {
                              source: "fixed", paymentMethod: f.paymentMethod)
             m.iconOverride = f.icon
             m.hexOverride = f.hex
+            // Con tarjeta de crédito: el cobro suma a la deuda de la tarjeta (1 cuota)
+            m.chargedDebtID = PaymentMethod.debtFor(label: m.paymentMethod, amount: m.amount)
             context.insert(m)
             added = m
         }
@@ -306,7 +371,7 @@ struct HomeView: View {
     /// Sin deudas ni metas, invita a crear la primera.
     @ViewBuilder private var planCard: some View {
         let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) }
-        let ready = debts.filter { $0.monthlyPayment > 0 }.map { $0.engineDebt(movements) }
+        let ready = debts.filter { $0.payment(movements) > 0 }.map { $0.engineDebt(movements) }
         let suggestions = Planner.thisMonth(movements: movements, goals: goals, fixed: fixed).suggestions
         if !ready.isEmpty, let plan = DebtEngine.plan(ready, extra: 0, strategy: .avalanche),
            let first = debts.first(where: { $0.uid == plan.order.first }) {
@@ -489,10 +554,10 @@ struct StreakBadge: View {
                 Text(streak == 0 ? "Empieza tu racha" : "\(streak) \(streak == 1 ? "día" : "días") de racha")
                     .font(.kuki(18, .heavy)).foregroundStyle(K.ink)
                     .contentTransition(.numericText(value: Double(streak)))
-                HStack(spacing: 10) {
+                HStack(spacing: 2) {
                     ForEach((0..<7).reversed(), id: \.self) { back in
                         let d = cal.date(byAdding: .day, value: -back, to: today)!
-                        let tint = moved.contains(d) ? K.coral : calm.contains(d) ? K.income : K.line
+                        let tint = moved.contains(d) ? K.coral : calm.contains(d) ? K.income : back == 0 ? K.muted : K.line
                         VStack(spacing: 6) {
                             Text(d.formatted(.dateTime.weekday(.narrow).locale(Locale(identifier: "es_CO"))).uppercased())
                                 .font(.kuki(12, .bold)).foregroundStyle(back == 0 ? K.ink : K.muted)
@@ -500,9 +565,13 @@ struct StreakBadge: View {
                                 .font(.system(size: 18, weight: .bold))
                                 .foregroundStyle(tint)
                                 .frame(width: 30, height: 30)
-                                .background(tint == K.line ? .clear : tint.opacity(0.12), in: .circle)
+                                .background(tint == K.line || tint == K.muted ? .clear : tint.opacity(0.12), in: .circle)
                                 .symbolEffect(.bounce, value: calm.contains(d))
                         }
+                        // Hoy va resaltado para que se sepa en qué día estás
+                        .padding(.horizontal, 4).padding(.vertical, 6)
+                        .background(back == 0 ? K.mint.opacity(0.25) : .clear, in: .capsule)
+                        .accessibilityAddTraits(back == 0 ? .isSelected : [])
                     }
                 }
                 if moved.contains(today) {
@@ -560,7 +629,7 @@ struct MovementList: View {
 
     private func delete(_ m: Movement) {
         let copy = (m.title, m.category, m.amount, m.date, m.source, m.paymentMethod)
-        let extra = (m.customCategory, m.goalID, m.iconOverride, m.hexOverride)
+        let extra = (m.customCategory, m.goalID, m.iconOverride, m.hexOverride, m.chargedDebtID, m.installments)
         // Guardar el contexto ya: esta vista puede desaparecer (lista vacía) antes de tocar «Deshacer»
         let context = context
         withAnimation(.snappy) { context.delete(m) }
@@ -569,7 +638,7 @@ struct MovementList: View {
         UndoToast.shared.show("Borré \(copy.0) \(Pet.current.emoji)") {
             let back = Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
                                 source: copy.4, paymentMethod: copy.5, customCategory: extra.0)
-            back.goalID = extra.1; back.iconOverride = extra.2; back.hexOverride = extra.3
+            back.goalID = extra.1; back.iconOverride = extra.2; back.hexOverride = extra.3; back.chargedDebtID = extra.4; back.installments = extra.5
             context.insert(back)
             try? context.save()
             Store.didChange()

@@ -3,6 +3,7 @@ import PDFKit
 import PhotosUI
 import VisionKit
 import SwiftData
+import UserNotifications
 
 @main
 struct KukiApp: App {
@@ -11,6 +12,7 @@ struct KukiApp: App {
         if Demo.on { return }       // los datos de demo no suben a iCloud
         #endif
         CloudPrefs.start()
+        UNUserNotificationCenter.current().delegate = ForegroundBanners.shared
     }
 
     var body: some Scene {
@@ -23,6 +25,14 @@ struct KukiApp: App {
         if Demo.on { Demo.prepare(); return Demo.container }
         #endif
         return Store.container
+    }
+}
+
+/// Sin delegado, iOS esconde los avisos que llegan con Kuki abierta (p. ej. la alerta del 80% al anotar).
+final class ForegroundBanners: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = ForegroundBanners()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
     }
 }
 

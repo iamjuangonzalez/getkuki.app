@@ -252,7 +252,7 @@ enum KukiTools {
     static func simulateDebt(_ args: [String: Any], movements: [Movement], goals: [Goal], now: Date = .now) -> String {
         let es = Locale(identifier: "es_CO")
         let month = { (n: Int) in (Calendar.current.date(byAdding: .month, value: n, to: now) ?? now).formatted(.dateTime.month(.wide).year().locale(es)) }
-        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.monthlyPayment > 0 }
+        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.payment(movements) > 0 }
         guard !debts.isEmpty else { return "error: no hay deudas con cuota registrada" }
         let ready = debts.map { $0.engineDebt(movements) }
 
@@ -280,7 +280,7 @@ enum KukiTools {
     static func analystSummary(movements: [Movement], goals: [Goal], fixed: [FixedExpense], now: Date = .now) -> String {
         let es = Locale(identifier: "es_CO")
         let month = { (n: Int) in (Calendar.current.date(byAdding: .month, value: n, to: now) ?? now).formatted(.dateTime.month(.wide).year().locale(es)) }
-        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.monthlyPayment > 0 }
+        let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) && $0.payment(movements) > 0 }
         let name = Dictionary(debts.map { ($0.uid, $0.name) }, uniquingKeysWith: { a, _ in a })
         var lines = ["Cálculos de la app (usa estos números tal cual; no hagas tus propias cuentas de intereses):"]
 
@@ -298,7 +298,7 @@ enum KukiTools {
             }
             if let first = debts.first(where: { $0.uid == base.order.first }) {
                 let d = first.engineDebt(movements)
-                for once in [first.monthlyPayment, 500_000] where once < d.balance {
+                for once in [first.payment(movements), 500_000] where once < d.balance {
                     if let r = DebtEngine.prepayment(balance: d.balance, ea: d.ea, payment: d.minimumPayment, extra: once) {
                         lines.append("  Abono único de \(once.money) hoy a \(first.name): reducir plazo ahorra \(r.termSavings.money) y termina \(r.monthsGained) meses antes; reducir cuota ahorra \(r.installmentSavings.money) y la cuota baja a \(r.newPayment.money).")
                     }
@@ -307,7 +307,7 @@ enum KukiTools {
         } else if !debts.isEmpty {
             lines.append("- Con las cuotas actuales alguna deuda no baja (la cuota no cubre los intereses).")
         }
-        let missing = goals.filter { $0.kind == .debt && $0.monthlyPayment <= 0 }.map(\.name)
+        let missing = goals.filter { $0.kind == .debt && $0.payment(movements) <= 0 }.map(\.name)
         if !missing.isEmpty { lines.append("- Deudas sin cuota registrada (no entran en el plan): \(missing.joined(separator: ", ")).") }
 
         let suggestion = Planner.thisMonth(movements: movements, goals: goals, fixed: fixed)
@@ -329,7 +329,8 @@ enum KukiTools {
             let done = g.progress(all)
             var s = "- \(g.kind == .debt ? "Deuda" : "Ahorro") \(g.name): \(done.money) de \(g.target.money)"
             if g.interestRate > 0 { s += ", tasa \(g.interestRate)% EA" }
-            if g.monthlyPayment > 0 { s += ", cuota \(g.monthlyPayment.money)" }
+            let cuota = g.payment(all)
+            if cuota > 0 { s += ", cuota del mes \(cuota.money)" }
             if g.paymentDay > 0 { s += ", paga el día \(g.paymentDay)" }
             if let t = g.type { s += " (\(t.name))" }
             if let d = g.deadline { s += ", fecha \(d.formatted(.dateTime.day().month().year()))" }

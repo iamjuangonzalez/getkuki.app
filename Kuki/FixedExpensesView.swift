@@ -314,7 +314,13 @@ struct FixedEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var wentToCancel = false
-    private let methods = Store.paymentMethods
+    @State private var choosingMethod = false
+    @Query private var goals: [Goal]
+    /// Nombre de la deuda de la tarjeta de crédito elegida, si tiene una.
+    private var chargedDebt: String? {
+        let id = PaymentMethod.debtFor(label: draft.paymentMethod, amount: -1)
+        return id.isEmpty ? nil : goals.first { $0.uid == id }?.name
+    }
     private let months: [String] = {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Locale(identifier: "es_CO")
@@ -342,7 +348,7 @@ struct FixedEditor: View {
                 field("Cuánto se cobra") {
                     HStack(spacing: 4) {
                         Text(Currency.current.symbol).font(.kuki(17, .bold))
-                        TextField("0", value: $draft.amount, format: .number.locale(Currency.current.locale))
+                        MoneyField(value: $draft.amount)
                             .keyboardType(.numberPad)
                             .font(.kuki(17, .semibold))
                     }
@@ -368,23 +374,22 @@ struct FixedEditor: View {
                     }
                 }
 
-                if !methods.isEmpty {
-                    field("Con qué pagas (opcional)") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(methods, id: \.self) { m in
-                                    let on = draft.paymentMethod == m
-                                    Button { draft.paymentMethod = on ? "" : m } label: {
-                                        Text(m).font(.kuki(14, .bold))
-                                            .foregroundStyle(on ? K.onButton : K.ink)
-                                            .padding(.horizontal, 12).padding(.vertical, 7)
-                                            .background(on ? K.button : K.line, in: .capsule)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
+                field("Con qué pagas (opcional)") {
+                    Button { choosingMethod = true } label: {
+                        HStack {
+                            Text(draft.paymentMethod.isEmpty ? "Ninguno" : draft.paymentMethod)
+                                .font(.kuki(17, .semibold)).foregroundStyle(draft.paymentMethod.isEmpty ? K.muted : K.ink)
+                            Spacer()
+                            Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
                         }
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
+                }
+                if let debt = chargedDebt {
+                    Label("Cada cobro se suma a la deuda de \(debt), a 1 cuota.", systemImage: "creditcard.fill")
+                        .font(.kuki(13, .semibold)).foregroundStyle(K.muted)
+                        .padding(.top, -10)
                 }
 
                 if draft.kind == .subscription {
@@ -417,6 +422,10 @@ struct FixedEditor: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(K.bg)
+        .sheet(isPresented: $choosingMethod) {
+            MethodPickerSheet(methods: Store.paymentMethods, selected: $draft.paymentMethod)
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private var cancelLink: URL? {

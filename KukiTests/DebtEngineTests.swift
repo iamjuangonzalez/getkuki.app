@@ -119,6 +119,11 @@ final class DebtPaymentTests: XCTestCase {
         XCTAssertNil(card.unpaidRecentDue([], now: d(3, 22), cal: cal))                       // pasaron más de 5 días
         card.lastSkippedDue = d(3, 15)
         XCTAssertNil(card.unpaidRecentDue([], now: d(3, 16), cal: cal))                       // dijo "aún no"
+        // Pagó tarde (4 días después): ya no pregunta
+        card.lastSkippedDue = nil
+        let late = Movement(title: "Abono · Tarjeta", category: .goals, amount: -150_000, date: d(3, 19))
+        late.goalID = card.uid
+        XCTAssertNil(card.unpaidRecentDue([late], now: d(3, 19), cal: cal))
     }
 }
 
@@ -137,9 +142,48 @@ final class CreditCardTests: XCTestCase {
         // La compra sube la deuda y el pago la baja: 1.000.000 + 200.000 − 300.000
         XCTAssertEqual(card.target - card.progress(all), 900_000)
         XCTAssertEqual(card.paid(all), 300_000)
+        // De las compras con la tarjeta, ningún abono cubre nada aún; tras el pago de 300.000 no queda nada por cubrir
+        XCTAssertEqual(card.unpaidCharges([purchase]), 200_000)
+        XCTAssertEqual(card.unpaidCharges(all), 0)
         // "Te quedan": la compra cuenta como gasto, el pago a la tarjeta no (no se resta dos veces)
         XCTAssertEqual(Stats.month(all).spent, 200_000)
         XCTAssertEqual(Stats.month(all).left, 2_800_000)
         XCTAssertEqual(Insights.spent(all), 200_000)
+    }
+
+    func testInstallmentsAddToMonthlyPayment() {
+        let cal = Calendar(identifier: .gregorian)
+        let d = { (m: Int, day: Int) in cal.date(from: DateComponents(year: 2026, month: m, day: day))! }
+        let card = Goal(kind: .debt, name: "NU", emoji: "", target: 500_000, monthlyPayment: 100_000)
+        card.debtType = "card"
+        card.paymentDay = 5
+        // Compra de 300.000 a 3 cuotas sin intereses (tasa 0) en marzo: se cobra abril, mayo y junio
+        let tv = Movement(title: "TV", category: .home, amount: -300_000, date: d(3, 20))
+        tv.chargedDebtID = card.uid
+        tv.installments = 3
+        // Compra de 50.000 a 1 cuota en abril: toda en mayo
+        let food = Movement(title: "Mercado", category: .food, amount: -50_000, date: d(4, 10))
+        food.chargedDebtID = card.uid
+        let all = [tv, food]
+
+        XCTAssertEqual(card.payment(all, due: d(3, 5), cal: cal), 100_000)            // marzo: solo la cuota escrita
+        XCTAssertEqual(card.payment(all, due: d(4, 5), cal: cal), 200_000)            // + 1/3 del TV
+        XCTAssertEqual(card.payment(all, due: d(5, 5), cal: cal), 250_000)            // + TV + mercado
+        XCTAssertEqual(card.payment(all, due: d(7, 5), cal: cal), 100_000)            // el TV ya se pagó
+        food.installments = 0                                                          // llegó por SMS, sin confirmar: cuenta como 1
+        XCTAssertEqual(card.payment(all, due: d(5, 5), cal: cal), 250_000)
+        // Con tasa, la cuota de la compra incluye intereses (más de 100.000 al mes)
+        card.interestRate = 28
+        XCTAssertGreaterThan(card.payment([tv], due: d(4, 5), cal: cal), 200_000)
+    }
+
+    func testSetBalanceMatchesBank() {
+        let card = Goal(kind: .debt, name: "NU", emoji: "", target: 500_000, monthlyPayment: 100_000)
+        let buy = Movement(title: "TV", category: .home, amount: -80_000)
+        buy.chargedDebtID = card.uid
+        let pay = Movement(title: "Abono", category: .goals, amount: -30_000)
+        pay.goalID = card.uid
+        card.setBalance(1_200_000, [buy, pay])
+        XCTAssertEqual(card.target - card.progress([buy, pay]), 1_200_000)
     }
 }

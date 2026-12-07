@@ -58,7 +58,7 @@ enum Diagnosis {
                          now: Date = .now, cal: Calendar = .current) -> Result {
         let income = monthlyIncome(movements, now: now, cal: cal)
         let debts = goals.filter { $0.kind == .debt && $0.target > $0.progress(movements) }
-        let installments = debts.reduce(0) { $0 + min($1.monthlyPayment, $1.target - $1.progress(movements)) }
+        let installments = debts.reduce(0) { $0 + min($1.payment(movements), $1.target - $1.progress(movements)) }
         let fixedMonth = fixed.reduce(0) { $0 + $1.perMonth }
         var indicators: [Indicator] = []
         var flags: [Flag] = []
@@ -146,7 +146,7 @@ enum Diagnosis {
             flags.append(.init(id: "committed", title: "El \(percent(r)) de lo que entra ya está comprometido",
                                detail: "Entre cuotas y gastos fijos (\((installments + fixedMonth).money)) queda poco margen para imprevistos."))
         }
-        let missing = debts.filter { $0.monthlyPayment <= 0 }
+        let missing = debts.filter { $0.payment(movements) <= 0 }
         if !missing.isEmpty {
             flags.append(.init(id: "missing", title: "\(missing.count == 1 ? "Una deuda no tiene" : "\(missing.count) deudas no tienen") cuota",
                                detail: "Sin la cuota, Kuki no puede incluirlas en el endeudamiento ni en el plan de pago."))

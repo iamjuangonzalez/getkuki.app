@@ -29,11 +29,13 @@ enum CloudBackup {
         var amount, hexOverride: Int
         var date: Date
         var isTransfer: Bool
+        var installments: Int? // opcional: los respaldos de antes no lo traen
 
         init(_ m: Movement) {
             (uid, title, source, paymentMethod, customCategory) = (m.uid, m.title, m.source, m.paymentMethod, m.customCategory)
             (goalID, chargedDebtID, iconOverride, hexOverride) = (m.goalID, m.chargedDebtID, m.iconOverride, m.hexOverride)
             (category, amount, date, isTransfer) = (m.category, m.amount, m.date, m.isTransfer)
+            installments = m.installments == 1 ? nil : m.installments
         }
 
         func make() -> Movement {
@@ -41,6 +43,7 @@ enum CloudBackup {
                              source: source, paymentMethod: paymentMethod, customCategory: customCategory)
             (m.uid, m.goalID, m.chargedDebtID, m.isTransfer, m.iconOverride, m.hexOverride) =
                 (uid, goalID, chargedDebtID, isTransfer, iconOverride, hexOverride)
+            m.installments = installments ?? 1
             return m
         }
     }

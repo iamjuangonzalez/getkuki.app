@@ -71,6 +71,7 @@ final class Movement {
     var goalID: String = "" // si es un abono, la meta a la que pertenece
     /// Compra con tarjeta de crédito: uid de la deuda de esa tarjeta (la compra la sube).
     var chargedDebtID: String = ""
+    var installments: Int = 1   // cuotas de una compra con tarjeta de crédito
     /// Pago a una tarjeta de crédito: no es gasto nuevo (la compra ya contó), así no se resta dos veces.
     var isTransfer: Bool = false
     var iconOverride: String = "" // ícono propio (ej. el del gasto fijo que lo creó); vacío = el de la categoría
@@ -333,6 +334,19 @@ final class Goal {
             - movements.filter { $0.chargedDebtID == uid }.reduce(0) { $0 - $1.amount }
     }
 
+    /// "Actualizar saldo": lo que dice el banco que debes. Mueve el total para que lo que falta (target − progress) sea ese saldo;
+    /// no crea movimientos, así no cambia el gasto del mes.
+    func setBalance(_ balance: Int, _ movements: [Movement]) {
+        target = max(1, max(0, balance) + progress(movements))   // ponytail: con saldo 0 puede quedar faltando 1 peso si las compras superan lo pagado
+    }
+
+    /// Compras anotadas con esta tarjeta que ningún abono ha cubierto: pagarlas no es gasto nuevo (ya contaron al comprar).
+    func unpaidCharges(_ movements: [Movement]) -> Int {
+        let charged = movements.filter { $0.chargedDebtID == uid }.reduce(0) { $0 - $1.amount }
+        let repaid = movements.filter { $0.goalID == uid && $0.isTransfer }.reduce(0) { $0 - $1.amount }
+        return max(0, charged - repaid)
+    }
+
     /// Lo abonado (para mostrar "Pagado"), sin contar las compras nuevas.
     func paid(_ movements: [Movement]) -> Int {
         initial + movements.filter { $0.goalID == uid }.reduce(0) { $0 - $1.amount }
@@ -383,28 +397,45 @@ final class Goal {
         return FixedExpense.nextDue(cycle: .monthly, day: paymentDay, month: 1, after: now, cal: cal)
     }
 
-    /// ¿Ya abonó a esta cuota? Cuenta cualquier abono en los 25 días antes del pago.
+    /// Cuota mensual de una compra a `n` cuotas con la tasa de esta tarjeta. A 1 cuota no hay intereses.
+    func installment(of amount: Int, in n: Int) -> Int {
+        n <= 1 ? amount : DebtEngine.payment(principal: amount, ea: (0...100).contains(interestRate) ? interestRate : 0, months: n)
+    }
+
+    /// Lo que toca pagar en el mes de `due`: la cuota escrita (la del saldo que ya traías) más lo que toca de cada compra
+    /// a cuotas con esta tarjeta. Sin día de pago, el mes actual.
+    // ponytail: cada compra se cobra desde el mes siguiente; no conoce la fecha de corte de cada banco
+    func payment(_ movements: [Movement], due: Date? = nil, cal: Calendar = .current) -> Int {
+        let month = cal.dateInterval(of: .month, for: due ?? nextPayment(cal: cal) ?? .now)!.start
+        return movements.filter { $0.chargedDebtID == uid }.reduce(monthlyPayment) { sum, m in
+            let start = cal.dateInterval(of: .month, for: m.date)!.start
+            let k = cal.dateComponents([.month], from: start, to: month).month ?? 0
+            return (1...max(1, m.installments)).contains(k) ? sum + installment(of: -m.amount, in: m.installments) : sum
+        }
+    }
+
+    /// ¿Ya abonó a esta cuota? Cuenta cualquier abono desde 25 días antes hasta 5 días después (pagos atrasados).
     // ponytail: no distingue una cuota de un abono extra; basta para no avisar ni proyectar dos veces
     func isPaid(due: Date, _ movements: [Movement], cal: Calendar = .current) -> Bool {
         let from = cal.date(byAdding: .day, value: -25, to: cal.startOfDay(for: due))!
-        let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: due))!
+        let to = cal.date(byAdding: .day, value: 6, to: cal.startOfDay(for: due))!
         return movements.contains { $0.goalID == uid && $0.amount < 0 && $0.date >= from && $0.date < to }
     }
 
     /// Cuota de este mes que aún no se ha pagado (para la proyección). 0 si no aplica.
     func pendingPayment(_ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Int {
         let remaining = target - progress(movements)
-        guard monthlyPayment > 0, remaining > 0, let due = nextPayment(after: now, cal: cal),
+        guard remaining > 0, let due = nextPayment(after: now, cal: cal),
               cal.isDate(due, equalTo: now, toGranularity: .month), !isPaid(due: due, movements, cal: cal) else { return 0 }
-        return min(monthlyPayment, remaining)
+        return min(payment(movements, due: due, cal: cal), remaining)
     }
 
     /// Cuota de hoy o de los últimos 5 días sin abono: el Home pregunta "¿Ya pagaste la cuota?".
     func unpaidRecentDue(_ movements: [Movement], now: Date = .now, cal: Calendar = .current) -> Date? {
-        guard kind == .debt, paymentDay > 0, monthlyPayment > 0, target > progress(movements) else { return nil }
+        guard kind == .debt, paymentDay > 0, target > progress(movements) else { return nil }
         let today = cal.startOfDay(for: now)
         let due = FixedExpense.nextDue(cycle: .monthly, day: paymentDay, month: 1, after: cal.date(byAdding: .day, value: -5, to: today)!, cal: cal)
-        guard due <= today, !isPaid(due: due, movements, cal: cal),
+        guard due <= today, payment(movements, due: due, cal: cal) > 0, !isPaid(due: due, movements, cal: cal),
               lastSkippedDue.map({ cal.isDate($0, inSameDayAs: due) }) != true else { return nil }
         return due
     }
