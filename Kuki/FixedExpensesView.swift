@@ -91,6 +91,8 @@ struct FixedExpensesView: View {
         }
         .background(K.bg)
         .sheet(item: $editing) { FixedEditor(draft: $0) }
+        .tourOverlay([.fixed])
+        .onChange(of: editing != nil) { if editing != nil, Tour.shared.step == .fixed { Tour.shared.finish() } }
         .sheet(isPresented: $showBrands, onDismiss: { editing = picked; picked = nil }) {
             BrandPicker(added: Set(items.map { $0.name.lowercased() })) { picked = $0; showBrands = false }
         }
@@ -158,6 +160,7 @@ struct FixedExpensesView: View {
                 ForEach(left.filter { $0.kind == .home }) { templateChip($0) }
                 chip { Label("Otro gasto", systemImage: "plus") } action: { editing = FixedDraft() }
             }
+            .tourTarget(.fixed)
         }
     }
 }

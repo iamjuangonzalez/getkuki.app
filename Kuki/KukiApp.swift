@@ -152,6 +152,7 @@ struct RootView: View {
     @State private var statementError: String?
     @AppStorage("aiConsent", store: Store.defaults) private var aiConsent = false
     @Environment(Auth.self) private var auth
+    @Environment(\.modelContext) private var context
     #if DEBUG
     init() {
         if Demo.on { _tab = State(initialValue: Demo.tab); _adding = State(initialValue: Demo.openAdd ? AddPrefill() : nil) }
@@ -206,6 +207,17 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: tab)
         .onChange(of: tab) { if quickOpen { closeQuick() } }
         .sheet(item: $adding) { AddExpenseView(prefill: $0) }
+        .tourOverlay([.plus, .done])
+        .onChange(of: adding != nil) { if adding != nil, Tour.shared.step == .plus { Tour.shared.step = .amount } }
+        .task {
+            #if DEBUG
+            if Demo.on { return }
+            if UserDefaults.standard.bool(forKey: "tour") { Store.defaults.set(false, forKey: Tour.doneKey); try? await Task.sleep(for: .seconds(0.8)); Tour.shared.step = .plus; return } // -tour 1
+            #endif
+            try? await Task.sleep(for: .seconds(0.8)) // que Inicio termine de aparecer
+            let expenses = (try? context.fetchCount(FetchDescriptor<Movement>(predicate: #Predicate { $0.amount < 0 }))) ?? 0
+            Tour.shared.startIfNew(hasExpenses: expenses > 0)
+        }
         .sheet(isPresented: $showVoice, onDismiss: openQueued) {
             VoiceCaptureView { queued = $0; showVoice = false }
         }
@@ -320,6 +332,7 @@ struct RootView: View {
             .overlay(Circle().stroke(K.buttonShadow.opacity(0.25), lineWidth: 1.5))
             .shadow(color: K.mint.opacity(quickOpen ? 0 : 0.45), radius: 10, y: 4)
             .contentShape(.circle)
+            .tourTarget(.plus)
             .onTapGesture { if quickOpen { closeQuick() } else { adding = AddPrefill() } }
             .onLongPressGesture(minimumDuration: 0.3) { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { quickOpen = true } }
             .sensoryFeedback(.impact(weight: .medium), trigger: quickOpen)

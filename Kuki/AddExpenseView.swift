@@ -63,9 +63,9 @@ struct AddExpenseView: View {
             .accessibilityLabel("Monto \(amount.money). Toca para cambiarlo")
 
             if keypadOpen {
-                summary
+                summary.tourTarget(.category)
                 Spacer(minLength: 0)
-                keypad
+                keypad.tourTarget(.amount)
             } else {
                 details
                 Spacer(minLength: 0)
@@ -75,6 +75,7 @@ struct AddExpenseView: View {
                     .buttonStyle(PrimaryButton())
                     .disabled(amount == 0)
                     .opacity(amount == 0 ? 0.4 : 1)
+                    .tourTarget(.save)
             }
         }
         .animation(.snappy, value: keypadOpen)
@@ -83,6 +84,8 @@ struct AddExpenseView: View {
         .background(K.bg)
         .sensoryFeedback(.impact(weight: .light), trigger: digits)
         .onChange(of: note) { suggestCategory() }
+        .tourOverlay([.amount, .category, .save], canNext: Tour.shared.step == .category || (Tour.shared.step == .amount && amount > 0))
+        .onDisappear { if [.amount, .category, .save].contains(Tour.shared.step) { Tour.shared.step = .plus } } // cerró sin guardar: vuelve al +
         .sheet(item: $sheet) { s in
             switch s {
             case .category:
@@ -285,6 +288,7 @@ struct AddExpenseView: View {
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()
         Store.didChange(recordedToday: cal.isDateInToday(when))
+        if [.amount, .category, .save].contains(Tour.shared.step) { Tour.shared.step = .done }
         dismiss()
     }
 }

@@ -32,6 +32,7 @@
 		496D4E34C4210EFCD1B01033 /* DebtEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F9951E36A5C63DC137DA45 /* DebtEngineTests.swift */; };
 		4FC3980EE5FAF845AE93B66A /* DebtPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89EF4A50A9678D83517C11F5 /* DebtPlanView.swift */; };
 		5C5987E1CCDE11410B63766B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AD56B380426983891CFDC69 /* LoginView.swift */; };
+		6FC8DCE70FEB801B00E33B77 /* Tour.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1CE94B6548E06B6DFBF69B /* Tour.swift */; };
 		71462C3C464B14F7973CD7BC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1009B9721A8B14DBE09ED574 /* PrivacyInfo.xcprivacy */; };
 		7180CB16DE6FD017F1B17930 /* InsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5721ED484D30EE67C9B8B823 /* InsightsTests.swift */; };
 		7255D61DAC02AAB228EC1623 /* KukiChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED3F6DDFB2AEF90EF506FE2 /* KukiChat.swift */; };
@@ -143,6 +144,7 @@
 		D169CBC8155DAE22F0741A7D /* BrandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTests.swift; sourceTree = "<group>"; };
 		D9E212E7D6A7DC120E2D6244 /* FixedExpensesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedExpensesView.swift; sourceTree = "<group>"; };
 		E03DF65161F732A960B8F682 /* StatementTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementTextTests.swift; sourceTree = "<group>"; };
+		EC1CE94B6548E06B6DFBF69B /* Tour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tour.swift; sourceTree = "<group>"; };
 		EF10945D288AFCB01F85D203 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
 		F4339B3A6EE3117A78832105 /* CloudBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBackupTests.swift; sourceTree = "<group>"; };
 		F4EC42BC187AE793D11796CF /* CloudPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudPrefs.swift; sourceTree = "<group>"; };
@@ -200,6 +202,7 @@
 				9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */,
 				FBD9A703EC6DF4617987F266 /* Statement.swift */,
 				B75287C362C46236450BE535 /* StatementView.swift */,
+				EC1CE94B6548E06B6DFBF69B /* Tour.swift */,
 			);
 			path = Kuki;
 			sourceTree = "<group>";
@@ -460,6 +463,7 @@
 				A27A08BC99026DFA56E7B207 /* StatementView.swift in Sources */,
 				FFCB1100A34D58CE3868DF53 /* Store.swift in Sources */,
 				0B384F3D37DA05076F40AFCA /* Theme.swift in Sources */,
+				6FC8DCE70FEB801B00E33B77 /* Tour.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

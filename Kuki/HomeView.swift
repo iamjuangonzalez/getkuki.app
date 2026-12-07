@@ -60,7 +60,8 @@ struct HomeView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $editingFixed) { FixedEditor(draft: $0) }
-        .sheet(isPresented: $showFixed) { FixedExpensesView() }
+        .sheet(isPresented: $showFixed, onDismiss: { if Tour.shared.step == .fixed { Tour.shared.finish() } }) { FixedExpensesView() }
+        .onChange(of: Tour.shared.step) { if Tour.shared.step == .fixed { showFixed = true } }
         .sheet(item: $contributing) { ContributeSheet(contribution: $0).presentationDetents([.large]) }
         .sheet(item: $goalDetail) { GoalDetail(goal: $0) }
         .sheet(isPresented: $showDiagnosis) { DiagnosisView() }
