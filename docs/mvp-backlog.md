@@ -100,6 +100,8 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 - [x] **M-8.4** Medios de pago con tipo (efectivo, débito, crédito, billetera) y últimos 4 dígitos; los SMS y extractos los reconocen por "*1234".
 - [x] **M-8.5** Tarjeta de crédito conectada a su deuda: la compra suma a la deuda y cuenta como gasto; el pago de la tarjeta no resta de "Te quedan" (no se cuenta dos veces). Ver decisiones.
 - [x] **M-8.6** Datos de la tarjeta en Medios de pago (corte, pago, tasa, cupo, cuota de manejo): crea su deuda sola (no gasta cupo gratis), la primera cuota sigue el corte y la deuda muestra «Tu tarjeta» con consejos y próximos pagos. Una cuenta principal (no crédito) guarda el saldo; se quitó Efectivo y «Tu saldo».
+- [x] **M-8.7** Tour guiado la primera vez: oscurece la pantalla, ilumina el control real y Kuki guía el primer gasto (+ → monto → categoría → Guardar) y luego el primer fijo. Avanza con los toques de verdad, se puede saltar y no sale a quien ya tiene gastos. En desarrollo: `-tour 1` lo fuerza.
+- [x] **M-8.8** «Borrar todos mis datos» en Cuenta: borra movimientos, categorías, cuentas, fijos, metas y deudas del iPhone, iCloud y la copia (se pisa con una vacía; no se restaura la vieja mientras no suba). La cuenta en D1 sigue abierta; para borrarla está «Eliminar cuenta».
 
 ### M-9 · Sincronizar con iCloud (2026-12-04)
 - [x] Movimientos, metas y gastos fijos van a CloudKit (base privada `iCloud.co.kuki.app`). Solo la app sincroniza; los widgets leen el mismo archivo sin sincronizar. Si falta el permiso de iCloud, la app sigue funcionando solo en el iPhone.

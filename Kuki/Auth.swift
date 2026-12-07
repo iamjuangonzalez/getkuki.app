@@ -114,11 +114,7 @@ final class Auth {
     /// Borra la cuenta: sesión, movimientos y preferencias, en este iPhone, en tu iCloud y en nuestro servidor.
     // ponytail: no revoca el token de Apple (requiere llave privada del servidor); agregar al publicar si Apple lo pide
     func deleteAccount(context: ModelContext) {
-        // Uno por uno (no en lote) para que el borrado también se sincronice con iCloud
-        for m in (try? context.fetch(FetchDescriptor<Movement>())) ?? [] { context.delete(m) }
-        for g in (try? context.fetch(FetchDescriptor<Goal>())) ?? [] { context.delete(g) }
-        for f in (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? [] { context.delete(f) }
-        try? context.save()
+        Self.deleteModels(context)
         if let token = Self.sessionToken {
             // Se guarda como pendiente hasta que el servidor confirme; si falla, se reintenta al abrir la app
             Keychain.set(token, for: "pendingDelete")
@@ -129,6 +125,30 @@ final class Auth {
         Store.defaults.set(false, forKey: "onboarded")
         WidgetCenter.shared.reloadAllTimelines()
         signOut()
+    }
+
+    /// Borra movimientos, metas, fijos, cuentas y categorías en este iPhone, tu iCloud y la copia en la nube,
+    /// pero la sesión sigue abierta. Moneda y mascota se quedan (son ajustes, no datos).
+    func eraseData(context: ModelContext) {
+        Self.deleteModels(context)
+        for k in CloudPrefs.keys where k != "currency" && k != "pet" {
+            NSUbiquitousKeyValueStore.default.removeObject(forKey: k)
+            Store.defaults.removeObject(forKey: k)
+        }
+        Store.methods = []   // vacía (no borrada) para que no vuelva la lista vieja de nombres
+        // La copia se pisa con una vacía; hasta que suba, no se restaura la vieja al abrir
+        Store.defaults.removeObject(forKey: CloudBackup.hashKey)
+        Store.defaults.set(true, forKey: CloudBackup.erasedKey)
+        Store.didChange()
+        Task { await CloudBackup.upload() }
+    }
+
+    /// Uno por uno (no en lote) para que el borrado también se sincronice con iCloud.
+    private static func deleteModels(_ context: ModelContext) {
+        for m in (try? context.fetch(FetchDescriptor<Movement>())) ?? [] { context.delete(m) }
+        for g in (try? context.fetch(FetchDescriptor<Goal>())) ?? [] { context.delete(g) }
+        for f in (try? context.fetch(FetchDescriptor<FixedExpense>())) ?? [] { context.delete(f) }
+        try? context.save()
     }
 
     private func save(token: String?, user: User) {

@@ -12,6 +12,7 @@ enum CloudBackup {
     static let url = URL(string: "https://getkuki.app/api/backup")!
     static let atKey = "backupAt"            // fecha de la última copia confirmada (segundos Unix)
     static let hashKey = "backupHash"       // huella de lo último subido: si nada cambió no se sube
+    static let erasedKey = "backupErased"   // borraste tus datos y la copia vacía aún no sube: no restaurar la vieja
 
     // MARK: Formato (JSON; fechas en segundos Unix para que lo pueda leer Android)
 
@@ -159,6 +160,7 @@ enum CloudBackup {
         guard status == 200, let reply = try? JSONDecoder().decode([String: Int].self, from: data), let at = reply["updated_at"] else { return }
         Store.defaults.set(hash, forKey: hashKey)
         Store.defaults.set(Double(at), forKey: atKey)
+        Store.defaults.removeObject(forKey: erasedKey)
     }
 
     /// Trae la copia y suma lo que falte. Se usa al iniciar sesión y al abrir la app con cuenta si este equipo está vacío.
@@ -186,7 +188,7 @@ enum CloudBackup {
         let empty = ((try? ctx.fetchCount(FetchDescriptor<Movement>())) ?? 0) == 0
             && ((try? ctx.fetchCount(FetchDescriptor<Goal>())) ?? 0) == 0
             && ((try? ctx.fetchCount(FetchDescriptor<FixedExpense>())) ?? 0) == 0
-        if empty { await restore() }
+        if empty, !Store.defaults.bool(forKey: erasedKey) { await restore() }
         removeDuplicates(ctx)
         await upload()
     }

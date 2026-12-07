@@ -36,6 +36,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    @State private var confirmErase = false
     @State private var showLogin = false
     @AppStorage("faceIDLock", store: Store.defaults) private var faceIDLock = false
     @State private var importResult: String?
@@ -92,11 +93,14 @@ struct SettingsView: View {
         .kukiConfirm(isPresented: $confirmSignOut, icon: "rectangle.portrait.and.arrow.right", title: "¿Cerrar sesión?",
                      message: "Tus movimientos se quedan en este iPhone y vuelves a verlos al entrar de nuevo.",
                      confirm: "Cerrar sesión", destructive: false, height: 340) { auth.signOut() }
-        .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar tu cuenta?",
+        .kukiConfirm(isPresented: $confirmErase, icon: "eraser.fill", title: "¿Borrar todos tus datos?",
                      message: auth.isGuest
-                        ? "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone y tu iCloud. No se puede deshacer."
-                        : "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone, tu iCloud y la copia en la nube. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.",
-                     confirm: auth.isGuest ? "Borrar mis datos" : "Eliminar cuenta y datos", height: 400) { auth.deleteAccount(context: context) }
+                        ? "Se borran todos tus movimientos, categorías, cuentas, gastos fijos, metas y deudas de este iPhone y tu iCloud. Esta acción no se puede deshacer."
+                        : "Se borran todos tus movimientos, categorías, cuentas, gastos fijos, metas y deudas de este iPhone, tu iCloud y la copia en la nube. Tu cuenta sigue abierta. Esta acción no se puede deshacer.",
+                     confirm: "Borrar todo", height: 400) { auth.eraseData(context: context) }
+        .kukiConfirm(isPresented: $confirmDelete, icon: "trash.fill", title: "¿Eliminar tu cuenta?",
+                     message: "Se borran todos tus movimientos, metas, deudas y ajustes de este iPhone, tu iCloud y la copia en la nube. No se puede deshacer. Si tienes Kuki PRO, cancela la suscripción en Ajustes de iOS.",
+                     confirm: "Eliminar cuenta y datos", height: 400) { auth.deleteAccount(context: context) }
     }
 
     @ViewBuilder private var accountSection: some View {
@@ -131,10 +135,17 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
             }
             RowDivider()
-            Button { confirmDelete = true } label: {
-                SettingRow(icon: "trash.fill", color: K.coral, title: auth.isGuest ? "Borrar mis datos" : "Eliminar cuenta") { EmptyView() }
+            Button { confirmErase = true } label: {
+                SettingRow(icon: "eraser.fill", color: K.coral, title: "Borrar todos mis datos") { EmptyView() }
             }
             .buttonStyle(.plain)
+            if !auth.isGuest {
+                RowDivider()
+                Button { confirmDelete = true } label: {
+                    SettingRow(icon: "trash.fill", color: K.coral, title: "Eliminar cuenta") { EmptyView() }
+                }
+                .buttonStyle(.plain)
+            }
         }
         cloudNote
     }
