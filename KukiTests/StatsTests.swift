@@ -2,6 +2,23 @@ import XCTest
 @testable import Kuki
 
 final class StatsTests: XCTestCase {
+    func testCash() {
+        let d = UserDefaults(suiteName: "cashTest")!
+        d.removePersistentDomain(forName: "cashTest")
+        XCTAssertNil(Stats.cash([], defaults: d))                            // no dio saldo: no se muestra
+        d.set(500_000, forKey: "startBalance")
+        d.set(Date.now.addingTimeInterval(-60).timeIntervalSince1970, forKey: "startBalanceAt")
+        let old = Movement(title: "Antes", category: .food, amount: -9_000, date: .now.addingTimeInterval(-3600))
+        let lunch = Movement(title: "Almuerzo", category: .food, amount: -20_000)
+        let pay = Movement(title: "Sueldo", category: .other, amount: 1_000_000)
+        let card = Movement(title: "TV", category: .home, amount: -800_000); card.chargedDebtID = "visa"
+        XCTAssertEqual(Stats.cash([old, lunch, pay, card], main: nil, defaults: d), 1_480_000) // ni lo de antes ni la tarjeta
+        // Con cuenta principal: solo bajan sus gastos (y los sin medio); el ingreso entra igual
+        lunch.paymentMethod = "Nequi"
+        let rent = Movement(title: "Arriendo", category: .home, amount: -300_000); rent.paymentMethod = "Bancolombia"
+        XCTAssertEqual(Stats.cash([lunch, pay, card, rent], main: "Bancolombia", defaults: d), 1_200_000)
+    }
+
     func testStreak() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)

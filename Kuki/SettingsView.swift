@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 import StoreKit
 import UserNotifications
+import LocalAuthentication
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
@@ -25,7 +27,7 @@ struct SettingsView: View {
     @State private var showFixed = false
     #endif
     @Query private var fixed: [FixedExpense]
-    @State private var showDiagnostics = false
+    @State private var showExport = false
     @State private var methodCount = Store.paymentMethods.count
     @State private var guide: Guide?
     @State private var manageSubscription = false
@@ -35,6 +37,8 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
     @State private var showLogin = false
+    @AppStorage("faceIDLock", store: Store.defaults) private var faceIDLock = false
+    @State private var importResult: String?
     @AppStorage(CloudBackup.atKey, store: Store.defaults) private var backupAt = 0.0
     @Environment(\.openURL) private var openURL
 
@@ -48,17 +52,9 @@ struct SettingsView: View {
                 notificationsSection
                 appearanceSection
                 automationsSection
+                dataSection
+                aboutSection
                 accountSection
-                if PurchaseDiagnostics.isTestBuild {
-                    Button("Diagnóstico de compras (solo pruebas)") { showDiagnostics = true }
-                        .font(.kuki(13, .semibold))
-                        .foregroundStyle(K.muted)
-                        .frame(maxWidth: .infinity)
-                }
-                Text("Kuki \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") 🐷")
-                    .font(.kuki(12, .medium))
-                    .foregroundStyle(K.muted)
-                    .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120)
@@ -69,13 +65,24 @@ struct SettingsView: View {
         .sheet(isPresented: $showMethods, onDismiss: { methodCount = Store.paymentMethods.count }) { PaymentMethodsView() }
         .sheet(isPresented: $showCategories) { CategoriesView() }
         .sheet(isPresented: $showFixed) { FixedExpensesView() }
-        .sheet(isPresented: $showDiagnostics) { PurchaseDiagnostics() }
+        .sheet(isPresented: $showExport) { ExportSheet() }
         .sheet(isPresented: Binding(get: { showLogin && auth.isGuest }, set: { showLogin = $0 })) { LoginView(allowGuest: false) }
-        .sheet(item: $guide) { GuideView(guide: $0) }
+        .sheet(item: $guide) { g in
+            if g.id == "applepay" { ApplePayGuide(steps: g.steps) } else { GuideView(guide: g) }
+        }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
         .task {
             notificationsDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
             await refreshPro()
+        }
+        .alert(importResult ?? "", isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })) { Button("OK") {} }
+        .onChange(of: faceIDLock) { _, on in
+            guard on else { return }
+            // Confirmar que Face ID (o el código) funciona antes de bloquear la app con él
+            Task {
+                let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Para bloquear Kuki con Face ID")) ?? false
+                if !ok { faceIDLock = false }
+            }
         }
         .onChange(of: currency) { Store.didChange() }
         .onChange(of: reminderOn) { Store.didChange() }
@@ -134,22 +141,21 @@ struct SettingsView: View {
 
     /// Debajo de la cuenta: dónde están los datos.
     private var cloudNote: some View {
-        HStack(alignment: .top, spacing: 10) {
+        VStack(spacing: 4) {
             Image(systemName: auth.isGuest ? "icloud.fill" : "checkmark.icloud.fill")
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(K.income)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(auth.isGuest ? "Tus datos están en tu iPhone y tu iCloud" : "Tus datos están en la nube")
-                    .font(.kuki(14))
-                    .foregroundStyle(K.ink)
-                Text(auth.isGuest ? "Crea una cuenta para recuperarlos en cualquier celular."
-                     : backupAt > 0 ? "Última copia \(Date(timeIntervalSince1970: backupAt).formatted(.relative(presentation: .named)))"
-                     : "Cifrados. Los recuperas al entrar con tu cuenta en otro celular.")
-                    .font(.kuki(12, .medium))
-                    .foregroundStyle(K.muted)
-            }
-            Spacer()
+            Text(auth.isGuest ? "Tus datos están en tu iPhone y tu iCloud" : "Tus datos están en la nube")
+                .font(.kuki(14))
+                .foregroundStyle(K.ink)
+            Text(auth.isGuest ? "Crea una cuenta para recuperarlos en cualquier celular."
+                 : backupAt > 0 ? "Última copia \(Date(timeIntervalSince1970: backupAt).formatted(.relative(presentation: .named)))"
+                 : "Cifrados. Los recuperas al entrar con tu cuenta en otro celular.")
+                .font(.kuki(12, .medium))
+                .foregroundStyle(K.muted)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 6)
     }
 
@@ -305,6 +311,49 @@ struct SettingsView: View {
         }
     }
 
+    private var dataSection: some View {
+        SettingsSection(title: "Seguridad y datos", footer: "Exporta una copia de Kuki para pasarla a otro iPhone, o tus movimientos en Excel o .csv (PRO). Importar solo agrega lo que falta; nunca borra nada.") {
+            SettingRow(icon: "faceid", color: Category.transport.color, title: "Bloquear con Face ID") {
+                Toggle("Bloquear con Face ID", isOn: $faceIDLock).labelsHidden().tint(K.mint)
+            }
+            RowDivider()
+            Button { showExport = true } label: {
+                SettingRow(icon: "square.and.arrow.up", color: Category.income.color, title: "Exportar datos") { Chevron() }
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            Button {
+                DataExport.pick { url in importResult = DataExport.importBackup(url, into: context) }
+            } label: {
+                SettingRow(icon: "square.and.arrow.down", color: Category.health.color, title: "Importar copia") { Chevron() }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var aboutSection: some View {
+        SettingsSection(title: "Acerca de") {
+            Link(destination: URL(string: "https://getkuki.app/terminos/")!) {
+                SettingRow(icon: "doc.text.fill", color: Category.fun.color, title: "Términos de uso") { Chevron() }
+            }
+            RowDivider()
+            Link(destination: URL(string: "https://getkuki.app/privacidad/")!) {
+                SettingRow(icon: "hand.raised.fill", color: Category.transport.color, title: "Política de privacidad") { Chevron() }
+            }
+            RowDivider()
+            Link(destination: URL(string: "mailto:soporte@getkuki.app")!) {
+                SettingRow(icon: "envelope.fill", color: Category.food.color, title: "Escríbenos") { Chevron() }
+            }
+            RowDivider()
+            SettingRow(icon: "info.circle.fill", color: K.mintSoft, title: "Versión") {
+                let info = Bundle.main.infoDictionary
+                Text("\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))")
+                    .font(.kuki(14, .medium)).foregroundStyle(K.muted)
+            }
+        }
+        .tint(K.ink)
+    }
+
     private var appearanceSection: some View {
         SettingsSection(title: "Apariencia") {
             HStack(spacing: 4) {
@@ -335,7 +384,13 @@ struct SettingsView: View {
             ForEach(Guide.all) { g in
                 if g.id != Guide.all.first?.id { RowDivider() }
                 Button { guide = g } label: {
-                    SettingRow(icon: g.icon, color: g.color, title: g.title) { Chevron() }
+                    SettingRow(icon: g.icon, color: g.color, title: g.title) {
+                        if g.id == "applepay" && movements.contains(where: { $0.source == "applepay" }) {
+                            Text("Activo").font(.kuki(13, .bold)).foregroundStyle(K.inkDeep)
+                                .padding(.horizontal, 10).padding(.vertical, 4).background(K.mintSoft, in: .capsule)
+                        }
+                        Chevron()
+                    }
                 }
                 .buttonStyle(.plain)
             }
@@ -434,14 +489,14 @@ struct SheetHeader: View {
 struct PaymentMethodsView: View {
     @State private var methods = Store.methods
     @State private var editing: PaymentMethod?
-    private let suggestions: [(String, PaymentMethod.Kind)] = [("Efectivo", .cash), ("Nequi", .wallet), ("Daviplata", .wallet),
+    private let suggestions: [(String, PaymentMethod.Kind)] = [("Nequi", .wallet), ("Daviplata", .wallet),
         ("Débito Bancolombia", .debit), ("Débito Davivienda", .debit), ("Visa", .credit), ("Mastercard", .credit), ("Nu", .credit)]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: "Medios de pago")
-                Text("Con los últimos 4 dígitos, Kuki reconoce la tarjeta en los SMS del banco y en los extractos.")
+                Text("Con los últimos 4 dígitos, Kuki reconoce la tarjeta en Apple Pay y en los extractos.")
                     .font(.kuki(14, .medium)).foregroundStyle(K.muted)
 
                 if !methods.isEmpty {
@@ -454,7 +509,10 @@ struct PaymentMethodsView: View {
                                         .frame(width: 34, height: 34).background(m.color, in: .rect(cornerRadius: 11))
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(m.label).font(.kuki(16)).foregroundStyle(K.ink)
-                                        if m.kind.name != m.name { Text(m.kind.name).font(.kuki(12, .semibold)).foregroundStyle(K.muted) }
+                                        let main = m.id == PaymentMethod.main?.id
+                                        if main || m.kind.name != m.name {
+                                            Text(main ? "\(m.kind.name) · Cuenta principal" : m.kind.name).font(.kuki(12, .semibold)).foregroundStyle(K.muted)
+                                        }
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
@@ -511,6 +569,16 @@ struct PaymentMethodsView: View {
 
 struct PaymentMethodEditor: View {
     @State var method: PaymentMethod
+    @State private var isMain = false
+    @State private var balance = 0
+    @State private var loadedBalance: Int?
+    // Tarjeta de crédito: se guardan en su deuda de Metas (la crea si no tiene)
+    @State private var limit = 0
+    @State private var rate = 0.0
+    @State private var cutoff = 0
+    @State private var payDay = 0
+    @State private var fee = 0
+    @Query private var movements: [Movement]
     let isNew: Bool
     let onSave: (PaymentMethod) -> Void
     let onDelete: (PaymentMethod) -> Void
@@ -528,8 +596,8 @@ struct PaymentMethodEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SheetHeader(title: isNew ? "Nuevo medio de pago" : "Editar")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(PaymentMethod.Kind.allCases, id: \.self) { k in
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(PaymentMethod.Kind.choices, id: \.self) { k in
                         let on = method.kind == k
                         Button { withAnimation(.snappy) { method.kind = k; if !k.usesCard { method.last4 = "" } } } label: {
                             VStack(spacing: 6) {
@@ -560,12 +628,21 @@ struct PaymentMethodEditor: View {
                                 .onChange(of: method.last4) { method.last4 = String(method.last4.filter(\.isNumber).prefix(4)) }
                         }
                     }
-                    Text("Solo los últimos 4, como aparecen en el SMS o el extracto (*0292). Nunca el número completo.")
+                    Text("Solo los últimos 4, como aparecen en el extracto (*0292). Nunca el número completo.")
                         .font(.kuki(12, .medium)).foregroundStyle(K.muted)
                 }
-                if method.kind == .credit { debtLink }
+                if method.kind == .credit { cardData } else { mainToggle }
                 Button(isNew ? "Agregar" : "Guardar") {
                     method.name = method.name.trimmingCharacters(in: .whitespaces)
+                    let d = Store.defaults
+                    if isMain && method.kind != .credit {
+                        d.set(method.id, forKey: PaymentMethod.mainKey)
+                        if balance != loadedBalance ?? -1 {   // cambió el saldo (o es la primera vez): cuenta desde ahora
+                            d.set(balance, forKey: "startBalance")
+                            d.set(Date.now.timeIntervalSince1970, forKey: "startBalanceAt")
+                        }
+                    } else if d.string(forKey: PaymentMethod.mainKey) == method.id { d.removeObject(forKey: PaymentMethod.mainKey) }
+                    if method.kind == .credit { saveCard() }
                     onSave(method)
                     dismiss()
                 }
@@ -580,6 +657,82 @@ struct PaymentMethodEditor: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(K.bg)
+        .onAppear {
+            isMain = Store.defaults.string(forKey: PaymentMethod.mainKey) == method.id
+            if isMain { loadedBalance = Stats.cash(movements); balance = max(0, loadedBalance ?? 0) }
+            if let g = linked { (limit, rate, cutoff, payDay, fee) = (g.creditLimit, g.interestRate, g.cutoffDay, g.paymentDay, g.cardFee) }
+        }
+    }
+
+    private var linked: Goal? { debts.first { $0.uid == method.debtID } }
+
+    private var mainToggle: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $isMain.animation(.snappy)) { Text("Cuenta principal").font(.kuki(16, .bold)).foregroundStyle(K.ink) }
+                .tint(K.mint).padding(.horizontal, 14).padding(.vertical, 10).kukiCard(radius: 18)
+            Text("Aquí vive tu saldo: los ingresos entran aquí y solo los gastos con este medio lo bajan. Solo puede haber una.")
+                .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+            if isMain {
+                field("¿Cuánto tienes hoy en esta cuenta?") {
+                    MoneyField(value: $balance).keyboardType(.numberPad).font(.kuki(20, .heavy))
+                }
+                .padding(.top, 6)
+            }
+        }
+    }
+
+    /// Datos del extracto. Con ellos Kuki arma el ciclo (corte → pago), la cuota de cada mes y los consejos en la deuda.
+    private var cardData: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("DATOS DE LA TARJETA").font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.top, 4)
+            Text("Están en tu extracto o en la app del banco. Con ellos Kuki te dice cuándo y cuánto pagar para no pagar intereses de más.")
+                .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+            HStack(spacing: 10) {
+                field("Día de corte") { dayPicker($cutoff) }
+                field("Día de pago") { dayPicker($payDay) }
+            }
+            field("Tasa E.A. (%)") {
+                TextField("Ej. 28,5", value: $rate.orEmpty, format: .number).keyboardType(.decimalPad).font(.kuki(17, .semibold))
+            }
+            field("Cupo total") { MoneyField(value: $limit).keyboardType(.numberPad).font(.kuki(17, .semibold)) }
+            field("Cuota de manejo al mes") { MoneyField(value: $fee).keyboardType(.numberPad).font(.kuki(17, .semibold)) }
+            Text("Kuki crea la deuda de esta tarjeta en Metas: cada compra la sube y pagar la tarjeta no se resta dos veces de «Te quedan». No gasta cupo del plan gratis.")
+                .font(.kuki(12, .medium)).foregroundStyle(K.muted)
+        }
+    }
+
+    private func dayPicker(_ day: Binding<Int>) -> some View {
+        Menu {
+            Picker("", selection: day) {
+                Text("No sé").tag(0)
+                ForEach(1...31, id: \.self) { Text("\($0)").tag($0) }
+            }
+        } label: {
+            HStack {
+                Text(day.wrappedValue == 0 ? "No sé" : "El \(day.wrappedValue)").font(.kuki(17, .semibold))
+                    .foregroundStyle(day.wrappedValue == 0 ? K.muted : K.ink)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
+            }
+        }
+    }
+
+    /// Guarda los datos en la deuda de la tarjeta. Si no tenía, la crea y le pasa las compras viejas con esta tarjeta.
+    private func saveCard() {
+        let g: Goal
+        if let linked { g = linked } else {
+            g = Goal(kind: .debt, name: method.label.isEmpty ? "Tarjeta de crédito" : method.label, emoji: "💳", target: 0)
+            g.icon = "creditcard.fill"
+            g.hex = 0xFFB8A3
+            context.insert(g)
+            for m in movements where m.amount < 0 && m.paymentMethod == method.label && m.chargedDebtID.isEmpty && m.goalID.isEmpty {
+                m.chargedDebtID = g.uid
+            }
+            method.debtID = g.uid
+        }
+        g.debtType = Goal.DebtType.card.rawValue // una deuda ligada a una tarjeta es de tarjeta, aunque la hayan creado antes con otro tipo
+        (g.creditLimit, g.interestRate, g.cutoffDay, g.paymentDay, g.cardFee) = (limit, min(max(rate, 0), 100), cutoff, payDay, fee)
+        try? context.save()
     }
 
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -589,48 +742,6 @@ struct PaymentMethodEditor: View {
         }
     }
 
-    /// Tarjeta de crédito ↔ su deuda en Metas: las compras con la tarjeta suben la deuda y el pago no cuenta como gasto.
-    private var debtLink: some View {
-        let linked = debts.first { $0.uid == method.debtID }
-        let canCreate = isPro || goals.count < Pro.freeGoals
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Deuda de esta tarjeta").font(.kuki(13, .heavy)).foregroundStyle(K.muted)
-            Menu {
-                Button("Sin enlazar") { method.debtID = "" }
-                if !debts.isEmpty { Divider() }
-                ForEach(debts) { d in Button(d.name) { method.debtID = d.uid } }
-                if canCreate {
-                    Divider()
-                    Button { createDebt() } label: { Label("Crear deuda para esta tarjeta", systemImage: "plus") }
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: linked?.symbol ?? "link").font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
-                        .frame(width: 34, height: 34).background(linked?.color ?? K.line, in: .rect(cornerRadius: 11))
-                    Text(linked?.name ?? "Sin enlazar").font(.kuki(16, .bold)).foregroundStyle(linked == nil ? K.muted : K.ink)
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .kukiCard(radius: 18)
-            }
-            Text(linked == nil
-                 ? "Enlázala con su deuda en Metas: cada compra con esta tarjeta sube la deuda, y pagar la tarjeta no se resta dos veces de «Te quedan»."
-                 : "Las compras con esta tarjeta suben «\(linked!.name)». Los pagos a la tarjeta no cuentan como gasto (las compras ya contaron).")
-                .font(.kuki(12, .medium)).foregroundStyle(K.muted)
-        }
-    }
-
-    private func createDebt() {
-        let name = method.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Tarjeta de crédito" : method.label
-        let g = Goal(kind: .debt, name: name, emoji: "💳", target: 0)
-        g.debtType = Goal.DebtType.card.rawValue
-        g.icon = "creditcard.fill"
-        g.hex = 0xFFB8A3
-        context.insert(g)
-        try? context.save()
-        method.debtID = g.uid
-    }
 }
 
 /// Chips que saltan de línea cuando no caben.
@@ -787,143 +898,53 @@ struct CategoriesView: View {
     }
 }
 
-// MARK: - Diagnóstico de compras (solo TestFlight / Xcode)
-
-/// Muestra lo que Apple le responde a la app. No aparece en la versión de la App Store.
-struct PurchaseDiagnostics: View {
-    // Solo en builds de Xcode: TestFlight y la revisión de Apple también usan recibo sandbox, y el revisor no debe verla
-    static var isTestBuild: Bool {
-        #if DEBUG
-        return true
-        #else
-        return false
-        #endif
-    }
-
-    @State private var lines: [String] = ["Cargando…"]
-    @State private var busy = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SheetHeader(title: "Diagnóstico")
-            ScrollView {
-                Text(lines.joined(separator: "\n"))
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(K.ink)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .kukiCard(radius: 18)
-            }
-            HStack(spacing: 10) {
-                Button("Restaurar compras") {
-                    Task {
-                        busy = true
-                        var note = "Restaurar: OK"
-                        do { try await AppStore.sync() } catch { note = "Restaurar: ERROR \(error.localizedDescription) (\(String(describing: error)))" }
-                        await run()
-                        lines.insert(note, at: 0)
-                        busy = false
-                    }
-                }
-                    .buttonStyle(PrimaryButton())
-                Button { UIPasteboard.general.string = lines.joined(separator: "\n") } label: {
-                    Image(systemName: "doc.on.doc").font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(K.onButton).frame(width: 60, height: 60).background(K.button, in: .circle)
-                }
-                .accessibilityLabel("Copiar")
-            }
-            .disabled(busy)
-        }
-        .padding(20)
-        .background(K.bg)
-        .task { await run() }
-    }
-
-    private func run() async {
-        var out: [String] = []
-        out.append("Recibo: \(Bundle.main.appStoreReceiptURL?.lastPathComponent ?? "ninguno")")
-        out.append("País de la tienda: \(await Storefront.current?.countryCode ?? "?")")
-        out.append("isPro guardado: \(Store.isPro)")
-        out.append("")
-        do {
-            let products = try await Product.products(for: Pro.products)
-            out.append("Productos que entrega Apple (\(products.count) de \(Pro.products.count)):")
-            for p in products { out.append("  ✓ \(p.id) · \(p.displayPrice) · \(p.displayName)") }
-            for id in Pro.products where !products.contains(where: { $0.id == id }) { out.append("  ✗ \(id) NO llegó") }
-        } catch {
-            out.append("Error cargando productos: \(error.localizedDescription)")
-        }
-        out.append("")
-        out.append("currentEntitlements:")
-        var any = false
-        for await r in Transaction.currentEntitlements {
-            any = true
-            out.append("  " + describe(r))
-        }
-        if !any { out.append("  (vacío)") }
-        out.append("")
-        out.append("Última transacción por producto:")
-        for id in Pro.products {
-            if let r = await Transaction.latest(for: id) { out.append("  " + describe(r)) }
-            else { out.append("  \(id): ninguna") }
-        }
-        out.append("")
-        out.append("Estado de la suscripción (servidor de Apple):")
-        if let product = try? await Product.products(for: Pro.products).first {
-            do {
-                let statuses = try await product.subscription?.status ?? []
-                if statuses.isEmpty { out.append("  (sin estados)") }
-                for s in statuses {
-                    let state: String = switch s.state {
-                    case .subscribed: "suscrito"
-                    case .expired: "vencida"
-                    case .inBillingRetryPeriod: "reintento de cobro"
-                    case .inGracePeriod: "periodo de gracia"
-                    case .revoked: "revocada"
-                    default: "otro (\(s.state.rawValue))"
-                    }
-                    out.append("  estado: \(state)")
-                    out.append("    " + describe(s.transaction))
-                }
-            } catch {
-                out.append("  ERROR: \(error.localizedDescription)")
-            }
-        } else {
-            out.append("  (no se pudo cargar ningún producto)")
-        }
-        var all = 0
-        for await _ in Transaction.all { all += 1 }
-        out.append("Transaction.all: \(all)")
-        var unfinished = 0
-        for await _ in Transaction.unfinished { unfinished += 1 }
-        out.append("Transaction.unfinished: \(unfinished)")
-        out.append("")
-        out.append("Bundle: \(Bundle.main.bundleIdentifier ?? "?") · build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")")
-        out.append("JWS para el servidor: \(await Pro.signedTransaction() == nil ? "NO" : "sí")")
-        lines = out
-    }
-
-    private func describe(_ r: VerificationResult<StoreKit.Transaction>) -> String {
-        switch r {
-        case .verified(let t):
-            let exp = t.expirationDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "sin fecha"
-            return "✓ \(t.productID) · vence \(exp) · revocada: \(t.revocationDate != nil) · entorno: \(t.environment.rawValue)"
-        case .unverified(let t, let e):
-            return "⚠️ NO verificada \(t.productID): \(e.localizedDescription)"
-        }
-    }
-}
-
 // MARK: - Plan PRO
 
 struct ProView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Auth.self) private var auth
+    /// Mientras Apple procesa la compra (su hoja puede tardar en aparecer y en confirmar).
+    @State private var buying = false
+    @State private var done = false
+    @State private var problem: String?
 
     var body: some View {
         // PRO es Kuki ✨ sin límite (va por nuestro servidor): sin cuenta, primero crearla
-        if auth.isGuest { LoginView(allowGuest: false) } else { store }
+        if auth.isGuest { LoginView(allowGuest: false) }
+        else if done { welcome }
+        else {
+            store
+                .overlay { if buying { busy } }
+                .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                    Button("OK", role: .cancel) {}
+                }
+        }
+    }
+
+    private var busy: some View {
+        ZStack {
+            Color.black.opacity(0.25).ignoresSafeArea()
+            VStack(spacing: 12) {
+                ProgressView().controlSize(.large).tint(K.ink)
+                Text("Procesando tu compra…").font(.kuki(16)).foregroundStyle(K.ink)
+            }
+            .padding(28)
+            .background(K.bg, in: .rect(cornerRadius: 24))
+        }
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Text("🐷🎉").font(.system(size: 72))
+            Text("¡Ya eres Kuki PRO!").font(.kuki(30, .black)).foregroundStyle(K.ink)
+            Text("Kuki ✨ sin límite, metas ilimitadas y todos los compañeros. Gracias por apoyar a Kuki.")
+                .font(.kuki(16, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
+            Spacer()
+            Button("Listo") { dismiss() }.buttonStyle(PrimaryButton())
+        }
+        .padding(24)
+        .background(K.bg)
     }
 
     private var store: some View {
@@ -948,12 +969,26 @@ struct ProView: View {
         .subscriptionStorePolicyDestination(url: URL(string: "https://getkuki.app/privacidad/")!, for: .privacyPolicy)
         .tint(K.button)
         .containerBackground(K.bg, for: .subscriptionStoreFullHeight)
+        .onInAppPurchaseStart { _ in buying = true }
         .onInAppPurchaseCompletion { _, result in
-            if case .success(.success(let verification)) = result {
-                Task {
-                    await Pro.didPurchase(verification)
-                    dismiss()
-                }
+            switch result {
+            case .success(.success(.verified(let t))):
+                await Pro.didPurchase(.verified(t))
+                buying = false
+                withAnimation { done = true }
+            case .success(.success(.unverified)):
+                buying = false
+                problem = "Apple no pudo verificar la compra. Toca «Restaurar compras» o inténtalo más tarde."
+            case .success(.pending):
+                buying = false
+                problem = "Tu compra quedó pendiente de aprobación. Cuando Apple la apruebe, PRO se activa solo."
+            case .success(.userCancelled):
+                buying = false
+            case .success:
+                buying = false
+            case .failure(let error):
+                buying = false
+                problem = "No se pudo completar la compra: \(error.localizedDescription)"
             }
         }
     }
@@ -985,15 +1020,9 @@ struct Guide: Identifiable {
             "Abre la app Atajos y ve a «Automatización».",
             "Toca «Nueva automatización» y elige «Transacción».",
             "Selecciona tus tarjetas y marca «Ejecutar inmediatamente».",
-            "Agrega la acción «Registrar pago de Apple Pay» de Kuki.",
-            "En Monto elige «Monto» y en Comercio elige «Comercio» de la transacción.",
-        ], opensShortcuts: true),
-        Guide(id: "sms", icon: "message.fill", color: Category.food.color, title: "SMS del banco", steps: [
-            "En Atajos ve a «Automatización» → «Nueva» → «Mensaje».",
-            "En «El mensaje contiene» escribe una palabra de tu banco, por ejemplo Compraste.",
-            "Marca «Ejecutar inmediatamente».",
-            "Agrega la acción «Registrar SMS del banco» y en Mensaje elige «Mensaje».",
-            "Repite con Pagaste, Recibiste o Enviaste si tu banco las usa.",
+            "Agrega la acción «Kuki - Registrar pago de Apple Pay».",
+            "En Monto elige «Monto», en Comercio «Comercio» y en Tarjeta «Tarjeta» de la transacción.",
+            "Desactiva «Notificar al ejecutar» si no quieres el aviso de Atajos.",
         ], opensShortcuts: true),
         Guide(id: "action", icon: "button.programmable", color: Category.home.color, title: "Botón de Acción", steps: [
             "Abre Ajustes → «Botón de Acción».",
@@ -1046,6 +1075,133 @@ struct GuideView: View {
     }
 }
 
+/// Apple Pay automático: primero qué hace (y con qué cuenta), luego los pasos en Atajos.
+struct ApplePayGuide: View {
+    let steps: [String]
+    @Query(filter: #Predicate<Movement> { $0.source == "applepay" }, sort: \.date, order: .reverse) private var paid: [Movement]
+    @State private var methods = Store.methods
+    @State private var showSteps = false
+    @State private var editMethods = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    private var cards: [PaymentMethod] { methods.filter(\.kind.usesCard) }
+
+    var body: some View {
+        ScrollViewReader { scroll in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(K.ink)
+                            .frame(width: 40, height: 40).background(K.card, in: .circle)
+                            .overlay(Circle().stroke(K.line, lineWidth: 1.5))
+                    }
+                    .accessibilityLabel("Cerrar")
+                }
+                .id("top")
+                HStack(spacing: 14) {
+                    Mascot(size: 64).background(Circle().fill(K.mint))
+                    HStack(spacing: 5) {
+                        ForEach(0..<3) { i in Circle().fill(K.muted.opacity(0.3 + Double(i) * 0.3)).frame(width: 7, height: 7) }
+                    }
+                    Image(systemName: "wallet.bifold.fill").font(.system(size: 28, weight: .bold)).foregroundStyle(K.inkDeep)
+                        .frame(width: 64, height: 64).background(K.yellow, in: .circle)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+
+                Text(showSteps ? "Configúralo en Atajos" : "Que tus pagos con Apple Pay se anoten solos")
+                    .font(.kuki(26, .black)).foregroundStyle(K.ink).fixedSize(horizontal: false, vertical: true)
+
+                if let last = paid.first {
+                    Label("Funcionando · último pago \(last.date.formatted(.relative(presentation: .named)))", systemImage: "checkmark.circle.fill")
+                        .font(.kuki(14, .bold)).foregroundStyle(K.inkDeep)
+                        .padding(.horizontal, 12).padding(.vertical, 8).background(K.mintSoft, in: .capsule)
+                }
+
+                if showSteps { stepList } else { benefits }
+
+                cardsBox
+            }
+            .padding(20)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(showSteps ? "Abrir Atajos" : "Configurar Apple Pay") {
+                if showSteps { openURL(URL(string: "shortcuts://")!) } else { withAnimation { showSteps = true; scroll.scrollTo("top") } }
+            }
+            .buttonStyle(PrimaryButton())
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .background(K.bg)
+        }
+        }
+        .background(K.bg)
+        .presentationDetents([.large])
+        .sheet(isPresented: $editMethods, onDismiss: { methods = Store.methods }) { PaymentMethodsView() }
+    }
+
+    private var benefits: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            benefit("creditcard.fill", "Se anota solo.", "Cada vez que pagas con Apple Pay en una tienda, Kuki anota el monto y el comercio sin que abras la app.")
+            benefit("arrow.triangle.branch", "Cae en la cuenta correcta.", "Kuki reconoce con qué tarjeta pagaste y lo anota en ese medio de pago. Si es de crédito, lo suma a su deuda y te pregunta a cuántas cuotas.")
+            benefit("sparkles", "Aprende de ti.", "Sugiere la categoría por el comercio y recuerda tus cambios: corriges una compra una vez y las siguientes entran bien.")
+            benefit("lock.shield.fill", "Tu tarjeta no se toca.", "Kuki solo recibe el monto, el comercio y el nombre de la tarjeta. No ve el número ni puede pagar con ella.")
+        }
+    }
+
+    private func benefit(_ icon: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(K.inkDeep)
+                .frame(width: 40, height: 40).background(K.mintSoft, in: .circle)
+            (Text(title).font(.kuki(16, .black)).foregroundColor(K.ink) + Text(" " + text).font(.kuki(16, .medium)).foregroundColor(K.muted))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var stepList: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(steps.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 12) {
+                    Text("\(i + 1)").font(.kuki(15, .black)).foregroundStyle(K.inkDeep)
+                        .frame(width: 30, height: 30).background(K.yellow, in: .circle)
+                    Text(steps[i]).font(.kuki(16, .medium)).foregroundStyle(K.ink).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// Las tarjetas de Kuki que Apple Pay puede reconocer: por los últimos 4 o por el mismo nombre que en Wallet.
+    private var cardsBox: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tus tarjetas en Kuki").font(.kuki(17, .black)).foregroundStyle(K.ink)
+            if cards.isEmpty {
+                Text("Agrega tus tarjetas para que cada pago caiga en su cuenta. Sin ellas, igual se anota, pero sin medio de pago.")
+                    .font(.kuki(14, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(cards) { m in
+                HStack(spacing: 12) {
+                    Image(systemName: m.kind.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
+                        .frame(width: 34, height: 34).background(m.color, in: .rect(cornerRadius: 11))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.label).font(.kuki(15)).foregroundStyle(K.ink).lineLimit(1)
+                        Text(m.last4.isEmpty ? "Usa el mismo nombre que en Wallet" : m.kind.name + (m.debtID.isEmpty ? "" : " · suma a su deuda"))
+                            .font(.kuki(13, .medium)).foregroundStyle(K.muted).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: m.last4.isEmpty ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                        .foregroundStyle(m.last4.isEmpty ? K.coral : K.mint)
+                }
+            }
+            Button(cards.isEmpty ? "Agregar tarjetas" : "Editar medios de pago") { editMethods = true }
+                .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+        }
+        .padding(16)
+        .background(K.card, in: .rect(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(K.line, lineWidth: 1.5))
+    }
+}
+
 // MARK: - Confirmación al estilo Kuki
 
 /// Hoja corta para confirmar algo (cerrar sesión, eliminar…) con los colores y botones de Kuki.
@@ -1094,5 +1250,222 @@ extension View {
             KukiConfirm(icon: icon, title: title, message: message, confirm: confirm, destructive: destructive, action: action)
                 .presentationDetents([.height(height)])
         }
+    }
+}
+
+/// "Exportar datos": la copia (.json, la misma que va a la nube y que Importar lee) o los movimientos (.csv / .xlsx, PRO) y abre compartir.
+enum DataExport {
+    enum Format: String { case json, csv, xlsx }
+
+    /// Copia completa (.json, siempre todo) o movimientos del periodo (.csv / .xlsx).
+    @MainActor static func share(_ format: Format, since: Date?, until: Date?, done: @escaping () -> Void = {}) {
+        let ctx = ModelContext(Store.container)
+        let day = Date.now.formatted(Self.day)
+        let file = FileManager.default.temporaryDirectory.appending(path: format == .json ? "Kuki copia \(day).json" : "Kuki movimientos \(day).\(format.rawValue)")
+        switch format {
+        case .json: try? CloudBackup.encoder.encode(CloudBackup.snapshot(ctx)).write(to: file)
+        case .csv: try? Data(csv(ctx, since: since, until: until).utf8).write(to: file)
+        case .xlsx: try? xlsx(ctx, since: since, until: until).write(to: file)
+        }
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        let vc = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        vc.completionWithItemsHandler = { _, _, _, _ in done() }
+        top.present(vc, animated: true)
+    }
+
+    /// RootView ya usa .fileImporter (extractos) y SwiftUI solo presenta uno por jerarquía, así que acá va el selector de UIKit.
+    @MainActor static func pick(_ done: @escaping (URL) -> Void) {
+        picker.done = done
+        let vc = UIDocumentPickerViewController(forOpeningContentTypes: [.json])
+        vc.delegate = picker
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        top.present(vc, animated: true)
+    }
+    private static let picker = Picker()
+    private final class Picker: NSObject, UIDocumentPickerDelegate {
+        var done: ((URL) -> Void)?
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { urls.first.map { done?($0) } }
+    }
+
+    /// Suma lo que no esté (por uid); nunca borra ni cambia nada. Devuelve el mensaje para mostrar.
+    @MainActor static func importBackup(_ url: URL, into context: ModelContext) -> String {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let snap = try? CloudBackup.decoder.decode(CloudBackup.Snapshot.self, from: data) else {
+            return "Ese archivo no es una copia de Kuki."
+        }
+        let added = CloudBackup.merge(snap, into: context)
+        Store.didChange()
+        return added == 0 ? "Ya tenías todo lo de esa copia." : "Listo, " + (added == 1 ? "se agregó 1 dato" : "se agregaron \(added) datos") + ". No se borró ni cambió nada de lo que tenías."
+    }
+
+    /// Fecha local (por defecto .iso8601 va en UTC: de noche en Colombia ya sería mañana).
+    static let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
+
+    static let header = ["Fecha", "Descripción", "Categoría", "Monto", "Medio de pago", "Origen"]
+
+    /// Movimientos del periodo, del más nuevo al más viejo.
+    static func movements(_ ctx: ModelContext, since: Date?, until: Date?) -> [Movement] {
+        let from = since ?? .distantPast, to = until ?? .distantFuture
+        return (try? ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.date >= from && $0.date < to }, sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+    }
+
+    /// Con ";" porque Excel en español usa la coma para decimales; el BOM hace que Excel lea bien las tildes.
+    static func csv(_ ctx: ModelContext, since: Date? = nil, until: Date? = nil) -> String {
+        func cell(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+        let rows = movements(ctx, since: since, until: until).map { m in
+            [m.date.formatted(day), cell(m.title), cell(m.categoryName), String(m.amount), cell(m.paymentMethod), cell(m.sourceLabel ?? "")].joined(separator: ";")
+        }
+        return "\u{FEFF}" + ([header.joined(separator: ";")] + rows).joined(separator: "\n")
+    }
+
+    /// Excel de verdad: el monto va como número (se puede sumar) y el texto como texto.
+    /// ponytail: .xlsx mínimo (una hoja, sin estilos, zip sin comprimir). Agregar formato de moneda si lo piden.
+    static func xlsx(_ ctx: ModelContext, since: Date? = nil, until: Date? = nil) -> Data {
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        }
+        func text(_ ref: String, _ s: String) -> String { "<c r=\"\(ref)\" t=\"inlineStr\"><is><t xml:space=\"preserve\">\(esc(s))</t></is></c>" }
+        let cols = ["A", "B", "C", "D", "E", "F"]
+        var rows = ["<row r=\"1\">" + zip(cols, header).map { text("\($0)1", $1) }.joined() + "</row>"]
+        for (i, m) in movements(ctx, since: since, until: until).enumerated() {
+            let r = i + 2
+            rows.append("<row r=\"\(r)\">" + text("A\(r)", m.date.formatted(day)) + text("B\(r)", m.title) + text("C\(r)", m.categoryName)
+                        + "<c r=\"D\(r)\"><v>\(m.amount)</v></c>" + text("E\(r)", m.paymentMethod) + text("F\(r)", m.sourceLabel ?? "") + "</row>")
+        }
+        let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+        let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        let files: [(String, String)] = [
+            ("[Content_Types].xml", xml + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"),
+            ("_rels/.rels", xml + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"\(rel)/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"),
+            ("xl/workbook.xml", xml + "<workbook xmlns=\"\(main)\" xmlns:r=\"\(rel)\"><sheets><sheet name=\"Movimientos\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"),
+            ("xl/_rels/workbook.xml.rels", xml + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"\(rel)/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"),
+            ("xl/worksheets/sheet1.xml", xml + "<worksheet xmlns=\"\(main)\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" state=\"frozen\"/></sheetView></sheetViews><cols><col min=\"1\" max=\"1\" width=\"12\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"34\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"18\" customWidth=\"1\"/><col min=\"4\" max=\"4\" width=\"14\" customWidth=\"1\"/><col min=\"5\" max=\"6\" width=\"18\" customWidth=\"1\"/></cols><sheetData>" + rows.joined() + "</sheetData></worksheet>"),
+        ]
+        return Zip.stored(files.map { ($0.0, Data($0.1.utf8)) })
+    }
+}
+
+/// Zip sin compresión (método "stored"): suficiente para un .xlsx y sin dependencias.
+enum Zip {
+    static func crc32(_ data: Data) -> UInt32 {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in data {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = crc & 1 == 1 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1 }
+        }
+        return ~crc
+    }
+
+    static func stored(_ files: [(name: String, data: Data)]) -> Data {
+        func le16(_ v: Int) -> Data { withUnsafeBytes(of: UInt16(v).littleEndian) { Data($0) } }
+        func le32(_ v: UInt32) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
+        var out = Data(), central = Data()
+        for f in files {
+            let name = Data(f.name.utf8), crc = crc32(f.data), size = UInt32(f.data.count), offset = UInt32(out.count)
+            // versión 2.0, sin flags, método 0 (stored), fecha 1980-01-01
+            let common = le16(0) + le16(0) + le16(0) + le16(0x21) + le32(crc) + le32(size) + le32(size) + le16(name.count) + le16(0)
+            out += le32(0x0403_4B50) + le16(20) + common + name + f.data
+            central += le32(0x0201_4B50) + le16(20) + le16(20) + common + le16(0) + le16(0) + le16(0) + le32(0) + le32(offset) + name
+        }
+        let start = UInt32(out.count)
+        return out + central + le32(0x0605_4B50) + le16(0) + le16(0) + le16(files.count) + le16(files.count)
+            + le32(UInt32(central.count)) + le32(start) + le16(0)
+    }
+}
+
+// MARK: - Exportar
+
+/// Elige qué exportar: la copia completa (gratis) o los movimientos de un periodo en Excel o .csv (PRO).
+struct ExportSheet: View {
+    enum Period: String, CaseIterable, Identifiable {
+        case month = "Este mes", lastMonth = "Mes pasado", quarter = "Últimos 3 meses", year = "Este año", all = "Todo"
+        var id: Self { self }
+        /// (desde, hasta); nil = sin límite.
+        var range: (Date?, Date?) {
+            let cal = Calendar.current
+            let month = cal.dateInterval(of: .month, for: .now)!.start
+            switch self {
+            case .month: return (month, nil)
+            case .lastMonth: return (cal.date(byAdding: .month, value: -1, to: month), month)
+            case .quarter: return (cal.date(byAdding: .month, value: -2, to: month), nil)
+            case .year: return (cal.dateInterval(of: .year, for: .now)?.start, nil)
+            case .all: return (nil, nil)
+            }
+        }
+    }
+
+    @State private var format = DataExport.Format.json
+    private var sheet: Bool { format != .json }
+    @State private var period = Period.month
+    @State private var showPro = false
+    @AppStorage("isPro", store: Store.defaults) private var isPro = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: "Exportar datos")
+            option(.json, icon: "doc.zipper", title: "Copia de Kuki (.json)", detail: "Todo: movimientos, metas, deudas y gastos fijos. Para importarla en otro iPhone.")
+            option(.xlsx, icon: "tablecells", title: "Movimientos en Excel (.xlsx)", detail: "Con los montos como números, listos para sumar.", pro: !isPro)
+            option(.csv, icon: "doc.plaintext", title: "Movimientos (.csv)", detail: "Para Numbers, Google Sheets u otra app.", pro: !isPro)
+            if sheet {
+                Text("Periodo").font(.kuki(15)).foregroundStyle(K.ink)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Period.allCases) { p in
+                            Button(p.rawValue) { period = p }
+                                .font(.kuki(14, .bold))
+                                .foregroundStyle(period == p ? K.onButton : K.ink)
+                                .padding(.horizontal, 14).padding(.vertical, 9)
+                                .background(period == p ? K.button : K.card, in: .capsule)
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            Button(sheet && !isPro ? "Ver Kuki PRO" : "Exportar") {
+                if sheet && !isPro { showPro = true; return }
+                let (from, to) = period.range
+                // Compartir se abre encima de esta hoja; al terminar (o cancelar) se cierra la hoja
+                DataExport.share(format, since: from, until: to) { dismiss() }
+            }
+            .buttonStyle(PrimaryButton())
+        }
+        .padding(20)
+        .background(K.bg)
+        .presentationDetents([.height(sheet ? 570 : 480)])
+        .animation(.snappy, value: format)
+        .sheet(isPresented: $showPro) { ProView() }
+    }
+
+    private func option(_ value: DataExport.Format, icon: String, title: String, detail: String, pro: Bool = false) -> some View {
+        Button { format = value } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 17, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 38, height: 38).background(K.mintSoft, in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(title).font(.kuki(16)).foregroundStyle(K.ink)
+                        if pro {
+                            Text("PRO").font(.kuki(11, .black)).foregroundStyle(K.inkDeep)
+                                .padding(.horizontal, 7).padding(.vertical, 2).background(K.yellow, in: .capsule)
+                        }
+                    }
+                    Text(detail).font(.kuki(13, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: format == value ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22)).foregroundStyle(format == value ? K.income : K.muted)
+            }
+            .padding(14)
+            .kukiCard(radius: 18)
+        }
+        .buttonStyle(.plain)
     }
 }

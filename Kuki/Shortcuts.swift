@@ -10,9 +10,14 @@ struct KukiShortcuts: AppShortcutsProvider {
             phrases: [
                 "Anota un gasto en \(.applicationName)",
                 "Agrega un gasto en \(.applicationName)",
-                "Anota un gasto de \(\.$category) en \(.applicationName)",
             ],
-            shortTitle: "Anotar gasto",
+            shortTitle: "Registrar gasto",
+            systemImageName: "minus.circle.fill"
+        )
+        AppShortcut(
+            intent: AddIncomeIntent(),
+            phrases: ["Anota un ingreso en \(.applicationName)", "Registra un ingreso en \(.applicationName)"],
+            shortTitle: "Registrar ingreso",
             systemImageName: "plus.circle.fill"
         )
         AppShortcut(

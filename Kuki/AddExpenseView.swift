@@ -17,7 +17,7 @@ struct AddExpenseView: View {
     @State private var keypadOpen: Bool
     @State private var sheet: Sheet?
     @FocusState private var writingNote: Bool
-    @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? ""
+    @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? PaymentMethod.main?.label ?? ""
     @State private var methods = Store.paymentMethods
     @State private var installments = 1
     private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
@@ -177,13 +177,13 @@ struct AddExpenseView: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    /// Gasto con una tarjeta de crédito enlazada a su deuda: se puede diferir a cuotas.
-    private var onCard: Bool { !isIncome && !PaymentMethod.debtFor(label: method, amount: -1).isEmpty }
+    /// Gasto con tarjeta de crédito: se puede diferir a cuotas (si está enlazada, sube su deuda en Metas).
+    private var onCard: Bool { !isIncome && PaymentMethod.isCredit(label: method) }
 
     private var installmentsRow: some View {
         Menu {
             Picker("Cuotas", selection: $installments) {
-                ForEach([1, 2, 3, 6, 12, 24, 36], id: \.self) { Text($0 == 1 ? "1 cuota" : "\($0) cuotas").tag($0) }
+                ForEach(PaymentMethod.installmentChoices, id: \.self) { Text($0 == 1 ? "1 cuota" : "\($0) cuotas").tag($0) }
             }
         } label: {
             HStack(spacing: 12) {
@@ -280,7 +280,7 @@ struct AddExpenseView: View {
                          paymentMethod: methods.contains(method) ? method : "",
                          customCategory: own?.id ?? "")
         m.chargedDebtID = PaymentMethod.debtFor(label: m.paymentMethod, amount: m.amount)
-        if !m.chargedDebtID.isEmpty { m.installments = installments }
+        if onCard { m.installments = installments }
         context.insert(m)
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()

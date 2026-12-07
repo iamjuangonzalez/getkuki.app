@@ -157,7 +157,10 @@ app.post("/api/ping", async (c) => {
   if ("error" in a) return a.error;
   if (!(await c.env.AUTH_LIMIT.limit({ key: `ping:${a.user.id}` })).success) return c.json({ error: "rate_limited" }, 429);
   const jws = c.req.header("X-Kuki-Pro");
-  await touchUser(c.env, a.user, jws ? await isProTransaction(c.env, jws) : false, c.req.header("X-App-Version"));
+  await touchUser(c.env, a.user, jws ? await isProTransaction(c.env, jws) : false, c.req.header("X-App-Version"), {
+    token: c.req.header("X-Push-Token"),
+    env: c.req.header("X-Push-Env"),
+  });
   return c.json({ ok: true, plan: (await isPro(c, a.planOverride)) ? "pro" : "free", override: a.planOverride });
 });
 

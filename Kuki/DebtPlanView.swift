@@ -407,7 +407,7 @@ struct PurchaseSimView: View {
     /// Abre "Nueva deuda" ya llena con esta compra; la persona confirma nombre y día de pago.
     private func buyButton(_ payment: Int) -> some View {
         Button {
-            guard isPro || goals.count < Pro.freeGoals else { showPro = true; return }
+            guard isPro || Pro.counted(goals) < Pro.freeGoals else { showPro = true; return }
             var d = GoalDraft(kind: .debt, name: "Compra a \(plural(months, "cuota", "cuotas"))",
                               icon: Goal.DebtType.card.icon, hex: Goal.DebtType.card.hex)
             d.debtType = .card

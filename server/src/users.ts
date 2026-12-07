@@ -73,11 +73,14 @@ export async function upsertUser(env: Env, u: { id: string; email: string | null
 }
 
 /** La app avisa que se abrió: última visita, plan y versión. Si la cuenta no existe (sesión anterior a la tabla), la crea. */
-export async function touchUser(env: Env, u: { id: string; email: string | null; name: string | null }, pro: boolean, appVersion?: string) {
+export async function touchUser(env: Env, u: { id: string; email: string | null; name: string | null }, pro: boolean, appVersion?: string, push?: { token?: string; env?: string }) {
   const k = await keys(env);
   if (!k || !env.DB) return;
   await upsertUser(env, u, appVersion);
   await env.DB.prepare(`UPDATE users SET plan = ?2 WHERE id = ?1`).bind(await userKey(k, u.id), pro ? "pro" : "free").run();
+  // Token de APNs (último iPhone que abrió la cuenta). ponytail: un dispositivo por cuenta; tabla aparte si hace falta varios.
+  if (push?.token && /^[0-9a-f]{64,200}$/.test(push.token) && (push.env === "sandbox" || push.env === "production"))
+    await env.DB.prepare(`UPDATE users SET push_token = ?2, push_env = ?3 WHERE id = ?1`).bind(await userKey(k, u.id), push.token, push.env).run();
 }
 
 /** Eliminar cuenta: devuelve el token de Apple guardado (para revocarlo) y borra el registro.

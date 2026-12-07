@@ -64,7 +64,7 @@ final class Movement {
     var category: Category = Category.other
     var amount: Int = 0 // negativo = gasto, positivo = ingreso
     var date: Date = Date.now
-    var source: String = "manual" // manual | siri | applepay | sms | widget
+    var source: String = "manual" // manual | siri | applepay | widget (sms: movimientos viejos, ya no se crean)
     var paymentMethod: String = "" // "Nequi", "Efectivo"... vacío si no se sabe
     var customCategory: String = "" // id de una categoría creada por la persona; vacío = usar `category`
     var uid: String = UUID().uuidString // identificador estable (lo usan los botones de la tarjeta de Atajos)
@@ -165,6 +165,22 @@ enum Stats {
         return (income - spent, spent, income)
     }
 
+    /// Lo que hay hoy en la cuenta principal: el saldo que dio + lo que entró y salió desde ese día. nil = no lo dio.
+    /// Con cuenta principal: entran todos los ingresos y salen solo los gastos con ella (o sin medio, como los abonos).
+    /// Sin cuenta principal: salen todos los gastos menos las compras con tarjeta de crédito.
+    static func cash(_ movements: [Movement], main: String? = PaymentMethod.main?.label, defaults: UserDefaults = Store.defaults) -> Int? {
+        guard defaults.object(forKey: "startBalance") != nil else { return nil }
+        let since = Date(timeIntervalSince1970: defaults.double(forKey: "startBalanceAt"))
+        let credit = Set(Store.methods.filter { $0.kind == .credit }.map(\.label))
+        return movements.filter { m in
+            guard m.date >= since else { return false }
+            if m.amount > 0 { return true }
+            if let main { return m.paymentMethod == main || (m.paymentMethod.isEmpty && m.chargedDebtID.isEmpty) }
+            return m.chargedDebtID.isEmpty && !credit.contains(m.paymentMethod)
+        }
+        .reduce(defaults.integer(forKey: "startBalance")) { $0 + $1.amount }
+    }
+
     /// Días que quedan en el mes, contando hoy.
     static func daysLeftInMonth(today: Date = .now, cal: Calendar = .current) -> Int {
         cal.range(of: .day, in: .month, for: today)!.count - cal.component(.day, from: today) + 1
@@ -214,6 +230,11 @@ enum Pro {
     static let products = ["co.kuki.pro.yearly", "co.kuki.pro.monthly"]
     static let freeDailyMessages = 15
     static let freeGoals = 2
+    /// Metas que cuentan para el plan gratis: las deudas de las tarjetas (se crean solas desde Medios de pago) no gastan cupo.
+    static func counted(_ goals: [Goal]) -> Int {
+        let cards = Set(Store.methods.map(\.debtID))
+        return goals.filter { !cards.contains($0.uid) }.count
+    }
 
     /// Compra vigente firmada por Apple, para que el servidor la verifique.
     static func signedTransaction() async -> String? {
@@ -298,6 +319,10 @@ final class Goal {
     var paymentDay: Int = 0
     /// Deuda: cuota por la que la persona dijo "todavía no" (para no volver a preguntar).
     var lastSkippedDue: Date?
+    /// Tarjeta de crédito: día de corte (0 = no se sabe), cupo total y cuota de manejo mensual.
+    var cutoffDay: Int = 0
+    var creditLimit: Int = 0
+    var cardFee: Int = 0
 
     init(kind: Kind, name: String, emoji: String, target: Int, initial: Int = 0,
          monthlyPayment: Int = 0, interestRate: Double = 0, deadline: Date? = nil) {
@@ -402,16 +427,38 @@ final class Goal {
         n <= 1 ? amount : DebtEngine.payment(principal: amount, ea: (0...100).contains(interestRate) ? interestRate : 0, months: n)
     }
 
+    /// Mes en que se paga la primera cuota de una compra. Con corte: la compra entra al primer corte desde ese día y se paga
+    /// en la siguiente fecha de pago (el mismo mes si el pago cae después del corte). Sin corte: el mes siguiente.
+    func firstDueMonth(of purchase: Date, cal: Calendar = .current) -> Date {
+        let month = cal.dateInterval(of: .month, for: purchase)!.start
+        guard cutoffDay > 0 else { return cal.date(byAdding: .month, value: 1, to: month)! }
+        let statement = cal.component(.day, from: purchase) > cutoffDay ? 1 : 0
+        let due = paymentDay > cutoffDay || paymentDay == 0 ? 0 : 1
+        return cal.date(byAdding: .month, value: statement + due, to: month)!
+    }
+
     /// Lo que toca pagar en el mes de `due`: la cuota escrita (la del saldo que ya traías) más lo que toca de cada compra
     /// a cuotas con esta tarjeta. Sin día de pago, el mes actual.
-    // ponytail: cada compra se cobra desde el mes siguiente; no conoce la fecha de corte de cada banco
     func payment(_ movements: [Movement], due: Date? = nil, cal: Calendar = .current) -> Int {
         let month = cal.dateInterval(of: .month, for: due ?? nextPayment(cal: cal) ?? .now)!.start
         return movements.filter { $0.chargedDebtID == uid }.reduce(monthlyPayment) { sum, m in
-            let start = cal.dateInterval(of: .month, for: m.date)!.start
-            let k = cal.dateComponents([.month], from: start, to: month).month ?? 0
-            return (1...max(1, m.installments)).contains(k) ? sum + installment(of: -m.amount, in: m.installments) : sum
+            let k = cal.dateComponents([.month], from: firstDueMonth(of: m.date, cal: cal), to: month).month ?? -1
+            return (0..<max(1, m.installments)).contains(k) ? sum + installment(of: -m.amount, in: m.installments) : sum
         }
+    }
+
+    /// Fecha límite para pagar una compra hecha ese día (su primera cuota), o nil sin día de pago.
+    func dueDate(forPurchase d: Date, cal: Calendar = .current) -> Date? {
+        guard paymentDay > 0 else { return nil }
+        let month = firstDueMonth(of: d, cal: cal)
+        let day = min(paymentDay, cal.range(of: .day, in: .month, for: month)!.count)
+        return cal.date(byAdding: .day, value: day - 1, to: month)
+    }
+
+    /// Fecha del próximo corte (hoy incluido), o nil sin día de corte.
+    func nextCutoff(after now: Date = .now, cal: Calendar = .current) -> Date? {
+        guard cutoffDay > 0 else { return nil }
+        return FixedExpense.nextDue(cycle: .monthly, day: cutoffDay, month: 1, after: now, cal: cal)
     }
 
     /// ¿Ya abonó a esta cuota? Cuenta cualquier abono desde 25 días antes hasta 5 días después (pagos atrasados).
@@ -550,7 +597,7 @@ final class FixedExpense {
 // MARK: - Medios de pago
 
 /// Efectivo, tarjeta débito, tarjeta de crédito o billetera (Nequi, Daviplata). Las tarjetas guardan sus últimos 4
-/// para reconocerlas en SMS y extractos; una tarjeta de crédito puede enlazarse con su deuda en Metas.
+/// para reconocerlas en Apple Pay y extractos; una tarjeta de crédito puede enlazarse con su deuda en Metas.
 struct PaymentMethod: Codable, Identifiable, Hashable {
     enum Kind: String, Codable, CaseIterable {
         case cash, debit, credit, wallet
@@ -579,6 +626,8 @@ struct PaymentMethod: Codable, Identifiable, Hashable {
             }
         }
         var usesCard: Bool { self == .debit || self == .credit }
+        /// Lo que se puede crear. `cash` queda solo para leer listas viejas.
+        static let choices: [Kind] = [.debit, .credit, .wallet]
     }
 
     var id = UUID().uuidString
@@ -603,6 +652,20 @@ struct PaymentMethod: Codable, Identifiable, Hashable {
             : ["crédito", "credito", "visa", "master", "amex", "american"].contains(where: n.contains) ? .credit
             : .debit
         self.init(name: name, kind: kind)
+    }
+
+    /// Tarjeta de crédito (enlazada o no a su deuda): la compra puede ir a cuotas.
+    static func isCredit(label: String) -> Bool {
+        !label.isEmpty && Store.methods.first(where: { $0.label == label })?.kind == .credit
+    }
+
+    static let installmentChoices = [1, 2, 3, 6, 12, 24, 36]
+
+    /// La cuenta donde vive el saldo: los ingresos entran aquí y solo sus gastos lo bajan. Nunca una tarjeta de crédito.
+    static let mainKey = "mainMethod"
+    static var main: PaymentMethod? {
+        let id = Store.defaults.string(forKey: mainKey) ?? ""
+        return id.isEmpty ? nil : Store.methods.first { $0.id == id && $0.kind != .credit }
     }
 
     /// Deuda a la que suma un gasto pagado con este medio (solo tarjetas de crédito enlazadas, solo gastos).

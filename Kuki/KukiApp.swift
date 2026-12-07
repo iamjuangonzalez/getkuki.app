@@ -4,9 +4,11 @@ import PhotosUI
 import VisionKit
 import SwiftData
 import UserNotifications
+import LocalAuthentication
 
 @main
 struct KukiApp: App {
+    @UIApplicationDelegateAdaptor private var push: PushToken
     init() {
         #if DEBUG
         if Demo.on { return }       // los datos de demo no suben a iCloud
@@ -28,6 +30,21 @@ struct KukiApp: App {
     }
 }
 
+/// Token de notificaciones push: se manda al servidor en el ping para poder escribirle desde el administrador.
+final class PushToken: NSObject, UIApplicationDelegate {
+    func application(_ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        app.registerForRemoteNotifications()
+        return true
+    }
+    func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        guard hex != Store.defaults.string(forKey: "pushToken") else { return }
+        Store.defaults.set(hex, forKey: "pushToken")
+        Store.defaults.set(0, forKey: "lastPing")   // token nuevo: avisar ya, sin esperar las 6 h
+        Task { await Auth.ping() }
+    }
+}
+
 /// Sin delegado, iOS esconde los avisos que llegan con Kuki abierta (p. ej. la alerta del 80% al anotar).
 final class ForegroundBanners: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ForegroundBanners()
@@ -42,6 +59,10 @@ struct AppGate: View {
     @AppStorage("onboarded", store: Store.defaults) private var onboarded = false
     @AppStorage("appearance", store: Store.defaults) private var appearance = "system"
     @State private var restoring = false
+    @AppStorage("faceIDLock", store: Store.defaults) private var faceIDLock = false
+    @State private var locked = Store.defaults.bool(forKey: "faceIDLock")
+    @State private var fromBackground = true     // pedir Face ID solo al volver, no tras cancelar el aviso
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Group {
@@ -73,7 +94,41 @@ struct AppGate: View {
             restoring = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .kukiSuspended)) { _ in auth.signOut() }
+        .overlay { if locked && faceIDLock { LockView(unlock: unlock) } }
+        .onChange(of: phase, initial: true) { _, now in
+            guard faceIDLock else { return }
+            if now == .background { locked = true; fromBackground = true }
+            if now == .active, locked, fromBackground { fromBackground = false; unlock() }
+        }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+    }
+
+    private func unlock() {
+        Task {
+            // Si Face ID falla, iOS ofrece el código del iPhone
+            if (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Desbloquea Kuki")) == true {
+                locked = false
+            }
+        }
+    }
+}
+
+/// Tapa la app hasta que pase Face ID. También oculta los montos en el selector de apps.
+struct LockView: View {
+    let unlock: () -> Void
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(Pet.current.emoji).font(.system(size: 72))
+            Text("Kuki está bloqueada").font(.kuki(22, .black)).foregroundStyle(K.ink)
+            Button(action: unlock) {
+                Label("Desbloquear", systemImage: "faceid")
+                    .font(.kuki(16)).foregroundStyle(K.onButton)
+                    .padding(.horizontal, 28).padding(.vertical, 14)
+                    .background(K.button, in: .capsule)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(K.bg)
     }
 }
 

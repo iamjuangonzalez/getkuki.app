@@ -55,8 +55,10 @@ enum CloudBackup {
         var interestRate: Double
         var deadline, lastSkippedDue: Date?
         var createdAt: Date
+        var cutoffDay, creditLimit, cardFee: Int? // opcionales: los respaldos de antes no los traen
 
         init(_ g: Goal) {
+            (cutoffDay, creditLimit, cardFee) = (g.cutoffDay, g.creditLimit, g.cardFee)
             (uid, name, emoji, icon, debtType, kind) = (g.uid, g.name, g.emoji, g.icon, g.debtType, g.kind)
             (hex, target, initial, monthlyPayment, paymentDay) = (g.hex, g.target, g.initial, g.monthlyPayment, g.paymentDay)
             (interestRate, deadline, lastSkippedDue, createdAt) = (g.interestRate, g.deadline, g.lastSkippedDue, g.createdAt)
@@ -67,6 +69,7 @@ enum CloudBackup {
                          monthlyPayment: monthlyPayment, interestRate: interestRate, deadline: deadline)
             (g.uid, g.icon, g.hex, g.createdAt, g.debtType, g.paymentDay, g.lastSkippedDue) =
                 (uid, icon, hex, createdAt, debtType, paymentDay, lastSkippedDue)
+            (g.cutoffDay, g.creditLimit, g.cardFee) = (cutoffDay ?? 0, creditLimit ?? 0, cardFee ?? 0)
             return g
         }
     }

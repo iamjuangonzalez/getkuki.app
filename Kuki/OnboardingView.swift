@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Primera vez: hola → cómo te llamo → cómo conociste Kuki → tu moneda → tu compañero. Después sigue el login.
+/// Primera vez: hola → cómo te llamo → cómo conociste Kuki → tu moneda → cuánto tienes hoy → tu compañero. Después sigue el login.
 /// Los permisos de avisos se piden al entrar a la app (RootView).
 struct OnboardingView: View {
     let onFinish: () -> Void
@@ -10,9 +10,10 @@ struct OnboardingView: View {
     @AppStorage("pet", store: Store.defaults) private var pet = Pet.pig.rawValue
     @AppStorage("currency", store: Store.defaults) private var currency = Currency.COP.rawValue
     @State private var step = 0
+    @State private var balance = 0
     @State private var choosingCurrency = false
     @FocusState private var typing: Bool
-    private let questions = 4 // nombre, cómo conociste Kuki, moneda, compañero
+    private let questions = 5 // nombre, cómo conociste Kuki, moneda, saldo, compañero
 
     private var name: String { nickname.trimmingCharacters(in: .whitespaces) }
 
@@ -25,6 +26,7 @@ struct OnboardingView: View {
                 case 1: nameStep
                 case 2: sourceStep
                 case 3: currencyStep
+                case 4: balanceStep
                 default: companionStep
                 }
             }
@@ -169,6 +171,34 @@ struct OnboardingView: View {
             Button("Continuar") { next() }.buttonStyle(PrimaryButton())
         }
         .sensoryFeedback(.selection, trigger: currency)
+    }
+
+    /// Opcional: lo que hay hoy en la cuenta principal. No es un ingreso (no cambia "Te quedan"); arranca "Tienes".
+    private var balanceStep: some View {
+        VStack(spacing: 0) {
+            title("¿Cuánto tienes", "hoy?").padding(.top, 36)
+            Text("Lo que hay en tu cuenta principal. Kuki le suma lo que te entra y le resta lo que gastas.")
+                .font(.kuki(15, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center).padding(.top, 12)
+            MoneyField(value: $balance)
+                .font(.kuki(34, .black)).foregroundStyle(K.inkDeep).multilineTextAlignment(.center)
+                .keyboardType(.numberPad).focused($typing)
+                .padding(.horizontal, 20).frame(height: 76).kukiCard(radius: 24)
+                .padding(.top, 32)
+            Spacer()
+            if balance > 0 {
+                Button("Continuar") { saveBalance(balance) }.buttonStyle(PrimaryButton())
+            } else {
+                Button("Empezar en \(0.money)") { saveBalance(0) }
+                    .font(.kuki(16, .semibold)).foregroundStyle(K.muted).frame(height: 64)
+            }
+        }
+        .onAppear { typing = true }
+    }
+
+    private func saveBalance(_ amount: Int) {
+        Store.defaults.set(amount, forKey: "startBalance")
+        Store.defaults.set(Date.now.timeIntervalSince1970, forKey: "startBalanceAt")
+        next()
     }
 
     private var companionStep: some View {

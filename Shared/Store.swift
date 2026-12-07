@@ -36,8 +36,9 @@ enum Store {
     static var methods: [PaymentMethod] {
         get {
             if let data = defaults.data(forKey: "paymentMethodsV2"),
-               let list = try? JSONDecoder().decode([PaymentMethod].self, from: data) { return list }
-            return (defaults.stringArray(forKey: "paymentMethods") ?? []).map(PaymentMethod.init(legacyName:))
+               let list = try? JSONDecoder().decode([PaymentMethod].self, from: data) { return list.filter { $0.kind != .cash } }
+            // ponytail: Efectivo ya no existe (el saldo vive en la cuenta principal); los viejos se esconden, sus movimientos quedan
+            return (defaults.stringArray(forKey: "paymentMethods") ?? []).map(PaymentMethod.init(legacyName:)).filter { $0.kind != .cash }
         }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "paymentMethodsV2") }
     }
@@ -45,7 +46,7 @@ enum Store {
     /// Nombres para mostrar ("Visa ••0292"); es lo que se guarda en cada movimiento.
     static var paymentMethods: [String] { methods.map(\.label) }
 
-    /// Medio de pago mencionado en un texto (SMS del banco, Apple Pay): primero por los últimos 4 ("*0292"),
+    /// Medio de pago mencionado en un texto (Apple Pay): primero por los últimos 4 ("*0292"),
     /// luego por el nombre ("Nequi").
     static func paymentMethod(in text: String?) -> String {
         PaymentMethod.match(text, in: methods)?.label ?? ""
@@ -56,24 +57,33 @@ enum Store {
         return methods.first { $0.last4 == String(l) }
     }
 
-    /// Guarda un movimiento desde fuera de la app (Siri, Apple Pay, SMS, widget).
+    /// Categoría del último movimiento con ese comercio: si lo corregiste una vez, los siguientes entran igual.
+    static func lastCategory(for title: String) -> (Category, custom: String)? {
+        var d = FetchDescriptor<Movement>(predicate: #Predicate { $0.title == title }, sortBy: [SortDescriptor(\.date, order: .reverse)])
+        d.fetchLimit = 1
+        return (try? ModelContext(container).fetch(d))?.first.map { ($0.category, $0.customCategory) }
+    }
+
+    /// Guarda un movimiento desde fuera de la app (Siri, Apple Pay, widget).
     /// Devuelve false si parece duplicado: mismo monto en los últimos 2 minutos
-    /// (pasa cuando llegan a la vez el aviso de Apple Pay y el SMS del banco).
+    /// (p. ej. si la automatización de Apple Pay corre dos veces por el mismo pago).
     @discardableResult
     static func add(title: String, category: Category, amount: Int, source: String,
-                    paymentMethod: String = "") throws -> String? {
+                    paymentMethod: String = "", customCategory: String = "",
+                    date: Date? = nil, installments: Int? = nil) throws -> String? {
         let ctx = ModelContext(container)
         let since = Date.now.addingTimeInterval(-120)
         let recent = try ctx.fetch(FetchDescriptor<Movement>(predicate: #Predicate { $0.date > since }))
         if source != "manual" && recent.contains(where: { $0.amount == amount }) { return nil }
 
-        let m = Movement(title: title, category: category, amount: amount, source: source, paymentMethod: paymentMethod)
+        let m = Movement(title: title, category: category, amount: amount, date: date ?? .now, source: source,
+                         paymentMethod: paymentMethod, customCategory: customCategory)
         m.chargedDebtID = PaymentMethod.debtFor(label: paymentMethod, amount: amount)
-        // El banco no dice a cuántas cuotas fue: 0 = por confirmar (Inicio pregunta; mientras tanto cuenta como 1)
-        if !m.chargedDebtID.isEmpty { m.installments = 0 }
+        // Sin cuotas (Apple Pay no las dice): 0 = por confirmar (Inicio pregunta; mientras tanto cuenta como 1)
+        if PaymentMethod.isCredit(label: paymentMethod) { m.installments = installments ?? (m.chargedDebtID.isEmpty ? 1 : 0) }
         ctx.insert(m)
         try ctx.save()
-        didChange(recordedToday: true)
+        didChange(recordedToday: Calendar.current.isDateInToday(m.date))
         return m.uid
     }
 

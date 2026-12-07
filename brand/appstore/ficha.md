@@ -17,7 +17,7 @@ Tus gastos en orden, sin lío
 ## Texto promocional (136/170)
 Se puede cambiar en cualquier momento sin enviar una versión nueva.
 ```
-Kuki anota tus gastos desde Apple Pay, los SMS de tu banco y Siri, te avisa antes de cada cobro fijo y te dice cuánto te queda cada día.
+Kuki anota tus gastos desde Apple Pay y Siri, te avisa antes de cada cobro fijo y te dice cuánto te queda cada día.
 ```
 
 ## Descripción
@@ -28,7 +28,6 @@ Kuki es la forma más fácil de saber cuánto te queda para el resto del mes. An
 
 ANOTA SIN ESFUERZO
 • Pagos con Apple Pay que se anotan solos.
-• Lee los SMS de tu banco y crea el movimiento por ti.
 • "Oye Siri, anota un gasto en Kuki".
 • Widgets con botones de gasto rápido y el botón de Acción del iPhone.
 • O en 5 segundos con el teclado de Kuki.
@@ -114,7 +113,7 @@ Los movimientos se guardan en el dispositivo y en el iCloud privado del usuario;
 
 Kuki PRO (suscripción mensual/anual) quita el límite de 15 mensajes diarios del asistente y de 2 metas, y desbloquea todos los compañeros en Más > Tu Kuki. Se compra en Más > Ver planes o al intentar crear una tercera meta.
 
-Las automatizaciones (Apple Pay, SMS del banco) se configuran en la app Atajos; hay guías en Más > Automatizaciones.
+La automatización de Apple Pay se configura en la app Atajos; hay guías en Más > Automatizaciones.
 ```
 Contacto: tu nombre, teléfono y correo. **Iniciar sesión requerido: No hace falta cuenta de demo**, porque Apple puede entrar con "Continuar con Apple".
 

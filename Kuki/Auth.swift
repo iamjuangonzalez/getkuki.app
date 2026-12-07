@@ -90,6 +90,14 @@ final class Auth {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue(appVersion, forHTTPHeaderField: "X-App-Version")
         if let jws = await Pro.signedTransaction() { req.setValue(jws, forHTTPHeaderField: "X-Kuki-Pro") }
+        if let push = Store.defaults.string(forKey: "pushToken") {
+            req.setValue(push, forHTTPHeaderField: "X-Push-Token")
+            #if DEBUG
+            req.setValue("sandbox", forHTTPHeaderField: "X-Push-Env")      // Xcode y simulador
+            #else
+            req.setValue("production", forHTTPHeaderField: "X-Push-Env")   // TestFlight y App Store
+            #endif
+        }
         guard let (data, r) = try? await URLSession.shared.data(for: req), let status = (r as? HTTPURLResponse)?.statusCode else { return }
         if status == 403 { accountSuspended(); return }
         guard status == 200 else { return }

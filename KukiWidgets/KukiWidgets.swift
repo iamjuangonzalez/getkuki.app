@@ -1,11 +1,13 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
+import ActivityKit
 
 @main
 struct KukiWidgetBundle: WidgetBundle {
     var body: some Widget {
         KukiWidget()
+        SavingLiveActivity()
         if #available(iOS 18.0, *) { AddExpenseControl() } // botón de Acción y Centro de Control
     }
 }
@@ -131,5 +133,58 @@ struct AddExpenseControl: ControlWidget {
         }
         .displayName("Agregar gasto")
         .description("Abre Kuki listo para anotar.")
+    }
+}
+
+// MARK: - "Registrando…" (Live Activity al anotar desde Atajos, Siri o Apple Pay)
+
+struct SavingLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: SavingAttributes.self) { ctx in
+            SavingBanner(a: ctx.attributes, s: ctx.state)
+                .padding(18)
+                .activityBackgroundTint(K.inkDeep)
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { ctx in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.bottom) {
+                    SavingBanner(a: ctx.attributes, s: ctx.state).padding(.horizontal, 6)
+                }
+            } compactLeading: {
+                Image(systemName: ctx.attributes.icon).foregroundStyle(K.mint)
+            } compactTrailing: {
+                Text(ctx.attributes.amount.money).font(.kuki(13, .black)).foregroundStyle(ctx.attributes.amount > 0 ? K.mint : .white)
+            } minimal: {
+                Image(systemName: ctx.state.done ? "checkmark" : ctx.attributes.icon).foregroundStyle(K.mint)
+            }
+        }
+    }
+}
+
+struct SavingBanner: View {
+    let a: SavingAttributes
+    let s: SavingAttributes.ContentState
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(a.amount > 0 ? "+" + a.amount.money : abs(a.amount).money)
+                    .font(.kuki(28, .black)).foregroundStyle(K.mint)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Label(a.method.isEmpty ? a.category : "\(a.category) · \(a.method)", systemImage: a.icon)
+                    .font(.kuki(15, .bold)).foregroundStyle(.white).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 6) {
+                Image(systemName: s.done ? "checkmark.circle.fill" : "circle.dotted")
+                    .font(.system(size: 26, weight: .bold)).foregroundStyle(K.mint)
+                Text(!s.done ? "Registrando…" : s.duplicate ? "Ya estaba" : "Anotado")
+                    .font(.kuki(13, .bold)).foregroundStyle(.white.opacity(0.7))
+                if s.done, !s.duplicate, let left = s.left {
+                    Text(left >= 0 ? "Te quedan \(left.money)" : "Te pasaste \(abs(left).money)")
+                        .font(.kuki(12, .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                }
+            }
+        }
     }
 }

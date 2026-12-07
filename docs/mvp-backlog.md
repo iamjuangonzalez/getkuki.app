@@ -99,6 +99,7 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
 - [x] **M-8.3** Fecha del gasto (Hoy, Ayer u otro día).
 - [x] **M-8.4** Medios de pago con tipo (efectivo, débito, crédito, billetera) y últimos 4 dígitos; los SMS y extractos los reconocen por "*1234".
 - [x] **M-8.5** Tarjeta de crédito conectada a su deuda: la compra suma a la deuda y cuenta como gasto; el pago de la tarjeta no resta de "Te quedan" (no se cuenta dos veces). Ver decisiones.
+- [x] **M-8.6** Datos de la tarjeta en Medios de pago (corte, pago, tasa, cupo, cuota de manejo): crea su deuda sola (no gasta cupo gratis), la primera cuota sigue el corte y la deuda muestra «Tu tarjeta» con consejos y próximos pagos. Una cuenta principal (no crédito) guarda el saldo; se quitó Efectivo y «Tu saldo».
 
 ### M-9 · Sincronizar con iCloud (2026-12-04)
 - [x] Movimientos, metas y gastos fijos van a CloudKit (base privada `iCloud.co.kuki.app`). Solo la app sincroniza; los widgets leen el mismo archivo sin sincronizar. Si falta el permiso de iCloud, la app sigue funcionando solo en el iPhone.
@@ -119,10 +120,21 @@ Cualquier banco y formato: el teléfono arma el texto y quita los datos personal
   - Una tabla de lo que guarda el servidor y por cuánto tiempo.
   - Una tabla de proveedores, la transferencia internacional y los derechos de la Ley 1581 con sus plazos.
 - [x] Footers enlazan Términos. La app enlaza los términos en el login y en la tienda de PRO.
+- [x] Ajustes → "Acerca de": términos, privacidad, escríbenos (soporte@getkuki.app) y versión con build (2026-12-06).
 - [x] Web publicada (2026-12-04).
 - [x] Responsable identificado con nombre y cédula en privacidad y términos.
 - [ ] Juan: que un abogado revise términos y privacidad antes del lanzamiento.
 - [ ] Juan: en App Store Connect, poner `https://getkuki.app/terminos/` como EULA personalizada o en la descripción.
+
+### Ajustes · Seguridad y datos (2026-12-06)
+- [x] Se quitó la automatización de SMS del banco (intent, lector y guía). Solo queda Apple Pay automático. Los movimientos viejos con origen "SMS" se siguen mostrando.
+- [ ] Volver a tomar las capturas de App Store que muestran "SMS" (`brand/appstore/`).
+- [x] Bloquear con Face ID (o el código del iPhone). Pide Face ID al volver a la app, no tras cancelar el aviso.
+- [x] Exportar datos: diálogo con formato y periodo. Copia `.json` (todo, gratis) o movimientos del periodo en Excel `.xlsx` o `.csv` (PRO). El `.xlsx` lo genera la app sin librerías y lleva los montos como números.
+- [x] Importar copia: solo agrega lo que falta por uid; nunca borra ni cambia nada.
+- [ ] Probar Face ID en un iPhone real; en el simulador ya se probó.
+- [x] Compra de PRO: indicador "Procesando tu compra…", pantalla de bienvenida y avisos si queda pendiente o falla. Se quitó el diagnóstico de compras.
+- [ ] Probar una compra de PRO en TestFlight (sandbox) o desde Xcode (usa `Kuki.storekit`).
 
 ### M-11 · Cuentas en el servidor (2026-12-04)
 Se guarda solo la cuenta. Las finanzas siguen en el iPhone y el iCloud; pasarlas al servidor sería otra migración más grande, para Android, finanzas compartidas o el portal de renta.
@@ -203,9 +215,12 @@ No se trabaja hasta cerrar la fase 1, salvo que se decida lo contrario en `decis
 - "Listo para pedir crédito de vivienda" (KUKI-204).
 - App Android.
 - Declaración de renta con contadora (idea, 2026-12-03, sin definir). Servicio aparte, con pago adicional para iniciarlo. La app sería el portal para recoger los datos: extractos de todos los bancos y cuentas, más documentos. Tendría una sección dedicada al estado de la declaración. Una contadora la gestiona a mano desde un admin propio. El lector de extractos actual se mantiene y sería la base para recoger esos datos.
-- Push desde el servidor (2026-12-04, pronto; va antes o junto al portal de renta). Lo que falta:
-  - Llave .p8 de APNs en Apple Developer (la crea Juan) y guardada como `wrangler secret`.
-  - Permiso "Push Notifications" en la app.
-  - La app registra el token del teléfono en el Worker, ligado a la cuenta de Sign in with Apple.
-  - El Worker guarda los tokens por usuario (KV o D1) y tiene un endpoint que envía a través de APNs.
+- Push y campañas desde el administrador (2026-12-06). Desplegado.
+  - [x] La app registra el token de APNs y lo manda en el ping (`users.push_token` / `push_env`, migración 0004).
+  - [x] En el admin, push a una cuenta (panel de la cuenta) y Campañas por push o correo (Resend), por segmento: todas, PRO, gratis, activas o inactivas.
+  - [x] Baja de correos con enlace firmado y one-click (`users.email_opt_out`).
+  - [ ] Secretos del admin en producción: `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` (Juan).
+  - [ ] Primera push real desde producción (APNs exige HTTP/2; en local no funciona).
+  - [ ] Los invitados no reciben push porque no tienen cuenta.
+  - [ ] Correos a cuentas de Apple con "ocultar mi correo" (`@privaterelay.appleid.com`): registrar el dominio de envío en Apple Developer > Sign in with Apple for Email Communication.
   - Los avisos locales (racha, cobros, cuotas) se quedan en el teléfono.

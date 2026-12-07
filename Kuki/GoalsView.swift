@@ -21,7 +21,7 @@ struct GoalsView: View {
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
 
     /// Plan gratis: hasta 2 metas. PRO: ilimitadas.
-    private var canAdd: Bool { isPro || goals.count < Pro.freeGoals }
+    private var canAdd: Bool { isPro || Pro.counted(goals) < Pro.freeGoals }
     private func newGoal(_ draft: GoalDraft = GoalDraft()) {
         if canAdd { editing = draft } else { showPro = true }
     }
@@ -98,7 +98,7 @@ struct GoalsView: View {
             HStack(spacing: 10) {
                 Image(systemName: canAdd ? "target" : "lock.fill").font(.system(size: 15, weight: .bold))
                 Text(canAdd
-                     ? "Plan gratis: \(goals.count) de \(Pro.freeGoals) metas. Con PRO son ilimitadas."
+                     ? "Plan gratis: \(Pro.counted(goals)) de \(Pro.freeGoals) metas. Con PRO son ilimitadas."
                      : "Usaste tus \(Pro.freeGoals) metas gratis. Con Kuki PRO creas todas las que quieras ✨")
                     .font(.kuki(13, .semibold))
                     .multilineTextAlignment(.leading)
@@ -269,6 +269,7 @@ struct GoalDetail: View {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: goal.name)
                 GoalCard(goal: goal, progress: goal.progress(movements))
+                if goal.type == .card { CardCycle(goal: goal, movements: movements) }
                 Button(goal.kind == .debt ? "Abonar a la deuda" : "Abonar a la meta") {
                     let cuota = goal.payment(movements)
                     contributing = Contribution(goal: goal, suggested: cuota > 0 ? cuota : nil)
@@ -321,6 +322,79 @@ struct GoalDetail: View {
             context.delete(goal)
             try? context.save()
             dismiss()
+        }
+    }
+}
+
+// MARK: - Ciclo de la tarjeta
+
+/// Tarjeta de crédito: el ciclo (corte → pago), cuánto pagar y cuándo, consejos según sus datos y las próximas cuotas.
+struct CardCycle: View {
+    let goal: Goal
+    let movements: [Movement]
+    private let cal = Calendar.current
+
+    private func short(_ d: Date) -> String { d.formatted(.dateTime.day().month(.wide)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("TU TARJETA").font(.kuki(12, .heavy)).foregroundStyle(K.muted)
+            if goal.cutoffDay == 0 || goal.paymentDay == 0 {
+                tip("calendar.badge.exclamationmark", "Completa los datos de la tarjeta",
+                    "Pon el día de corte y de pago en Ajustes › Medios de pago y Kuki te dice cuándo y cuánto pagar.")
+            }
+            if let cut = goal.nextCutoff(), let pay = goal.dueDate(forPurchase: cut) {
+                tip("scissors", "Corte el \(short(cut))", "Lo que compres hasta ese día lo pagas el \(short(pay)).")
+                let buy = cal.date(byAdding: .day, value: 1, to: cut)!
+                if let late = goal.dueDate(forPurchase: buy), let days = cal.dateComponents([.day], from: buy, to: late).day {
+                    tip("cart.fill", "Compras grandes: desde el \(short(buy))", "Justo después del corte tienes \(days) días para pagarlas.")
+                }
+            }
+            if let due = goal.nextPayment() {
+                let amount = goal.payment(movements, due: due)
+                tip("checkmark.seal.fill", amount > 0 ? "Paga \(amount.money) antes del \(short(due))" : "Pago el \(short(due))",
+                    "Paga completas las compras a 1 cuota: así no te cobran intereses por ellas. Pagar solo el mínimo sale caro.")
+            }
+            if goal.interestRate > 0 {
+                let cost = goal.installment(of: 1_000_000, in: 24) * 24
+                tip("percent", "Diferir a cuotas cuesta", "Con tu tasa (\(goal.interestRate.formatted(.number.precision(.fractionLength(0...1))))% E.A.), \(1_000_000.money) a 24 cuotas te sale en \(cost.money). Si puedes, a 1 cuota.")
+            }
+            if goal.creditLimit > 0 {
+                let used = max(0, goal.target - goal.progress(movements))
+                let pct = Int((Double(used) / Double(goal.creditLimit) * 100).rounded())
+                tip("gauge.with.needle.fill", "Usas el \(pct)% de tu cupo",
+                    pct > 30 ? "Lo ideal es usar menos del 30%: cuida tu historial en las centrales de riesgo." : "Vas bien: menos del 30% cuida tu historial.")
+            }
+            if goal.cardFee > 0 {
+                tip("banknote.fill", "Cuota de manejo: \(goal.cardFee.money) al mes", "Son \((goal.cardFee * 12).money) al año. Pregúntale al banco si te la quitan.")
+            }
+            if let first = goal.nextPayment() {
+                Text("PRÓXIMOS PAGOS").font(.kuki(12, .heavy)).foregroundStyle(K.muted).padding(.top, 4)
+                VStack(spacing: 0) {
+                    ForEach(0..<4, id: \.self) { i in
+                        let due = cal.date(byAdding: .month, value: i, to: first)!
+                        if i > 0 { RowDivider() }
+                        HStack {
+                            Text(short(due)).font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                            Spacer()
+                            Text(goal.payment(movements, due: due).money).font(.kuki(15, .heavy)).foregroundStyle(K.inkDeep)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                    }
+                }
+                .kukiCard()
+            }
+        }
+    }
+
+    private func tip(_ icon: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(K.inkDeep)
+                .frame(width: 34, height: 34).background(goal.color, in: .rect(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                Text(detail).font(.kuki(13, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

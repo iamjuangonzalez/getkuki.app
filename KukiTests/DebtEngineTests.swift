@@ -186,4 +186,18 @@ final class CreditCardTests: XCTestCase {
         card.setBalance(1_200_000, [buy, pay])
         XCTAssertEqual(card.target - card.progress([buy, pay]), 1_200_000)
     }
+
+    func testCutoffDecidesFirstInstallment() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Bogota")!
+        func d(_ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: day, hour: 12))! }
+        let card = Goal(kind: .debt, name: "Visa", emoji: "💳", target: 0)
+        card.cutoffDay = 15; card.paymentDay = 5   // corte el 15, paga el 5 del mes siguiente
+        let early = Movement(title: "TV", category: .home, amount: -300_000, date: d(3, 10)); early.chargedDebtID = card.uid; early.installments = 3
+        let late = Movement(title: "Bici", category: .fun, amount: -100_000, date: d(3, 20)); late.chargedDebtID = card.uid; late.installments = 1
+        XCTAssertEqual(card.payment([early, late], due: d(4, 5), cal: cal), 100_000)            // abril: 1ª cuota de la TV (sin tasa)
+        XCTAssertEqual(card.payment([early, late], due: d(5, 5), cal: cal), 200_000)            // mayo: 2ª de la TV + la bici (pasó el corte)
+        XCTAssertEqual(card.dueDate(forPurchase: d(3, 20), cal: cal), cal.date(from: DateComponents(year: 2026, month: 5, day: 5))!)
+        card.paymentDay = 30                        // paga el 30 del mismo mes del corte
+        XCTAssertEqual(card.payment([early], due: d(3, 30), cal: cal), 100_000)
+    }
 }

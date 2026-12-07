@@ -179,7 +179,7 @@ struct StatementReviewView: View {
 
     private func debtCard(_ d: GoalDraft) -> some View {
         let existing = existingDebt(d)
-        let blocked = existing == nil && !isPro && goals.count >= Pro.freeGoals
+        let blocked = existing == nil && !isPro && Pro.counted(goals) >= Pro.freeGoals
         return VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $addDebt) {
                 VStack(alignment: .leading, spacing: 2) {

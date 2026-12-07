@@ -28,16 +28,16 @@ enum Demo {
         let today = { (h: Int, m: Int) in cal.date(bySettingHour: h, minute: m, second: 0, of: .now)! }
         let items: [(String, Category, Int, Date, String, String)] = [
             ("Café", .food, -6_500, today(9, 40), "applepay", "Nequi"),
-            ("Uber", .transport, -14_200, today(9, 5), "sms", "Visa"),
-            ("Almuerzo", .food, -22_000, today(8, 50), "manual", "Efectivo"),
-            ("NETFLIX.COM", .subscriptions, -26_900, today(8, 30), "sms", "Visa"),
+            ("Uber", .transport, -14_200, today(9, 5), "applepay", "Visa"),
+            ("Almuerzo", .food, -22_000, today(8, 50), "manual", "Bancolombia"),
+            ("NETFLIX.COM", .subscriptions, -26_900, today(8, 30), "applepay", "Visa"),
             ("Rappi", .food, -38_400, today(8, 10), "applepay", "Nequi"),
-            ("Gasolina", .transport, -90_000, today(7, 50), "sms", "Visa"),
+            ("Gasolina", .transport, -90_000, today(7, 50), "applepay", "Visa"),
             ("Cine", .fun, -32_000, today(7, 30), "siri", ""),
             ("Mercado", .food, -184_300, today(7, 10), "applepay", "Visa"),
-            ("Droguería", .health, -41_700, today(6, 50), "manual", "Efectivo"),
+            ("Droguería", .health, -41_700, today(6, 50), "manual", "Bancolombia"),
             ("Arriendo", .home, -1_200_000, today(6, 30), "manual", "Visa"),
-            ("Salario", .income, 4_200_000, today(6, 0), "sms", "Visa"),
+            ("Salario", .income, 4_200_000, today(6, 0), "applepay", "Visa"),
         ]
         for i in items {
             ctx.insert(Movement(title: i.0, category: i.1, amount: i.2, date: i.3, source: i.4, paymentMethod: i.5))
@@ -47,7 +47,7 @@ enum Demo {
                                        (4, 3_900_000, 3_700_000), (5, 3_700_000, 3_380_000)]
         for (back, inc, out) in past {
             let d = cal.date(byAdding: .month, value: -back, to: .now)!
-            ctx.insert(Movement(title: "Salario", category: .income, amount: inc, date: d, source: "sms"))
+            ctx.insert(Movement(title: "Salario", category: .income, amount: inc, date: d, source: "manual"))
             ctx.insert(Movement(title: "Arriendo", category: .home, amount: -1_200_000, date: d))
             ctx.insert(Movement(title: "Mercado", category: .food, amount: -(out - 1_200_000) / 2, date: d))
             ctx.insert(Movement(title: "Transporte", category: .transport, amount: -(out - 1_200_000) / 4, date: d))
@@ -101,7 +101,7 @@ enum Demo {
         d.set("COP", forKey: "currency")
         d.set("🐷", forKey: "pet")
         d.set("light", forKey: "appearance")
-        Store.methods = [PaymentMethod(name: "Efectivo", kind: .cash), PaymentMethod(name: "Nequi", kind: .wallet),
+        Store.methods = [PaymentMethod(name: "Bancolombia", kind: .debit), PaymentMethod(name: "Nequi", kind: .wallet),
                          PaymentMethod(name: "Visa", kind: .credit, last4: "0292")]
     }
 

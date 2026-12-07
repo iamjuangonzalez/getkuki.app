@@ -2,6 +2,7 @@ import AppIntents
 import SwiftData
 import Foundation
 import SwiftUI
+import ActivityKit
 
 extension Category: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Categoría"
@@ -13,31 +14,96 @@ extension Category: AppEnum {
 
 // MARK: - Siri: "Oye Siri, anota un gasto en Kuki"
 
-struct AddExpenseIntent: AppIntent {
-    static let title: LocalizedStringResource = "Anotar gasto en Kuki"
-    static let description = IntentDescription("Anota un gasto en Kuki sin abrir la app.")
+struct AddExpenseIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Kuki - Registrar gasto"
+    static let description = IntentDescription("Anota un gasto en Kuki sin abrir la app, con los mismos datos que «Nuevo gasto».")
 
     @Parameter(title: "Monto", inclusiveRange: (1, 9_999_999_999), requestValueDialog: "¿Cuánto gastaste?")
     var amount: Int
-    @Parameter(title: "Categoría") var category: Category?
-    @Parameter(title: "Nota") var note: String?
+    @Parameter(title: "¿En qué fue?") var note: String?
+    @Parameter(title: "Categoría", optionsProvider: CategoryOptions()) var category: String?
+    @Parameter(title: "Medio de pago", optionsProvider: MethodOptions()) var method: String?
+    @Parameter(title: "Cuotas", description: "Solo para tarjetas de crédito. Vacío: Kuki te pregunta al ejecutar.", inclusiveRange: (1, 48))
+    var installments: Int?
+    @Parameter(title: "Fecha") var date: Date?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Anotar \(\.$amount) en \(\.$category)") { \.$note }
+        Summary("Registrar gasto de \(\.$amount)") { \.$note; \.$category; \.$method; \.$installments; \.$date }
     }
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let text = note?.trimmingCharacters(in: .whitespaces) ?? ""
-        let cat = category ?? Categorizer.guess(text) ?? .other
-        let uid = try Store.add(title: text.isEmpty ? cat.name : text, category: cat, amount: -amount, source: "siri")
-        return .result(dialog: "Listo, anoté \(amount.money) en \(cat.name)", view: SavedSnippet(uid: uid ?? ""))
+    // Sin diálogo ni tarjeta: el aviso es la Live Activity (así Atajos no muestra «Mostrar al ejecutar»).
+    // Lo que el atajo no trae se pregunta al ejecutarlo; en una automatización (sin pantalla) se omite.
+    func perform() async throws -> some IntentResult {
+        var text = note?.trimmingCharacters(in: .whitespaces) ?? ""
+        if note == nil, let asked = try? await $note.requestValue("¿En qué fue?") { text = asked.trimmingCharacters(in: .whitespaces) }
+
+        var catName = category
+        if catName == nil {
+            var names = try await CategoryOptions().results()
+            if let guess = Categorizer.guess(text)?.name, let i = names.firstIndex(of: guess) { names.insert(names.remove(at: i), at: 0) }
+            catName = try? await $category.requestDisambiguation(among: names, dialog: "¿De qué categoría?")
+        }
+        let own = CustomCategory.all.first { $0.name == catName }
+        let cat = Category.expenses.first { $0.name == catName } ?? (own == nil ? Categorizer.guess(text) : nil) ?? .other
+
+        var methodName = method
+        if methodName == nil, !Store.paymentMethods.isEmpty {
+            methodName = try? await $method.requestDisambiguation(among: Store.paymentMethods, dialog: "¿Con qué pagaste?")
+        }
+        let pm = Store.paymentMethod(in: methodName)
+
+        var cuotas = installments
+        if cuotas == nil, PaymentMethod.isCredit(label: pm) {
+            cuotas = try? await $installments.requestDisambiguation(among: PaymentMethod.installmentChoices, dialog: "¿A cuántas cuotas?")
+        }
+
+        _ = try await SavingActivity.run(amount: -amount, category: cat, method: pm) {
+            try Store.add(title: text.isEmpty ? (own?.name ?? cat.name) : text, category: cat, amount: -amount, source: "siri",
+                          paymentMethod: pm, customCategory: own?.id ?? "", date: date, installments: cuotas)
+        }
+        return .result()
     }
+}
+
+struct AddIncomeIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Kuki - Registrar ingreso"
+    static let description = IntentDescription("Anota un ingreso en Kuki sin abrir la app.")
+
+    @Parameter(title: "Monto", inclusiveRange: (1, 9_999_999_999), requestValueDialog: "¿Cuánto te entró?")
+    var amount: Int
+    @Parameter(title: "¿De dónde vino?") var note: String?
+    @Parameter(title: "Fecha") var date: Date?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Registrar ingreso de \(\.$amount)") { \.$note; \.$date }
+    }
+
+    func perform() async throws -> some IntentResult {
+        var text = note?.trimmingCharacters(in: .whitespaces) ?? ""
+        if note == nil, let asked = try? await $note.requestValue("¿De dónde vino?") { text = asked.trimmingCharacters(in: .whitespaces) }
+        _ = try await SavingActivity.run(amount: amount, category: .income, method: "") {
+            try Store.add(title: text.isEmpty ? Category.income.name : text, category: .income, amount: amount, source: "siri", date: date)
+        }
+        return .result()
+    }
+}
+
+/// Las categorías de gasto que se ven en «Nuevo gasto» (las de Kuki no ocultas y las propias).
+struct CategoryOptions: DynamicOptionsProvider {
+    func results() async throws -> [String] {
+        Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }.map(\.name) + CustomCategory.all.map(\.name)
+    }
+}
+
+/// Los medios de pago de Kuki como lista para elegir en Atajos.
+struct MethodOptions: DynamicOptionsProvider {
+    func results() async throws -> [String] { Store.paymentMethods }
 }
 
 // MARK: - Atajos > Automatización > Transacción (Cartera)
 
-struct ApplePayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Kuki: registrar pago de Apple Pay"
+struct ApplePayIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Kuki - Registrar pago de Apple Pay"
     static let description = IntentDescription(
         "Úsalo en una automatización de Atajos con el disparador «Transacción» de Cartera.")
 
@@ -52,48 +118,63 @@ struct ApplePayIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         guard let value = Int(money: amount), value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", view: SavedSnippet(uid: nil)) }
         let known = Store.paymentMethod(in: card)
-        let cat = Categorizer.guess(merchant) ?? .other
-        guard let uid = try Store.add(title: merchant, category: cat, amount: -value, source: "applepay",
-                                      paymentMethod: known.isEmpty ? (card ?? "") : known) else {
+        let learned = Store.lastCategory(for: merchant)
+        let cat = learned?.0 ?? Categorizer.guess(merchant) ?? .other
+        let pm = known.isEmpty ? (card ?? "") : known
+        guard let uid = try await SavingActivity.run(amount: -value, category: cat, method: pm, {
+            try Store.add(title: merchant, category: cat, amount: -value, source: "applepay",
+                          paymentMethod: pm, customCategory: learned?.custom ?? "")
+        }) else {
             return .result(dialog: "Ya estaba anotado 👍", view: SavedSnippet(uid: nil))
         }
         return .result(dialog: "Kuki anotó \(merchant): \(value.money)", view: SavedSnippet(uid: uid))
     }
 }
 
-// MARK: - Atajos > Automatización > Mensaje (SMS del banco)
-
-struct BankSMSIntent: AppIntent {
-    static let title: LocalizedStringResource = "Kuki: registrar SMS del banco"
-    static let description = IntentDescription(
-        "Lee un SMS o notificación del banco y anota el movimiento. Ignora publicidad y códigos.")
-
-    @Parameter(title: "Mensaje") var message: String
-
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        guard let r = SMSParser.parse(message) else {
-            return .result(dialog: "No parece un movimiento, lo ignoré.", view: SavedSnippet(uid: nil))
-        }
-        let cat: Category = r.isIncome ? .income : (Categorizer.guess(r.title) ?? Categorizer.guess(message) ?? .other)
-        guard let uid = try Store.add(title: r.title, category: cat,
-                                      amount: r.isIncome ? r.amount : -r.amount, source: "sms",
-                                      paymentMethod: Store.paymentMethod(in: message)) else {
-            return .result(dialog: "Ya estaba anotado 👍", view: SavedSnippet(uid: nil))
-        }
-        return .result(dialog: "Kuki anotó \(r.title): \(r.isIncome ? "+" : "-")\(r.amount.money)", view: SavedSnippet(uid: uid))
-    }
-}
-
 // MARK: - Abrir "Agregar gasto" (Centro de Control, botón de Acción, widget)
 
 struct OpenAddExpenseIntent: AppIntent {
-    static let title: LocalizedStringResource = "Agregar gasto en Kuki"
+    static let title: LocalizedStringResource = "Kuki - Abrir para anotar"
     static let description = IntentDescription("Abre Kuki directo en la pantalla para anotar.")
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
         Store.defaults.set(true, forKey: "openAdd") // la app lo lee al activarse
         return .result()
+    }
+}
+
+// MARK: - "Registrando…" en la isla dinámica y la pantalla de bloqueo
+
+struct SavingAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var done = false
+        var duplicate = false
+        var left: Int?
+    }
+    let amount: Int
+    let category: String
+    let icon: String
+    let method: String
+}
+
+enum SavingActivity {
+    /// Muestra la Live Activity mientras guarda; si iOS no la deja (apagadas en Ajustes), guarda igual.
+    static func run(amount: Int, category: Category, method: String, _ save: () throws -> String?) async throws -> String? {
+        let activity = try? Activity.request(
+            attributes: SavingAttributes(amount: amount, category: category.name, icon: category.icon, method: method),
+            content: .init(state: .init(), staleDate: nil))
+        let uid: String?
+        do { uid = try save() } catch {
+            await activity?.end(nil, dismissalPolicy: .immediate)
+            throw error
+        }
+        guard let activity else { return uid }
+        // ponytail: guardar tarda milisegundos; la pausa deja ver el "Registrando…" antes del ✓
+        try? await Task.sleep(for: .seconds(1))
+        let done = ActivityContent(state: SavingAttributes.ContentState(done: true, duplicate: uid == nil, left: Store.summary().left), staleDate: nil)
+        await activity.end(done, dismissalPolicy: .after(.now + 4))
+        return uid
     }
 }
 

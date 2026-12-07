@@ -5,3 +5,6 @@ Config/Secrets.xcconfig
 
 # Extractos bancarios reales para probar el lector (nunca se suben)
 docs/extractos/
+
+# Llaves privadas de Apple (.p8): nunca al repo
+*.p8

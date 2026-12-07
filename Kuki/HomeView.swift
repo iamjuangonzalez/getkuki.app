@@ -125,7 +125,7 @@ struct HomeView: View {
         return (fixedSoon + debtSoon).sorted { $0.days < $1.days }
     }
 
-    /// Compras con tarjeta que llegaron por SMS o Apple Pay: el banco no dice a cuántas cuotas fueron.
+    /// Compras con tarjeta que llegaron por Apple Pay: el banco no dice a cuántas cuotas fueron.
     @ViewBuilder private var cuotasQuestions: some View {
         let unknown = movements.filter { $0.installments == 0 && !$0.chargedDebtID.isEmpty }
         if !unknown.isEmpty {
@@ -309,23 +309,34 @@ struct HomeView: View {
     }
 
     private var hero: some View {
-        let ok = left >= 0
         let days = Stats.daysLeftInMonth()
+        // Con cuenta principal manda su saldo real; sin ella, el balance del mes (entró − gastado)
+        let cash = Stats.cash(movements)
+        let value = cash ?? left
+        let ok = value >= 0
+        let m = Stats.month(movements)
         return HStack {
             VStack(alignment: .leading, spacing: 6) {
-                Text(ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
-                Highlight(text: abs(left).money.replacingOccurrences(of: "$ ", with: "$").replacingOccurrences(of: "$\u{00A0}", with: "$"),
+                Text(cash != nil ? "Tienes" : ok ? "Te quedan" : "Te pasaste por").font(.kuki(26, .heavy))
+                Highlight(text: (cash != nil && !ok ? "-" : "") + abs(value).money.replacingOccurrences(of: "$ ", with: "$").replacingOccurrences(of: "$\u{00A0}", with: "$"),
                           color: ok ? K.yellow : K.coral, tight: true)
                     .font(.kuki(32, .black))
                     .tracking(-1) // la letra redonda separa mucho los dígitos
                     .lineLimit(1)
                     .minimumScaleFactor(0.5) // en pantallas angostas se achica en vez de partirse
                     .contentTransition(.numericText())
-                    .animation(.snappy, value: left)
-                Text(subtitle(ok: ok, days: days))
+                    .animation(.snappy, value: value)
+                Text(cash.map { cashSubtitle($0, days: days) } ?? subtitle(ok: ok, days: days))
                     .font(.kuki(14, .semibold))
                     .opacity(0.75)
                     .padding(.top, 4)
+                if cash != nil, m.income > 0 || m.spent > 0 {
+                    Text("Este mes: entró \(m.income.money) · gastaste \(m.spent.money)")
+                        .font(.kuki(12, .bold)).lineLimit(2).minimumScaleFactor(0.85)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(K.mintSoft, in: .rect(cornerRadius: 12))
+                        .padding(.top, 2)
+                }
             }
             .layoutPriority(1) // el texto manda; el compañero cede espacio
             Spacer(minLength: 0)
@@ -358,6 +369,11 @@ struct HomeView: View {
             }
         }
         .clipShape(.rect(cornerRadius: 30))
+    }
+
+    private func cashSubtitle(_ cash: Int, days: Int) -> String {
+        if cash <= 0 { return "Tu cuenta está en rojo: revisa los gastos" }
+        return days == 1 ? "\(cash.money) para hoy, último día del mes" : "\((cash / days).money) al día por \(days) días"
     }
 
     private func subtitle(ok: Bool, days: Int) -> String {
