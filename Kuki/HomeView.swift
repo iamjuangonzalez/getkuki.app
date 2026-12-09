@@ -45,7 +45,6 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
                 recent
-                levelCard
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120) // espacio para la barra de pestañas
@@ -304,7 +303,10 @@ struct HomeView: View {
                 .font(.kuki(36, .black))
                 .foregroundStyle(K.ink)
             Spacer()
-            StreakBadge(dates: movements.map(\.date))
+            HStack(spacing: 8) {
+                LevelBadge(records: movements.count)
+                StreakBadge(dates: movements.map(\.date))
+            }
         }
         .padding(.top, 8)
     }
@@ -489,27 +491,6 @@ struct HomeView: View {
             .formatted(.dateTime.month(.abbreviated).year().locale(Locale(identifier: "es_CO")))
     }
 
-    private var levelCard: some View {
-        let lvl = Stats.level(records: movements.count)
-        return HStack(spacing: 12) {
-            VStack(spacing: -2) {
-                Text("NIVEL").font(.kuki(9, .heavy))
-                Text("\(lvl.number)").font(.kuki(20, .black))
-            }
-            .frame(width: 46, height: 46)
-            .foregroundStyle(K.inkDeep)
-            .background(K.yellow, in: .rect(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(lvl.name).font(.kuki(15, .heavy))
-                KukiProgress(value: lvl.progress).animation(.spring, value: lvl.progress)
-            }
-        }
-        .foregroundStyle(K.ink)
-        .padding(14)
-        .kukiCard(radius: 22)
-        .accessibilityElement(children: .combine)
-    }
-
     private var recent: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -527,6 +508,46 @@ struct HomeView: View {
             } else {
                 MovementList(items: Array(movements.prefix(5)))
             }
+        }
+    }
+}
+
+/// El nivel arriba, junto a la racha: sube anotando. Al tocarlo muestra el nombre y cuánto falta.
+struct LevelBadge: View {
+    let records: Int
+    @State private var show = false
+
+    var body: some View {
+        let lvl = Stats.level(records: records)
+        Button { show = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(K.yellow)
+                    .symbolEffect(.bounce, value: lvl.number)
+                Text("\(lvl.number)")
+                    .font(.kuki(20, .black))
+                    .foregroundStyle(K.ink)
+                    .contentTransition(.numericText(value: Double(lvl.number)))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(K.card, in: .capsule)
+            .overlay(Capsule().stroke(K.yellow.opacity(0.7), lineWidth: 1.5))
+            .animation(.spring(duration: 0.4, bounce: 0.5), value: lvl.number)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: lvl.number) { old, new in new > old }
+        .accessibilityLabel("Nivel \(lvl.number), \(lvl.name)")
+        .popover(isPresented: $show) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Nivel \(lvl.number) · \(lvl.name)").font(.kuki(18, .heavy)).foregroundStyle(K.ink)
+                KukiProgress(value: lvl.progress)
+                Text(lvl.next.map { "Anota \(lvl.missing) más para llegar a \($0)" } ?? "¡Llegaste al nivel más alto! 🎉")
+                    .font(.kuki(14, .semibold)).foregroundStyle(K.muted)
+            }
+            .padding(20)
+            .frame(width: 280)
+            .presentationCompactAdaptation(.popover)
         }
     }
 }
