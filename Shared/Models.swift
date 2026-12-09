@@ -247,11 +247,12 @@ enum Pro {
                 return result.jwsRepresentation
             }
         }
-        // Último recurso: el estado del grupo de suscripción según el servidor de Apple
+        // Último recurso: el estado según Apple. Si dice suscrito manda Apple, aunque la fecha de la última
+        // transacción ya pasó (la renovación se procesa tarde, sobre todo en TestFlight y sandbox).
         if let product = try? await Product.products(for: products).first,
            let statuses = try? await product.subscription?.status {
-            for s in statuses where s.state == .subscribed || s.state == .inGracePeriod {
-                if case .verified(let t) = s.transaction, isActive(t) { return s.transaction.jwsRepresentation }
+            for s in statuses where [.subscribed, .inGracePeriod, .inBillingRetryPeriod].contains(s.state) {
+                if case .verified(let t) = s.transaction, products.contains(t.productID), t.revocationDate == nil { return s.transaction.jwsRepresentation }
             }
         }
         return nil
@@ -262,10 +263,15 @@ enum Pro {
     }
 
     /// Llamar con la compra que Apple acaba de confirmar: activa PRO sin esperar a que se actualicen las listas.
-    static func didPurchase(_ result: VerificationResult<StoreKit.Transaction>) async {
-        guard case .verified(let t) = result else { return }
+    /// Devuelve si quedó PRO: Apple puede devolver una compra vieja ya vencida («Ya estás suscrito» en pruebas).
+    @discardableResult
+    static func didPurchase(_ result: VerificationResult<StoreKit.Transaction>) async -> Bool {
+        guard case .verified(let t) = result else { return false }
         await t.finish()
-        if isActive(t) { Store.defaults.set(true, forKey: "isPro") }
+        if isActive(t), Store.defaults.string(forKey: overrideKey) != "free" { set(true); return true }
+        try? await AppStore.sync()
+        await refresh()
+        return Store.defaults.bool(forKey: "isPro")
     }
 
     /// Plan puesto a mano desde el administrador: "pro", "free" o nil (= lo que diga App Store). Lo trae el ping.
@@ -275,7 +281,12 @@ enum Pro {
     static func refresh() async {
         let override = Store.defaults.string(forKey: overrideKey)
         let bought = override == nil ? await signedTransaction() != nil : false
-        let pro = override == "pro" || bought
+        set(override == "pro" || bought)
+    }
+
+    /// Si el plan cambió, el próximo ping (al volver a la app) sale ya, sin esperar las 6 horas: así el admin lo ve.
+    private static func set(_ pro: Bool) {
+        if pro != Store.defaults.bool(forKey: "isPro") { Store.defaults.removeObject(forKey: "lastPing") }
         Store.defaults.set(pro, forKey: "isPro")
     }
 

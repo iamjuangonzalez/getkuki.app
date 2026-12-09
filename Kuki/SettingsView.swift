@@ -984,9 +984,10 @@ struct ProView: View {
         .onInAppPurchaseCompletion { _, result in
             switch result {
             case .success(.success(.verified(let t))):
-                await Pro.didPurchase(.verified(t))
+                let pro = await Pro.didPurchase(.verified(t))
                 buying = false
-                withAnimation { done = true }
+                if pro { withAnimation { done = true } }
+                else { problem = "Apple dice que ya tienes la suscripción, pero no pudimos activarla. Toca «Restaurar suscripción» o escríbenos a soporte@getkuki.app." }
             case .success(.success(.unverified)):
                 buying = false
                 problem = "Apple no pudo verificar la compra. Toca «Restaurar compras» o inténtalo más tarde."
