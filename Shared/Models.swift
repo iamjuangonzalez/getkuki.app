@@ -284,7 +284,7 @@ enum Pro {
         set(override == "pro" || bought)
     }
 
-    /// Si el plan cambió, el próximo ping (al volver a la app) sale ya, sin esperar las 6 horas: así el admin lo ve.
+    /// Si el plan cambió, el próximo ping (al volver a la app) sale ya, sin esperar el minuto: así el admin lo ve.
     private static func set(_ pro: Bool) {
         if pro != Store.defaults.bool(forKey: "isPro") { Store.defaults.removeObject(forKey: "lastPing") }
         Store.defaults.set(pro, forKey: "isPro")

@@ -44,6 +44,8 @@ final class Auth {
             throw AuthError.server(reply.error ?? "unknown")
         }
         save(token: token, user: user)
+        Store.defaults.set(0, forKey: "lastPing")   // cuenta nueva en este iPhone: traer su plan ya
+        Task { await Self.ping() }
     }
 
     /// Entrar sin cuenta. Más adelante puede crearla desde Ajustes y sus datos se suben a la copia.
@@ -62,6 +64,8 @@ final class Auth {
         Store.defaults.removeObject(forKey: CloudBackup.hashKey)   // otra cuenta en este iPhone debe recibir su copia
         Keychain.set(nil, for: "session")
         Keychain.set(nil, for: "user")
+        Store.defaults.removeObject(forKey: Pro.overrideKey)   // el plan puesto a mano era de esa cuenta
+        Task { await Pro.refresh() }
         user = nil
     }
 
@@ -81,10 +85,12 @@ final class Auth {
         if status == 200 || status == 401 { Keychain.set(nil, for: "pendingDelete") }
     }
 
-    /// Le cuenta al servidor que la app se abrió (última visita, plan y versión). Máximo cada 6 horas.
+    /// Le cuenta al servidor que la app se abrió (última visita, plan y versión) y trae el plan puesto desde el admin.
+    /// Cada vez que se abre, máximo una por minuto, para que un cambio en el admin llegue al volver a la app.
+    // ponytail: una escritura en D1 por apertura; si escala, separar la lectura del plan de la última visita
     nonisolated static func ping() async {
         let last = Store.defaults.double(forKey: "lastPing")
-        guard let token = sessionToken, Date.now.timeIntervalSince1970 - last > 6 * 3600 else { return }
+        guard let token = sessionToken, Date.now.timeIntervalSince1970 - last > 60 else { return }
         var req = URLRequest(url: URL(string: "https://getkuki.app/api/ping")!)
         req.httpMethod = "POST"
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

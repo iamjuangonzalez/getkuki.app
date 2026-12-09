@@ -40,7 +40,7 @@ final class PushToken: NSObject, UIApplicationDelegate {
         let hex = token.map { String(format: "%02x", $0) }.joined()
         guard hex != Store.defaults.string(forKey: "pushToken") else { return }
         Store.defaults.set(hex, forKey: "pushToken")
-        Store.defaults.set(0, forKey: "lastPing")   // token nuevo: avisar ya, sin esperar las 6 h
+        Store.defaults.set(0, forKey: "lastPing")   // token nuevo: avisar ya
         Task { await Auth.ping() }
     }
 }
