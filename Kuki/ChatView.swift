@@ -128,7 +128,7 @@ struct ChatView: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("Kuki es una IA: envía tu pregunta y un resumen de tu mes a OpenAI para responder. No guardamos tus conversaciones.")
+            Text("Kuki es una IA: envía tu pregunta y un resumen de tu mes a OpenAI para responder. No guardamos tus conversaciones. Te orienta, no es asesoría financiera.")
                 .font(.kuki(12, .medium))
                 .foregroundStyle(K.muted)
         }
@@ -254,7 +254,7 @@ struct AIConsentView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Tu mensaje", systemImage: "text.bubble.fill")
                 Label("Un resumen de tu mes: totales, deudas, tu plan y tus últimos movimientos", systemImage: "chart.bar.fill")
-                Label("Los extractos que subas, sin tu nombre, dirección ni números de cuenta", systemImage: "doc.text.fill")
+                // ponytail: volver a mostrar "Los extractos que subas…" cuando el lector de extractos regrese a la app
             }
             .font(.kuki(15, .semibold)).foregroundStyle(K.ink)
             Text("No guardamos tus conversaciones. Las respuestas las genera una IA y pueden tener errores; no son asesoría financiera profesional.")

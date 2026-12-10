@@ -507,7 +507,7 @@ struct PaymentMethodsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 SheetHeader(title: "Medios de pago")
-                Text("Con los últimos 4 dígitos, Kuki reconoce la tarjeta en Apple Pay y en los extractos.")
+                Text("Con los últimos 4 dígitos, Kuki reconoce la tarjeta en Apple Pay.")
                     .font(.kuki(14, .medium)).foregroundStyle(K.muted)
 
                 if !methods.isEmpty {

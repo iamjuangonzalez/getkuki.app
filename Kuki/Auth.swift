@@ -17,7 +17,7 @@ final class Auth {
 
     private(set) var user: User?
     var signedIn: Bool { user != nil }
-    /// Entró sin cuenta: todo funciona en el iPhone y el iCloud, pero sin Kuki ✨, extractos, PRO ni copia en la nube.
+    /// Entró sin cuenta: todo funciona en el iPhone y el iCloud, pero sin Kuki ✨, PRO ni copia en la nube.
     var isGuest: Bool { user?.provider == "guest" || user?.provider == "dev" }
 
     /// Token para llamar a la API (el chat lo lee desde aquí).
