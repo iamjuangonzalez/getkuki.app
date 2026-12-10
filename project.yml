@@ -69,6 +69,9 @@ targets:
     info:
       path: KukiWidgets/Info.plist
       properties:
+        # Apple exige el mismo build que la app
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Kuki
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
