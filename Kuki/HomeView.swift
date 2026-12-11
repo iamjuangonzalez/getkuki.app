@@ -20,6 +20,7 @@ struct HomeView: View {
     @State private var editingGoal: GoalDraft?
     @State private var showDebtPlan = false
     @AppStorage("isPro", store: Store.defaults) private var isPro = false
+    @AppStorage("planCardHidden", store: Store.defaults) private var planCardHidden = false
     #if DEBUG
     @State private var showDiagnosis = Demo.on && Demo.openDiagnosis
     #else
@@ -453,9 +454,19 @@ struct HomeView: View {
                 .kukiCard()
             }
             .buttonStyle(.plain)
-        } else if goals.isEmpty {
+        } else if goals.isEmpty && !planCardHidden {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Arma tu plan").font(.kuki(18, .heavy)).foregroundStyle(K.ink)
+                HStack(alignment: .top) {
+                    Text("Arma tu plan").font(.kuki(18, .heavy)).foregroundStyle(K.ink)
+                    Spacer()
+                    // ponytail: se oculta para siempre; el plan sigue en Metas
+                    Button { withAnimation(.snappy) { planCardHidden = true } } label: {
+                        Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
+                            .frame(width: 28, height: 28).background(K.bg, in: .circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cerrar")
+                }
                 Text("Agrega lo que debes o lo que quieres lograr y Kuki te dice qué hacer cada mes.")
                     .font(.kuki(14, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {

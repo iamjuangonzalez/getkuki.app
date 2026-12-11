@@ -64,6 +64,10 @@ struct AddExpenseView: View {
                     .multilineTextAlignment(.center)
                     .submitLabel(.done)
                     .focused($writingNote)
+                if people > 1 && !isIncome && amount > 0 {
+                    Text("Te deben \(Split.owed(amount, people: people).money)")
+                        .font(.kuki(14, .bold)).foregroundStyle(K.muted)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, compact ? 2 : 6)
@@ -84,6 +88,7 @@ struct AddExpenseView: View {
         .background(K.bg)
         .sensoryFeedback(.impact(weight: .light), trigger: digits)
         .onChange(of: note) { suggestCategory() }
+        .onAppear { keepMethod() }
         .tourOverlay([.amount, .category, .save], canNext: Tour.shared.step == .category || (Tour.shared.step == .amount && amount > 0))
         .onDisappear { if [.amount, .category, .save].contains(Tour.shared.step) { Tour.shared.step = .plus } } // cerró sin guardar: vuelve al +
         .sheet(item: $sheet) { s in
@@ -94,7 +99,7 @@ struct AddExpenseView: View {
             case .method:
                 MethodPickerSheet(methods: methods, selected: $method)
                     .presentationDetents([.medium, .large])
-                    .onDisappear { methods = Store.paymentMethods }
+                    .onDisappear { methods = Store.paymentMethods; keepMethod() }
             case .date:
                 DatePickerSheet(date: $date)
                     .presentationDetents([.large])
@@ -150,8 +155,7 @@ struct AddExpenseView: View {
                             ForEach(Split.choices, id: \.self) { Text("Entre \($0) personas").tag($0) }
                         }
                     } label: {
-                        chip(people == 1 ? "Dividir" : "Entre \(people) · te deben \(Split.owed(amount, people: people).money)",
-                             on: people > 1) { symbol("person.2") }
+                        chip(people == 1 ? "Dividir" : "Entre \(people)", on: people > 1) { symbol("person.2") }
                     }
                 }
             }
@@ -172,6 +176,11 @@ struct AddExpenseView: View {
         .background(on ? K.mintSoft : K.card, in: .capsule)
         .overlay(Capsule().stroke(on ? .clear : K.line, lineWidth: 1.5))
         .contentShape(.capsule)
+    }
+
+    /// Siempre hay un medio elegido si la persona tiene alguno (el último pudo borrarse).
+    private func keepMethod() {
+        if !methods.contains(method) { method = PaymentMethod.main.map(\.label).flatMap { methods.contains($0) ? $0 : nil } ?? methods.first ?? "" }
     }
 
     /// Gasto con tarjeta de crédito: se puede diferir a cuotas (si está enlazada, sube su deuda en Metas).
@@ -336,9 +345,8 @@ struct MethodPickerSheet: View {
             SheetHeader(title: "Medio de pago")
             ScrollView {
                 VStack(spacing: 0) {
-                    option("Ninguno", icon: "minus.circle", color: K.line, detail: nil, value: "")
                     ForEach(list) { m in
-                        RowDivider()
+                        if m.id != list.first?.id { RowDivider() }
                         option(m.label, icon: m.kind.icon, color: m.color, detail: m.kind.name == m.name ? nil : m.kind.name, value: m.label)
                     }
                 }
