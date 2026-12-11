@@ -61,6 +61,19 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Stats.month(ms).left, 3_950_000)   // lo que entró - lo gastado
         XCTAssertEqual(Stats.month([]).left, 0)
     }
+
+    /// Cena de 120.000 entre 3: el mes cuenta solo tu parte, y lo que te devuelven no es ingreso.
+    func testSplitCountsOnlyYourShare() {
+        let dinner = Movement(title: "Cena", category: .food, amount: -120_000)
+        dinner.owed = 80_000
+        let back = Movement(title: "Te pagaron · Cena", category: .income, amount: 40_000)
+        back.isTransfer = true
+        let m = Stats.month([Movement(title: "Salario", category: .income, amount: 1_000_000), dinner, back])
+        XCTAssertEqual(m.spent, 40_000)
+        XCTAssertEqual(m.income, 1_000_000)
+        XCTAssertEqual(Split.owed(120_000, people: 3), 80_000)
+        XCTAssertEqual(Split.owed(100_000, people: 3), 66_667) // tu parte se redondea hacia abajo
+    }
 }
 
 final class PaymentMethodTests: XCTestCase {

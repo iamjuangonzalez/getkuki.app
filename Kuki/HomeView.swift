@@ -38,6 +38,7 @@ struct HomeView: View {
                 planCard
                 cuotasQuestions
                 upcoming
+                OwedCard()
                 if !movements.isEmpty || !goals.isEmpty {
                     Button { showDiagnosis = true } label: {
                         DiagnosisRow(result: Diagnosis.evaluate(movements: movements, goals: goals, fixed: fixed))
@@ -668,6 +669,7 @@ struct MovementList: View {
     private func delete(_ m: Movement) {
         let copy = (m.title, m.category, m.amount, m.date, m.source, m.paymentMethod)
         let extra = (m.customCategory, m.goalID, m.iconOverride, m.hexOverride, m.chargedDebtID, m.installments)
+        let split = (m.owed, m.owedPaid, m.isTransfer)
         // Guardar el contexto ya: esta vista puede desaparecer (lista vacía) antes de tocar «Deshacer»
         let context = context
         withAnimation(.snappy) { context.delete(m) }
@@ -677,6 +679,7 @@ struct MovementList: View {
             let back = Movement(title: copy.0, category: copy.1, amount: copy.2, date: copy.3,
                                 source: copy.4, paymentMethod: copy.5, customCategory: extra.0)
             back.goalID = extra.1; back.iconOverride = extra.2; back.hexOverride = extra.3; back.chargedDebtID = extra.4; back.installments = extra.5
+            (back.owed, back.owedPaid, back.isTransfer) = split
             context.insert(back)
             try? context.save()
             Store.didChange()
@@ -897,7 +900,21 @@ struct MovementDetail: View {
                     }
                     if m.isTransfer {
                         RowDivider().padding(.leading, -48)
-                        row("Cuenta como gasto", "No: es pago de tarjeta")
+                        row(m.amount > 0 ? "Cuenta como ingreso" : "Cuenta como gasto",
+                            m.amount > 0 ? "No: te devolvieron" : "No: es pago de tarjeta")
+                    }
+                    if m.amount < 0 && !m.isTransfer && m.goalID.isEmpty {
+                        RowDivider().padding(.leading, -48)
+                        SplitRow(people: Binding(get: { Split.people(m) }, set: { n in
+                            m.owed = Split.owed(-m.amount, people: n)
+                            m.owedPaid = min(m.owedPaid, m.owed)
+                            try? m.modelContext?.save()
+                            Store.didChange()
+                        }), total: -m.amount)
+                        if m.owed > 0 {
+                            RowDivider().padding(.leading, -48)
+                            row("Te deben", m.owedLeft > 0 ? m.owedLeft.money : "Ya te pagaron ✓")
+                        }
                     }
                 }
                 .kukiCard()

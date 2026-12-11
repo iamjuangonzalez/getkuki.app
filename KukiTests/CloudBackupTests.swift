@@ -14,6 +14,7 @@ final class CloudBackupTests: XCTestCase {
         debt.debtType = "card"
         let lunch = Movement(title: "Almuerzo", category: .food, amount: -18_000, source: "siri", paymentMethod: "Visa ••0292")
         lunch.chargedDebtID = debt.uid
+        lunch.owed = 9_000; lunch.owedPaid = 4_000
         let payment = Movement(title: "Abono Visa", category: .goals, amount: -200_000)
         payment.goalID = debt.uid
         payment.isTransfer = true

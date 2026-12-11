@@ -164,8 +164,8 @@ struct MovementsView: View {
     }
 
     private var summary: some View {
-        let spent = filtered.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
-        let income = filtered.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
+        let spent = filtered.reduce(0) { $0 + $1.spent }
+        let income = filtered.reduce(0) { $0 + $1.earned }
         return HStack(spacing: 0) {
             stat("Gastaste", spent.money, K.ink)
             Rectangle().fill(K.line).frame(width: 1, height: 40)
@@ -267,8 +267,8 @@ struct MovementsView: View {
     }
 
     private func dayTotal(_ items: [Movement]) -> String {
-        let spent = items.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
-        let income = items.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
+        let spent = items.reduce(0) { $0 + $1.spent }
+        let income = items.reduce(0) { $0 + $1.earned }
         return [spent > 0 ? "-\(spent.money)" : nil, income > 0 ? "+\(income.money)" : nil]
             .compactMap { $0 }.joined(separator: "  ")
     }

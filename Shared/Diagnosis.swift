@@ -47,11 +47,11 @@ enum Diagnosis {
         let start = cal.dateInterval(of: .month, for: now)!.start
         let past: [Int] = (1...3).compactMap { back in
             let m = cal.date(byAdding: .month, value: -back, to: start)!
-            let income = movements.filter { $0.amount > 0 && cal.isDate($0.date, equalTo: m, toGranularity: .month) }.reduce(0) { $0 + $1.amount }
+            let income = movements.filter { cal.isDate($0.date, equalTo: m, toGranularity: .month) }.reduce(0) { $0 + $1.earned }
             return income > 0 ? income : nil
         }
         if !past.isEmpty { return past.reduce(0, +) / past.count }
-        return movements.filter { $0.amount > 0 && cal.isDate($0.date, equalTo: now, toGranularity: .month) }.reduce(0) { $0 + $1.amount }
+        return movements.filter { cal.isDate($0.date, equalTo: now, toGranularity: .month) }.reduce(0) { $0 + $1.earned }
     }
 
     static func evaluate(movements: [Movement], goals: [Goal], fixed: [FixedExpense],
@@ -86,7 +86,7 @@ enum Diagnosis {
         // 2. ¿Te alcanza hasta fin de mes? Lo que queda vs. el gasto diario de los últimos 30 días
         let month = Stats.month(movements, now: now)
         let from = cal.date(byAdding: .day, value: -30, to: now)!
-        let daily = Double(movements.filter { $0.amount < 0 && $0.date >= from && $0.date <= now }.reduce(0) { $0 - $1.amount }) / 30
+        let daily = Double(movements.filter { $0.date >= from && $0.date <= now }.reduce(0) { $0 + $1.spent }) / 30
         let daysLeft = Stats.daysLeftInMonth(today: now, cal: cal)
         if month.income > 0, daily > 0 {
             let covered = max(0, Int(Double(month.left) / daily))

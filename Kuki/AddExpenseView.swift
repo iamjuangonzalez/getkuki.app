@@ -20,6 +20,7 @@ struct AddExpenseView: View {
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? PaymentMethod.main?.label ?? ""
     @State private var methods = Store.paymentMethods
     @State private var installments = 1
+    @State private var people = 1 // > 1: gasto dividido
     private let visible = Category.expenses.filter { !CustomCategory.hidden.contains($0.rawValue) }
 
     enum Sheet: String, Identifiable { case category, method, date; var id: String { rawValue } }
@@ -162,6 +163,10 @@ struct AddExpenseView: View {
                 installmentsRow
                 RowDivider().padding(.leading, -48)
             }
+            if !isIncome {
+                SplitRow(people: $people, total: amount)
+                RowDivider().padding(.leading, -48)
+            }
             row("Fecha") { sheet = .date } value: {
                 Text(dayText).font(.kuki(16, .bold)).foregroundStyle(K.ink)
             }
@@ -284,6 +289,7 @@ struct AddExpenseView: View {
                          customCategory: own?.id ?? "")
         m.chargedDebtID = PaymentMethod.debtFor(label: m.paymentMethod, amount: m.amount)
         if onCard { m.installments = installments }
+        if !isIncome { m.owed = Split.owed(amount, people: people) }
         context.insert(m)
         Store.defaults.set(method, forKey: "lastPaymentMethod")
         try? context.save()

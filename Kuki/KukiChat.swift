@@ -215,7 +215,7 @@ enum KukiTools {
         }
         let all = (try? context.fetch(FetchDescriptor<Movement>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         let found = all.filter { $0.amount < 0 && $0.date >= from && $0.date <= to && (category == nil || $0.category == category) }
-        let total = found.reduce(0) { $0 - $1.amount }
+        let total = found.reduce(0) { $0 + $1.spent }
         let lines = found.prefix(15).map(line).joined(separator: "\n")
         return "Total gastado: \(total.money) en \(found.count) movimientos.\n\(lines)"
     }
@@ -224,9 +224,9 @@ enum KukiTools {
     static func summary(_ context: ModelContext) -> String {
         let all = (try? context.fetch(FetchDescriptor<Movement>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         let month = all.filter { Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }
-        let spent = month.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
-        let byCategory = Dictionary(grouping: month.filter { $0.amount < 0 }, by: \.categoryName)
-            .map { ($0.key, $0.value.reduce(0) { $0 - $1.amount }) }
+        let spent = month.reduce(0) { $0 + $1.spent }
+        let byCategory = Dictionary(grouping: month.filter { $0.spent > 0 }, by: \.categoryName)
+            .map { ($0.key, $0.value.reduce(0) { $0 + $1.spent }) }
             .sorted { $0.1 > $1.1 }
             .map { "\($0.0): \($0.1.money)" }
             .joined(separator: ", ")

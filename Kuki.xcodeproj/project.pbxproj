@@ -62,6 +62,7 @@
 		D386C27457F01EC06A55EDD7 /* Diagnosis.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382374025411D714B945ED9 /* Diagnosis.swift */; };
 		D982226A91C8CE3EDD02BD3D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9622E7F2708604AE7289191 /* Models.swift */; };
 		EB91AE9B8889E8292290BBCF /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CFA11DDF7D5A68D85C6279B /* Reminder.swift */; };
+		F8B96BB6F4675170C1AA7174 /* Split.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06DCFFA69181C1E6F05477E1 /* Split.swift */; };
 		FB8965540708F0956B441C4D /* Diagnosis.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382374025411D714B945ED9 /* Diagnosis.swift */; };
 		FFCB1100A34D58CE3868DF53 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E6C2F7A982BB1E63BD5CFE /* Store.swift */; };
 /* End PBXBuildFile section */
@@ -99,6 +100,7 @@
 
 /* Begin PBXFileReference section */
 		01D38671561281B543998ED8 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		06DCFFA69181C1E6F05477E1 /* Split.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Split.swift; sourceTree = "<group>"; };
 		0C84704E2636F875D9197DB1 /* QuickParseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickParseTests.swift; sourceTree = "<group>"; };
 		1009B9721A8B14DBE09ED574 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1258555E1CD1D2694571FFE9 /* Kuki.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Kuki.entitlements; sourceTree = "<group>"; };
@@ -200,6 +202,7 @@
 				81BCF4C340E04DCF5D58E644 /* Screens.swift */,
 				78ACEEA652476847B61D2FF9 /* SettingsView.swift */,
 				9CB530CDA4A08F44FCC295CB /* Shortcuts.swift */,
+				06DCFFA69181C1E6F05477E1 /* Split.swift */,
 				FBD9A703EC6DF4617987F266 /* Statement.swift */,
 				B75287C362C46236450BE535 /* StatementView.swift */,
 				EC1CE94B6548E06B6DFBF69B /* Tour.swift */,
@@ -459,6 +462,7 @@
 				039FE04D5A80AAFDC8C7A795 /* Screens.swift in Sources */,
 				B67B9746D73044569BA38F19 /* SettingsView.swift in Sources */,
 				9AA097E42363B86323133E3B /* Shortcuts.swift in Sources */,
+				F8B96BB6F4675170C1AA7174 /* Split.swift in Sources */,
 				3AAE08F3181312718891B605 /* Statement.swift in Sources */,
 				A27A08BC99026DFA56E7B207 /* StatementView.swift in Sources */,
 				FFCB1100A34D58CE3868DF53 /* Store.swift in Sources */,

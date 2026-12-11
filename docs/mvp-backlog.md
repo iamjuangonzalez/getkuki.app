@@ -226,3 +226,8 @@ No se trabaja hasta cerrar la fase 1, salvo que se decida lo contrario en `decis
   - [ ] Los invitados no reciben push porque no tienen cuenta.
   - [ ] Correos a cuentas de Apple con "ocultar mi correo" (`@privaterelay.appleid.com`): registrar el dominio de envío en Apple Developer > Sign in with Apple for Email Communication.
   - Los avisos locales (racha, cobros, cuotas) se quedan en el teléfono.
+- Gastos divididos (2026-12-10). Sin servidor: todo queda en el iPhone.
+  - [x] «Dividir» entre 2 y 6 al anotar un gasto o desde su detalle. El mes cuenta solo tu parte (`Movement.owed`).
+  - [x] Tarjeta «Te deben» en Inicio: «Cobrar» (compartir por WhatsApp) y «Me pagó», que devuelve la plata a la cuenta sin contarla como ingreso.
+  - [ ] Probar en un iPhone real y subir en la próxima build.
+  - Más adelante: nombres de quién debe, montos distintos por persona y «Kuki Hogar» (finanzas compartidas con cuenta, PRO).

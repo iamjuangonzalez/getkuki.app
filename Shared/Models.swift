@@ -76,6 +76,9 @@ final class Movement {
     var isTransfer: Bool = false
     var iconOverride: String = "" // ícono propio (ej. el del gasto fijo que lo creó); vacío = el de la categoría
     var hexOverride: Int = 0      // color propio; 0 = el de la categoría
+    /// Gasto dividido: lo que otros te deben de este gasto, y cuánto ya te devolvieron.
+    var owed: Int = 0
+    var owedPaid: Int = 0
 
     init(title: String, category: Category, amount: Int, date: Date = .now,
          source: String = "manual", paymentMethod: String = "", customCategory: String = "") {
@@ -87,6 +90,12 @@ final class Movement {
         self.paymentMethod = paymentMethod
         self.customCategory = customCategory
     }
+
+    /// Lo que este gasto pesa en tu mes: sin lo que te deben y sin pagos de tarjeta.
+    var spent: Int { amount < 0 && !isTransfer ? -amount - owed : 0 }
+    /// Ingreso de verdad: sin lo que te devuelven de un gasto dividido.
+    var earned: Int { amount > 0 && !isTransfer ? amount : 0 }
+    var owedLeft: Int { max(owed - owedPaid, 0) }
 
     private var custom: CustomCategory? { customCategory.isEmpty ? nil : CustomCategory.find(customCategory) }
     var categoryName: String { custom?.name ?? category.name }
@@ -160,8 +169,8 @@ enum Stats {
     /// los ingresos pueden variar, así que cuenta lo que de verdad llegó.
     static func month(_ movements: [Movement], now: Date = .now) -> (left: Int, spent: Int, income: Int) {
         let month = movements.filter { Calendar.current.isDate($0.date, equalTo: now, toGranularity: .month) }
-        let spent = month.filter { $0.amount < 0 && !$0.isTransfer }.reduce(0) { $0 - $1.amount }
-        let income = month.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
+        let spent = month.reduce(0) { $0 + $1.spent }
+        let income = month.reduce(0) { $0 + $1.earned }
         return (income - spent, spent, income)
     }
 
