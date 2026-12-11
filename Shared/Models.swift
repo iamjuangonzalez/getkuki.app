@@ -101,6 +101,8 @@ final class Movement {
     var categoryName: String { custom?.name ?? category.name }
     var categoryIcon: String { custom?.symbol ?? category.icon }
     var categoryColor: Color { custom?.color ?? category.color }
+    /// Clave estable de la categoría (rawValue o id de la propia), la que usan los topes.
+    var categoryKey: String { custom == nil ? category.rawValue : customCategory }
 
     var sourceLabel: String? {
         switch source {
@@ -122,7 +124,8 @@ enum Categorizer {
     static let rules: [(Category, [String])] = [
         (.food, ["rappi", "restaurante", "almuerzo", "desayuno", "cena", "café", "cafe", "tinto", "domicilio",
                  "ifood", "mcdonald", "burger", "pizza", "panader", "juan valdez", "oxxo", "exito", "éxito",
-                 "carulla", "jumbo", "olimpica", "mercado", "comida", "frisby", "crepes"]),
+                 "carulla", "jumbo", "olimpica", "mercado", "comida", "frisby", "crepes", "d1 ", "tiendas ara",
+                 "makro", "pricesmart", "starbucks", "kfc", "subway", "el corral", "dunkin"]),
         (.transport, ["uber", "didi", "cabify", "taxi", "indriver", "gasolina", "terpel", "primax", "peaje",
                       "transmilenio", "parqueadero", "parking"]),
         (.subscriptions, ["netflix", "spotify", "disney", "hbo", "prime video", "apple.com", "icloud",
@@ -130,13 +133,24 @@ enum Categorizer {
         (.health, ["farmacia", "droguer", "cruz verde", "medic", "clinica", "clínica", "odonto", "gimnasio", "smartfit"]),
         (.home, ["arriendo", "epm", "codensa", "enel", "vanti", "claro", "movistar", "tigo", "internet",
                  "acueducto", "administracion", "administración"]),
-        (.fun, ["cine", "cinemark", "steam", "playstation", "xbox", "concierto", "tuboleta", "discoteca"]),
+        (.fun, ["cine", "cinemark", "procinal", "steam", "playstation", "xbox", "concierto", "tuboleta", "discoteca"]),
     ]
 
     static func guess(_ text: String?) -> Category? {
         guard let t = text?.lowercased(), !t.isEmpty else { return nil }
         return rules.first { _, words in words.contains { t.contains($0) } }?.0
     }
+}
+
+/// Pagos que Kuki anotó solo sin saber la categoría (Apple Pay a un comercio nuevo): se marcan «Por revisar»
+/// hasta que la persona abre el movimiento. Al corregir la categoría, el próximo pago a ese comercio ya entra bien.
+enum Review {
+    static let key = "reviewUIDs"
+    static var uids: Set<String> {
+        get { Set(Store.defaults.stringArray(forKey: key) ?? []) }
+        set { Store.defaults.set(Array(newValue), forKey: key) }
+    }
+    static func contains(_ uid: String) -> Bool { uids.contains(uid) }
 }
 
 /// Cálculos de la gamificación. Funciones puras para poder probarlas (ver KukiTests).
@@ -229,6 +243,30 @@ struct CustomCategory: Codable, Identifiable, Hashable {
     static var hidden: Set<String> {
         get { Set(Store.defaults.stringArray(forKey: "hiddenCategories") ?? []) }
         set { Store.defaults.set(Array(newValue), forKey: "hiddenCategories") }
+    }
+}
+
+/// Tope mensual por categoría (opcional). No es un presupuesto general: solo dice cuánto quieres gastar como máximo en algo.
+enum CategoryLimit {
+    static let key = "categoryLimits"
+    /// clave de categoría → tope en pesos (sin entrada = sin tope)
+    static var all: [String: Int] {
+        get { Store.defaults.dictionary(forKey: key) as? [String: Int] ?? [:] }
+        set { Store.defaults.set(newValue.filter { $0.value > 0 }, forKey: key) }
+    }
+
+    struct Usage: Identifiable { let key, name, icon: String; let color: Color; let spent, limit: Int; var id: String { key } }
+
+    /// Cómo va cada categoría con tope en estos movimientos (los del mes), la más apretada primero.
+    static func usage(_ month: [Movement], limits: [String: Int] = all) -> [Usage] {
+        let customs = CustomCategory.all
+        return limits.compactMap { key, limit -> Usage? in
+            let spent = month.filter { $0.categoryKey == key }.reduce(0) { $0 + $1.spent }
+            if let c = Category(rawValue: key) { return Usage(key: key, name: c.name, icon: c.icon, color: c.color, spent: spent, limit: limit) }
+            guard let c = customs.first(where: { $0.id == key }) else { return nil } // categoría borrada
+            return Usage(key: key, name: c.name, icon: c.symbol, color: c.color, spent: spent, limit: limit)
+        }
+        .sorted { Double($0.spent) / Double($0.limit) > Double($1.spent) / Double($1.limit) }
     }
 }
 

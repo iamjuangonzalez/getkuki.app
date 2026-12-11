@@ -3,7 +3,7 @@ import Foundation
 /// Ajustes que deben seguir al usuario a otro iPhone, por iCloud (llave-valor).
 /// Lo demás (recordatorios, apariencia, permisos) es de cada teléfono.
 enum CloudPrefs {
-    static let keys = ["paymentMethodsV2", Store.noSpendKey, "customCategories", "hiddenCategories", "currency", "pet", "startBalance", "startBalanceAt", PaymentMethod.mainKey]
+    static let keys = ["paymentMethodsV2", Store.noSpendKey, "customCategories", "hiddenCategories", CategoryLimit.key, "currency", "pet", "startBalance", "startBalanceAt", PaymentMethod.mainKey]
     private static let cloud = NSUbiquitousKeyValueStore.default
     private static var d: UserDefaults { Store.defaults }
 

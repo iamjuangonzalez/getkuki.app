@@ -127,6 +127,11 @@ struct ApplePayIntent: LiveActivityIntent {
         }) else {
             return .result(dialog: "Ya estaba anotado 👍", view: SavedSnippet(uid: nil))
         }
+        // Comercio nuevo que no reconoce: queda «Por revisar» para que la persona elija la categoría una vez
+        if learned == nil && Categorizer.guess(merchant) == nil {
+            Review.uids.insert(uid)
+            return .result(dialog: "Kuki anotó \(merchant): \(value.money). Elige su categoría en Kuki.", view: SavedSnippet(uid: uid))
+        }
         return .result(dialog: "Kuki anotó \(merchant): \(value.money)", view: SavedSnippet(uid: uid))
     }
 }
@@ -227,14 +232,14 @@ struct SavedSnippet: View {
                     .frame(width: 48, height: 48)
                     .background(K.mint, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(m.title) · \(m.categoryName)").font(.kuki(15)).lineLimit(1)
+                    Text("\(m.title) · \(Review.contains(m.uid) ? "Por revisar" : m.categoryName)").font(.kuki(15)).lineLimit(1)
                     Text(m.amount > 0 ? "+" + m.amount.money : m.amount.money).font(.kuki(22, .black))
                     Text(left >= 0 ? "Te quedan \(left.money) este mes" : "Te pasaste por \(abs(left).money)")
-                        .font(.kuki(12, .semibold)).opacity(0.75)
+                        .font(.kuki(12, .semibold)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(K.ink)
+            .foregroundStyle(.primary) // ponytail: colores del sistema; K.ink no se leía sobre el fondo oscuro de Atajos
             .padding(16)
         }
     }

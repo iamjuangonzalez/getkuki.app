@@ -69,7 +69,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showExport) { ExportSheet() }
         .sheet(isPresented: Binding(get: { showLogin && auth.isGuest }, set: { showLogin = $0 })) { LoginView(allowGuest: false) }
         .sheet(item: $guide) { g in
-            if g.id == "applepay" { ApplePayGuide(steps: g.steps) } else { GuideView(guide: g) }
+            if g.id == "applepay" { ApplePayGuide() } else { GuideView(guide: g) }
         }
         .manageSubscriptionsSheet(isPresented: $manageSubscription)
         .task {
@@ -474,6 +474,74 @@ struct Chevron: View {
     }
 }
 
+/// Tope mensual de una categoría: monto grande, lo que sueles gastar como guía, y guardar o quitar.
+struct LimitSheet: View {
+    struct Edit: Identifiable { let key, name, icon: String; let color: Color; var id: String { key } }
+    let edit: Edit
+    @Binding var limit: Int?
+    @Environment(\.dismiss) private var dismiss
+    @Query private var movements: [Movement]
+    @State private var amount = 0
+    @FocusState private var focused: Bool
+
+    /// Promedio de los últimos 3 meses completos en esta categoría (0 si no hay historia).
+    private var usual: Int {
+        let cal = Calendar.current
+        let start = cal.dateInterval(of: .month, for: .now)!.start
+        let from = cal.date(byAdding: .month, value: -3, to: start)!
+        let items = movements.filter { $0.categoryKey == edit.key && $0.date >= from && $0.date < start }
+        let months = Set(items.map { cal.component(.month, from: $0.date) }).count
+        return months == 0 ? 0 : items.reduce(0) { $0 + $1.spent } / months
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SheetHeader(title: "Tope mensual")
+            HStack(spacing: 12) {
+                Image(systemName: edit.icon).font(.system(size: 17, weight: .bold)).foregroundStyle(K.inkDeep)
+                    .frame(width: 44, height: 44).background(edit.color, in: .rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(edit.name).font(.kuki(17, .heavy)).foregroundStyle(K.ink)
+                    Text("Lo máximo que quieres gastar al mes. Te avisamos al 80% y al 100%.")
+                        .font(.kuki(13, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 6) {
+                Text(Currency.current.symbol).font(.kuki(34, .black))
+                MoneyField(value: $amount)
+                    .keyboardType(.numberPad)
+                    .focused($focused)
+                    .font(.kuki(34, .black))
+            }
+            .foregroundStyle(K.ink)
+            .padding(16)
+            .kukiCard(radius: 22)
+            if usual > 0 {
+                Button { amount = usual } label: {
+                    Label("Sueles gastar \(usual.money) al mes. Usar ese", systemImage: "sparkles")
+                        .font(.kuki(14, .bold)).foregroundStyle(K.inkDeep)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(K.mintSoft, in: .capsule)
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+            Button("Guardar tope") { limit = amount; dismiss() }
+                .buttonStyle(PrimaryButton())
+                .disabled(amount <= 0)
+                .opacity(amount <= 0 ? 0.4 : 1)
+            if limit != nil {
+                Button("Quitar tope") { limit = nil; dismiss() }
+                    .font(.kuki(15, .bold)).foregroundStyle(K.coral)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(20)
+        .background(K.bg)
+        .onAppear { amount = limit ?? 0; focused = true }
+    }
+}
+
 struct SheetHeader: View {
     let title: String
     @Environment(\.dismiss) private var dismiss
@@ -823,6 +891,8 @@ struct FlowLayout: Layout {
 struct CategoriesView: View {
     @State private var customs = CustomCategory.all
     @State private var hidden = CustomCategory.hidden
+    @State private var limits = CategoryLimit.all
+    @State private var editingLimit: LimitSheet.Edit?
     @State private var name = ""
     @State private var icon = CustomCategory.symbols[0]
     @State private var hex = CustomCategory.palette[5]
@@ -863,6 +933,7 @@ struct CategoriesView: View {
                                     .frame(width: 34, height: 34).background(c.color, in: .rect(cornerRadius: 11))
                                 Text(c.name).font(.kuki(16)).foregroundStyle(K.ink)
                                 Spacer()
+                                limitButton(c.id, c.name)
                                 Button { withAnimation { customs.removeAll { $0 == c } } } label: {
                                     Image(systemName: "trash").font(.system(size: 15, weight: .bold)).foregroundStyle(K.coral)
                                 }
@@ -879,6 +950,7 @@ struct CategoriesView: View {
                     ForEach(Category.expenses, id: \.self) { c in
                         if c != Category.expenses.first { RowDivider() }
                         SettingRow(icon: c.icon, color: c.color, title: c.name) {
+                            limitButton(c.rawValue, c.name)
                             Toggle(c.name, isOn: Binding(
                                 get: { !hidden.contains(c.rawValue) },
                                 set: { show in if show { hidden.remove(c.rawValue) } else { hidden.insert(c.rawValue) } }
@@ -889,7 +961,7 @@ struct CategoriesView: View {
                     }
                 }
                 .kukiCard()
-                Text("Apaga las que no uses para que no aparezcan al anotar. Los gastos ya anotados no cambian.")
+                Text("Toca «Tope» para poner lo máximo que quieres gastar al mes en una categoría; Kuki te avisa al 80% y al 100%. Apaga las que no uses para que no aparezcan al anotar.")
                     .font(.kuki(12, .medium)).foregroundStyle(K.muted)
             }
             .padding(20)
@@ -898,6 +970,28 @@ struct CategoriesView: View {
         .background(K.bg)
         .onChange(of: customs) { CustomCategory.all = customs }
         .onChange(of: hidden) { CustomCategory.hidden = hidden }
+        .onChange(of: limits) { CategoryLimit.all = limits; Store.didChange() }
+        .sheet(item: $editingLimit) { e in
+            LimitSheet(edit: e, limit: Binding(get: { limits[e.key] }, set: { limits[e.key] = $0 }))
+                .presentationDetents([.medium])
+        }
+    }
+
+    /// "Tope" o el monto puesto; abre el alert para cambiarlo.
+    private func limitButton(_ key: String, _ name: String) -> some View {
+        let limit = limits[key]
+        return Button {
+            editingLimit = .init(key: key, name: name, icon: Category(rawValue: key)?.icon ?? CustomCategory.find(key)?.symbol ?? "tag.fill",
+                                 color: Category(rawValue: key)?.color ?? CustomCategory.find(key)?.color ?? K.mintSoft)
+        } label: {
+            Text(limit?.money ?? "Tope")
+                .font(.kuki(13, .bold)).foregroundStyle(limit == nil ? K.muted : K.inkDeep)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(limit == nil ? K.bg : K.mintSoft, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(limit.map { "Tope de \(name): \($0.money)" } ?? "Poner tope a \(name)")
     }
 
     private func add() {
@@ -1028,14 +1122,7 @@ struct Guide: Identifiable {
     var opensShortcuts = false
 
     static let all = [
-        Guide(id: "applepay", icon: "wave.3.right.circle.fill", color: K.mintSoft, title: "Apple Pay automático", steps: [
-            "Abre la app Atajos y ve a «Automatización».",
-            "Toca «Nueva automatización» y elige «Transacción».",
-            "Selecciona tus tarjetas y marca «Ejecutar inmediatamente».",
-            "Agrega la acción «Kuki - Registrar pago de Apple Pay».",
-            "En Monto elige «Monto», en Comercio «Comercio» y en Tarjeta «Tarjeta» de la transacción.",
-            "Desactiva «Notificar al ejecutar» si no quieres el aviso de Atajos.",
-        ], opensShortcuts: true),
+        Guide(id: "applepay", icon: "wave.3.right.circle.fill", color: K.mintSoft, title: "Apple Pay automático", steps: [], opensShortcuts: true),
         Guide(id: "action", icon: "button.programmable", color: Category.home.color, title: "Botón de Acción", steps: [
             "Abre Ajustes → «Botón de Acción».",
             "Desliza hasta «Controles» y toca «Elegir un control».",
@@ -1089,10 +1176,13 @@ struct GuideView: View {
 
 /// Apple Pay automático: primero qué hace (y con qué cuenta), luego los pasos en Atajos.
 struct ApplePayGuide: View {
-    let steps: [String]
+    /// Atajo compartido por iCloud: trae la automatización «Transacción» con la acción de Kuki ya conectada.
+    static let shortcutURL = URL(string: "https://www.icloud.com/shortcuts/32d5dce421864955ba28bf01b653ca5c")!
     @Query(filter: #Predicate<Movement> { $0.source == "applepay" }, sort: \.date, order: .reverse) private var paid: [Movement]
     @State private var methods = Store.methods
     @State private var showSteps = false
+    @State private var step = 0       // 0 agregar atajo · 1 activar automatización · 2 todo listo
+    @State private var opened = false // ya tocó el botón del paso: mostrar «Listo» / «Reintentar»
     @State private var editMethods = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -1140,10 +1230,22 @@ struct ApplePayGuide: View {
             .padding(20)
         }
         .safeAreaInset(edge: .bottom) {
-            Button(showSteps ? "Abrir Atajos" : "Configurar Apple Pay") {
-                if showSteps { openURL(URL(string: "shortcuts://")!) } else { withAnimation { showSteps = true; scroll.scrollTo("top") } }
+            VStack(spacing: 10) {
+                if !showSteps {
+                    Button("Configurar Apple Pay") { withAnimation { showSteps = true; scroll.scrollTo("top") } }
+                        .buttonStyle(PrimaryButton())
+                } else if step == 2 {
+                    Button("Entendido") { dismiss() }.buttonStyle(PrimaryButton())
+                } else if opened {
+                    Button("Listo") { withAnimation(.snappy) { step += 1; opened = false } }
+                        .buttonStyle(PrimaryButton())
+                    Button("Reintentar") { openStep() }
+                        .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+                } else {
+                    Button(step == 0 ? "Agregar atajo" : "Activar automatización") { openStep() }
+                        .buttonStyle(PrimaryButton())
+                }
             }
-            .buttonStyle(PrimaryButton())
             .padding(.horizontal, 20).padding(.vertical, 12)
             .background(K.bg)
         }
@@ -1171,16 +1273,51 @@ struct ApplePayGuide: View {
         }
     }
 
-    private var stepList: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(steps.indices, id: \.self) { i in
-                HStack(alignment: .top, spacing: 12) {
-                    Text("\(i + 1)").font(.kuki(15, .black)).foregroundStyle(K.inkDeep)
-                        .frame(width: 30, height: 30).background(K.yellow, in: .circle)
-                    Text(steps[i]).font(.kuki(16, .medium)).foregroundStyle(K.ink).fixedSize(horizontal: false, vertical: true)
-                }
+    /// Paso 1 abre el atajo compartido; paso 2, Atajos para encender la automatización.
+    private func openStep() {
+        openURL(step == 0 ? Self.shortcutURL : URL(string: "shortcuts://")!)
+        opened = true
+    }
+
+    @ViewBuilder private var stepList: some View {
+        if step == 2 {
+            VStack(spacing: 10) {
+                Text("¡Todo listo! 🎉").font(.kuki(28, .black)).foregroundStyle(K.ink)
+                Text("Tu próximo pago con Apple Pay se anota solo en Kuki.")
+                    .font(.kuki(16, .medium)).foregroundStyle(K.muted).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 12)
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
+                stepRow(0, "Agrega el atajo", "Toca «Agregar atajo» y luego «Agregar» en Atajos.")
+                stepRow(1, "Activa la automatización", "Viene apagada. En Atajos ve a «Automatización» y enciende «Kuki - Apple Pay».")
             }
         }
+    }
+
+    private func stepRow(_ i: Int, _ title: String, _ detail: String) -> some View {
+        let done = step > i
+        return HStack(alignment: .top, spacing: 12) {
+            Group {
+                if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .black)) }
+                else { Text("\(i + 1)").font(.kuki(15, .black)) }
+            }
+            .foregroundStyle(K.inkDeep)
+            .frame(width: 30, height: 30).background(done ? K.mint : K.yellow, in: .circle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.kuki(17, .heavy)).strikethrough(done)
+                Text(detail).font(.kuki(14, .medium)).foregroundStyle(K.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(done ? K.muted : K.ink)
+            Spacer(minLength: 4)
+            if done {
+                Button("Reintentar") { withAnimation(.snappy) { step = i; opened = false } }
+                    .font(.kuki(13, .bold)).foregroundStyle(K.ink)
+                    .padding(.horizontal, 12).padding(.vertical, 7).background(K.card, in: .capsule)
+                    .overlay(Capsule().stroke(K.line, lineWidth: 1.5))
+            }
+        }
+        .opacity(step < i ? 0.45 : 1) // el siguiente se ve, pero apagado
     }
 
     /// Las tarjetas de Kuki que Apple Pay puede reconocer: por los últimos 4 o por el mismo nombre que en Wallet.

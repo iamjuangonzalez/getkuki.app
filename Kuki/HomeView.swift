@@ -818,7 +818,14 @@ struct MovementRow: View {
                 .frame(width: 48, height: 48)
                 .background(m.displayColor, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 2) {
-                Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
+                    if Review.contains(m.uid) {
+                        Text("Por revisar").font(.kuki(11, .heavy)).foregroundStyle(K.inkDeep)
+                            .padding(.horizontal, 7).padding(.vertical, 3).background(K.yellow, in: .capsule)
+                            .fixedSize()
+                    }
+                }
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
                 let parts = [m.title == m.categoryName ? nil : m.categoryName, date,
                              m.paymentMethod.isEmpty ? m.sourceLabel : m.paymentMethod]
@@ -871,6 +878,9 @@ struct MovementDetail: View {
     let m: Movement
     let onDelete: () -> Void
     @Query private var goals: [Goal]
+    @State private var picking = false
+    @State private var category = Category.other
+    @State private var custom: CustomCategory?
 
     var body: some View {
         let es = Locale(identifier: "es_CO")
@@ -894,7 +904,20 @@ struct MovementDetail: View {
                     RowDivider().padding(.leading, -48)
                     row("Hora", m.date.formatted(.dateTime.hour().minute().locale(es)))
                     RowDivider().padding(.leading, -48)
-                    row(m.amount > 0 ? "Tipo" : "Categoría", m.amount > 0 ? "Ingreso" : m.categoryName)
+                    if m.amount > 0 || !m.goalID.isEmpty || m.isTransfer {
+                        row(m.amount > 0 ? "Tipo" : "Categoría", m.amount > 0 ? "Ingreso" : m.categoryName)
+                    } else {
+                        Button { category = m.category; custom = CustomCategory.all.first { $0.id == m.customCategory }; picking = true } label: {
+                            HStack(spacing: 8) {
+                                row("Categoría", m.categoryName)
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(K.muted)
+                                    .padding(.trailing, 16).padding(.leading, -14)
+                            }
+                            .background(Review.contains(m.uid) ? K.yellow.opacity(0.35) : .clear)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if !m.paymentMethod.isEmpty {
                         RowDivider().padding(.leading, -48)
                         row("Medio de pago", m.paymentMethod)
@@ -940,6 +963,17 @@ struct MovementDetail: View {
             .padding(20)
         }
         .background(K.bg)
+        .sheet(isPresented: $picking) {
+            CategoryPickerSheet(category: $category, custom: $custom) {
+                m.category = category
+                m.customCategory = custom?.id ?? ""
+                try? m.modelContext?.save()
+                Review.uids.remove(m.uid)
+                Store.didChange()
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onDisappear { Review.uids.remove(m.uid) } // ya lo vio: deja de estar «Por revisar»
     }
 
     private func row(_ label: String, _ value: String) -> some View {

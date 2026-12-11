@@ -74,6 +74,17 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Split.owed(120_000, people: 3), 80_000)
         XCTAssertEqual(Split.owed(100_000, people: 3), 66_667) // tu parte se redondea hacia abajo
     }
+
+    func testCategoryLimitUsage() {
+        let lunch = Movement(title: "Almuerzo", category: .food, amount: -30_000)
+        let dinner = Movement(title: "Cena", category: .food, amount: -120_000)
+        dinner.owed = 60_000 // solo cuenta tu parte
+        let uber = Movement(title: "Uber", category: .transport, amount: -50_000)
+        let u = CategoryLimit.usage([lunch, dinner, uber], limits: ["food": 100_000, "transport": 40_000, "fun": 50_000])
+        XCTAssertEqual(u.map(\.key), ["transport", "food", "fun"]) // la más pasada primero
+        XCTAssertEqual(u.first { $0.key == "food" }?.spent, 90_000)
+        XCTAssertEqual(u.first { $0.key == "fun" }?.spent, 0)
+    }
 }
 
 final class PaymentMethodTests: XCTestCase {

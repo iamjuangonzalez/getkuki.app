@@ -122,6 +122,24 @@ enum Reminder {
         }
     }
 
+    /// Avisa una vez por mes y categoría al llegar al 80% y al 100% de su tope.
+    static func checkLimits(_ usage: [CategoryLimit.Usage]) {
+        guard budgetAlertsOn else { return }
+        let month = Date.now.formatted(.iso8601.year().month())
+        for u in usage {
+            let k = "limit-\(u.key)-\(month)"
+            if u.spent >= u.limit, !d.bool(forKey: k + "-100") {
+                d.set(true, forKey: k + "-100"); d.set(true, forKey: k + "-80")
+                send(id: "limit-\(u.key)", title: "Llegaste al tope de \(u.name) 🛑",
+                     body: u.spent > u.limit ? "Vas \((u.spent - u.limit).money) por encima de \(u.limit.money)." : "Ya gastaste los \(u.limit.money) de este mes.")
+            } else if u.spent * 5 >= u.limit * 4, u.spent < u.limit, !d.bool(forKey: k + "-80") {
+                d.set(true, forKey: k + "-80")
+                send(id: "limit-\(u.key)", title: "\(u.name): vas en el 80% 👀",
+                     body: "Te quedan \((u.limit - u.spent).money) de tu tope para \(Stats.daysLeftInMonth()) días.")
+            }
+        }
+    }
+
     private static func send(id: String, title: String, body: String, at trigger: UNNotificationTrigger? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title

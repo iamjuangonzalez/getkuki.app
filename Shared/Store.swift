@@ -93,8 +93,10 @@ enum Store {
         if logged { setNoSpend(false) }      // si anotaste algo hoy, ya no fue un día sin gastos
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(recordedToday: logged || isNoSpend(), streak: Stats.streak(streakDates(allMovements())))
-        let m = Stats.month(allMovements())
+        let all = allMovements()
+        let m = Stats.month(all)
         Reminder.checkSpending(spent: m.spent, income: m.income)
+        Reminder.checkLimits(CategoryLimit.usage(all.filter { Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) }))
         Reminder.scheduleCharges()
     }
 

@@ -231,3 +231,7 @@ No se trabaja hasta cerrar la fase 1, salvo que se decida lo contrario en `decis
   - [x] Tarjeta «Te deben» en Inicio: «Cobrar» (compartir por WhatsApp) y «Me pagó», que devuelve la plata a la cuenta sin contarla como ingreso.
   - [ ] Probar en un iPhone real y subir en la próxima build.
   - Más adelante: nombres de quién debe, montos distintos por persona y «Kuki Hogar» (finanzas compartidas con cuenta, PRO).
+- Topes por categoría (2026-12-11). No es un presupuesto general: cada categoría puede tener un máximo al mes.
+  - [x] Se ponen en Ajustes → Categorías («Tope»), se sincronizan por iCloud y avisan al 80% y al 100%.
+  - [x] En Análisis, la tarjeta «Tus topes» muestra cuánto llevas y cuánto queda.
+  - [ ] Probar en un iPhone real y subir en la próxima build.

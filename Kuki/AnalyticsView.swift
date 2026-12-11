@@ -108,6 +108,7 @@ struct AnalyticsView: View {
                 .buttonStyle(.plain)
                 projection(spent: spent, income: income)
                 categories(month)
+                limitsCard(month)
                 trend
                 comparison
                 incomes(month)
@@ -218,6 +219,33 @@ struct AnalyticsView: View {
                                 Text("\(Int((Double(s.amount) / Double(total) * 100).rounded()))%")
                                     .font(.kuki(13, .heavy))
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Categorías con tope: cuánto llevas de cada una (solo si pusiste alguno).
+    @ViewBuilder
+    private func limitsCard(_ month: [Movement]) -> some View {
+        let usage = CategoryLimit.usage(month)
+        if !usage.isEmpty {
+            card(title: "Tus topes", icon: "gauge.with.needle.fill") {
+                VStack(spacing: 14) {
+                    ForEach(usage) { u in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Image(systemName: u.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(K.inkDeep)
+                                    .frame(width: 24, height: 24).background(u.color, in: .rect(cornerRadius: 8))
+                                Text(u.name).font(.kuki(14, .bold)).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(u.spent > u.limit ? "Te pasaste \((u.spent - u.limit).money)" : "Quedan \((u.limit - u.spent).money)")
+                                    .font(.kuki(13, .heavy)).foregroundStyle(u.spent > u.limit ? K.coral : K.ink)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            KukiProgress(value: min(1, Double(u.spent) / Double(u.limit)))
+                            Text("\(u.spent.money) de \(u.limit.money)").font(.kuki(12, .medium)).foregroundStyle(K.muted)
                         }
                     }
                 }
