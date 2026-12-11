@@ -819,7 +819,7 @@ struct MovementRow: View {
                 .background(m.displayColor, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
+                    Text(m.title.isEmpty ? m.categoryName : m.title).font(.kuki(17)).foregroundStyle(K.ink).lineLimit(1)
                     if Review.contains(m.uid) {
                         Text("Por revisar").font(.kuki(11, .heavy)).foregroundStyle(K.inkDeep)
                             .padding(.horizontal, 7).padding(.vertical, 3).background(K.yellow, in: .capsule)
@@ -827,7 +827,7 @@ struct MovementRow: View {
                     }
                 }
                 let date = m.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "es_CO")))
-                let parts = [m.title == m.categoryName ? nil : m.categoryName, date,
+                let parts = [m.title == m.categoryName || m.title.isEmpty ? nil : m.categoryName, date,
                              m.paymentMethod.isEmpty ? m.sourceLabel : m.paymentMethod]
                 Text(parts.compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
                     .font(.kuki(14, .medium))

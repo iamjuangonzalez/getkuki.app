@@ -169,7 +169,8 @@ struct AddExpenseView: View {
     private func chip<I: View>(_ text: String, on: Bool = false, @ViewBuilder icon: () -> I) -> some View {
         HStack(spacing: 7) {
             icon()
-            Text(text).lineLimit(1)
+            // tope de ancho: un medio largo («Débito Bancolombia ••0748») no tapa fecha y dividir
+            Text(text).lineLimit(1).truncationMode(.middle).frame(maxWidth: 150)
         }
         .font(.kuki(15, .bold)).foregroundStyle(K.ink)
         .padding(.leading, 10).padding(.trailing, 14).frame(height: 42)

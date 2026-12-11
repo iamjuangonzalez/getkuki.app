@@ -179,7 +179,7 @@ struct GoalsView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Image(systemName: o.0).font(.system(size: 18, weight: .bold)).foregroundStyle(K.inkDeep)
                                 .frame(width: 40, height: 40).background(Color(hex: UInt(o.3)), in: .rect(cornerRadius: 13))
-                            Text(o.1).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(2)
+                            Text(o.1).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(2, reservesSpace: true) // misma altura en las dos columnas
                             Text(o.2 == .debt ? "Deuda" : "Ahorro").font(.kuki(12, .semibold)).foregroundStyle(K.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

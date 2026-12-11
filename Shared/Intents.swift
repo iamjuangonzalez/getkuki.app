@@ -117,6 +117,8 @@ struct ApplePayIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         guard let value = Int(money: amount), value > 0 else { return .result(dialog: "Monto inválido, no anoté nada.", view: SavedSnippet(uid: nil)) }
+        // Algunas transacciones llegan sin comercio: que no quede un gasto sin nombre
+        let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Pago con Apple Pay" : merchant
         let known = Store.paymentMethod(in: card)
         let learned = Store.lastCategory(for: merchant)
         let cat = learned?.0 ?? Categorizer.guess(merchant) ?? .other

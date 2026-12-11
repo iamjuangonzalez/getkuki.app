@@ -165,7 +165,7 @@ struct ChatError: Error {
         return switch status {
         case 401: "Tu sesión no es válida 🔑 Cierra sesión en Ajustes y vuelve a entrar."
         case 429: "Vas muy rápido 🐷 Espera un minuto y seguimos."
-        case 502: "La IA no responde ahora 😓 Si sigue pasando, revisa la llave de OpenAI en el servidor."
+        case 502: "Kuki no puede responder ahora 😓 Intenta en unos minutos."
         default: "Uy, algo falló (\(status)). Intenta de nuevo."
         }
     }
