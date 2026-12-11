@@ -1,8 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Nuevo gasto / ingreso. Al abrir: monto y teclado (anotar un tinto toma 2 toques).
-/// Al tocar un detalle el teclado se esconde y aparecen Categoría, Medio de pago, Fecha y Nota.
+/// Nuevo gasto / ingreso: monto y nota arriba, detalles en chips sobre el teclado (anotar un tinto toma 2 toques).
 struct AddExpenseView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -14,7 +13,6 @@ struct AddExpenseView: View {
     @State private var pickedCategory = false   // si la persona eligió, Kuki ya no sugiere por la nota
     @State private var note: String
     @State private var date = Date.now
-    @State private var keypadOpen: Bool
     @State private var sheet: Sheet?
     @FocusState private var writingNote: Bool
     @State private var method = Store.defaults.string(forKey: "lastPaymentMethod") ?? PaymentMethod.main?.label ?? ""
@@ -36,8 +34,6 @@ struct AddExpenseView: View {
         _category = State(initialValue: prefill.category.flatMap { Category.expenses.contains($0) ? $0 : nil } ?? .food)
         _pickedCategory = State(initialValue: prefill.category != nil)
         _note = State(initialValue: prefill.title)
-        // Si ya viene el monto (voz, recibo), se muestran los detalles para revisarlos
-        _keypadOpen = State(initialValue: prefill.amount == 0)
     }
 
     private var amount: Int { Int(digits) ?? 0 }
@@ -50,28 +46,32 @@ struct AddExpenseView: View {
             header
             KukiSwitch(selection: $isIncome, options: [(false, "Gasto", "arrow.up.right"), (true, "Ingreso", "arrow.down.left")])
 
-            Button { withAnimation(.snappy) { writingNote = false; keypadOpen = true } } label: {
-                Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
-                    .font(.kuki(44, .black))
-                    .foregroundStyle(K.inkDeep)
-                    .lineLimit(1).minimumScaleFactor(0.5) // hasta 9.999.999.999 en pantallas angostas
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: digits)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, compact ? 2 : 6)
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                // Tocar el monto cierra el teclado de la nota y vuelve al teclado de números
+                Button { writingNote = false } label: {
+                    Highlight(text: amount.money, color: isIncome ? K.mintSoft : K.yellow)
+                        .font(.kuki(44, .black))
+                        .foregroundStyle(K.inkDeep)
+                        .lineLimit(1).minimumScaleFactor(0.5) // hasta 9.999.999.999 en pantallas angostas
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: digits)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Monto \(amount.money). Toca para cambiarlo")
+                TextField(isIncome ? "¿De dónde vino?" : "¿En qué fue?", text: $note)
+                    .font(.kuki(19, .bold)).foregroundStyle(K.ink)
+                    .multilineTextAlignment(.center)
+                    .submitLabel(.done)
+                    .focused($writingNote)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Monto \(amount.money). Toca para cambiarlo")
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, compact ? 2 : 6)
 
-            if keypadOpen {
-                summary.tourTarget(.category)
-                Spacer(minLength: 0)
-                keypad.tourTarget(.amount)
-            } else {
-                details
-                Spacer(minLength: 0)
-            }
+            Spacer(minLength: 0)
+            chips.tourTarget(.category)
             if !writingNote {
+                keypad.tourTarget(.amount)
                 Button("Guardar") { save() }
                     .buttonStyle(PrimaryButton())
                     .disabled(amount == 0)
@@ -79,7 +79,6 @@ struct AddExpenseView: View {
                     .tourTarget(.save)
             }
         }
-        .animation(.snappy, value: keypadOpen)
         .animation(.snappy, value: writingNote)
         .padding(20)
         .background(K.bg)
@@ -119,107 +118,67 @@ struct AddExpenseView: View {
         .foregroundStyle(K.ink)
     }
 
-    // MARK: Con teclado: resumen de una línea
+    // MARK: Detalles en chips, siempre a la vista sobre el teclado
 
-    private var summary: some View {
-        Button { withAnimation(.snappy) { keypadOpen = false } } label: {
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if !isIncome {
-                    categoryIcon(size: 30)
-                    Text(categoryName).font(.kuki(15, .bold)).foregroundStyle(K.ink).lineLimit(1)
-                }
-                Text([isIncome ? "Ingreso" : nil, method.isEmpty ? nil : method, dayText].compactMap { $0 }.joined(separator: " · "))
-                    .font(.kuki(14, .semibold)).foregroundStyle(K.muted).lineLimit(1)
-                Spacer(minLength: 4)
-                Text("Detalles").font(.kuki(13, .bold)).foregroundStyle(K.ink)
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(K.ink)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 10)
-            .kukiCard(radius: 20)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Ver detalles: \(isIncome ? "ingreso" : categoryName), \(dayText)")
-    }
-
-    // MARK: Sin teclado: filas de detalles
-
-    private var details: some View {
-        VStack(spacing: 0) {
-            if !isIncome {
-                row("Categoría") { sheet = .category } value: {
-                    HStack(spacing: 8) {
-                        categoryIcon(size: 28)
-                        Text(categoryName).font(.kuki(16, .bold)).foregroundStyle(K.ink).lineLimit(1)
+                    Button { sheet = .category } label: {
+                        chip(categoryName) { categoryIcon(size: 22) }
                     }
                 }
-                RowDivider().padding(.leading, -48)
+                Button { sheet = .method } label: {
+                    chip(method.isEmpty ? "Medio de pago" : method) { symbol("creditcard") }
+                }
+                Button { sheet = .date } label: {
+                    chip(dayText, on: !Calendar.current.isDateInToday(date)) { symbol("calendar") }
+                }
+                if onCard {
+                    Menu {
+                        Picker("Cuotas", selection: $installments) {
+                            ForEach(PaymentMethod.installmentChoices, id: \.self) { Text($0 == 1 ? "1 cuota" : "\($0) cuotas").tag($0) }
+                        }
+                    } label: {
+                        chip(installments == 1 ? "1 cuota" : "\(installments) cuotas", on: installments > 1) { symbol("square.stack") }
+                    }
+                }
+                if !isIncome {
+                    Menu {
+                        Picker("Dividir", selection: $people) {
+                            Text("No dividir").tag(1)
+                            ForEach(Split.choices, id: \.self) { Text("Entre \($0) personas").tag($0) }
+                        }
+                    } label: {
+                        chip(people == 1 ? "Dividir" : "Entre \(people) · te deben \(Split.owed(amount, people: people).money)",
+                             on: people > 1) { symbol("person.2") }
+                    }
+                }
             }
-            row("Medio de pago") { sheet = .method } value: {
-                Text(method.isEmpty ? (methods.isEmpty ? "Agregar" : "Ninguno") : method)
-                    .font(.kuki(16, .bold)).foregroundStyle(method.isEmpty ? K.muted : K.ink).lineLimit(1)
-            }
-            RowDivider().padding(.leading, -48)
-            if onCard {
-                installmentsRow
-                RowDivider().padding(.leading, -48)
-            }
-            if !isIncome {
-                SplitRow(people: $people, total: amount)
-                RowDivider().padding(.leading, -48)
-            }
-            row("Fecha") { sheet = .date } value: {
-                Text(dayText).font(.kuki(16, .bold)).foregroundStyle(K.ink)
-            }
-            RowDivider().padding(.leading, -48)
-            HStack(spacing: 12) {
-                Text("Nota").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
-                TextField(isIncome ? "¿De dónde vino?" : "¿En qué fue?", text: $note)
-                    .font(.kuki(16, .bold)).foregroundStyle(K.ink)
-                    .multilineTextAlignment(.trailing)
-                    .submitLabel(.done)
-                    .focused($writingNote)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 15)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
         }
-        .kukiCard(radius: 22)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .padding(.horizontal, -20) // la fila llega a los bordes al deslizar
+    }
+
+    /// `on`: el valor ya no es el de siempre (se resalta en menta).
+    private func chip<I: View>(_ text: String, on: Bool = false, @ViewBuilder icon: () -> I) -> some View {
+        HStack(spacing: 7) {
+            icon()
+            Text(text).lineLimit(1)
+        }
+        .font(.kuki(15, .bold)).foregroundStyle(K.ink)
+        .padding(.leading, 10).padding(.trailing, 14).frame(height: 42)
+        .background(on ? K.mintSoft : K.card, in: .capsule)
+        .overlay(Capsule().stroke(on ? .clear : K.line, lineWidth: 1.5))
+        .contentShape(.capsule)
     }
 
     /// Gasto con tarjeta de crédito: se puede diferir a cuotas (si está enlazada, sube su deuda en Metas).
     private var onCard: Bool { !isIncome && PaymentMethod.isCredit(label: method) }
 
-    private var installmentsRow: some View {
-        Menu {
-            Picker("Cuotas", selection: $installments) {
-                ForEach(PaymentMethod.installmentChoices, id: \.self) { Text($0 == 1 ? "1 cuota" : "\($0) cuotas").tag($0) }
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Text("Cuotas").font(.kuki(15, .semibold)).foregroundStyle(K.muted)
-                Spacer(minLength: 8)
-                Text(installments == 1 ? "1 cuota" : "\(installments) cuotas").font(.kuki(16, .bold)).foregroundStyle(K.ink)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(minHeight: 54)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func row<V: View>(_ label: String, action: @escaping () -> Void, @ViewBuilder value: () -> V) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Text(label).font(.kuki(15, .semibold)).foregroundStyle(K.muted)
-                Spacer(minLength: 8)
-                value()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(K.muted)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(minHeight: 54)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 14, weight: .bold)).frame(width: 22)
     }
 
     private func categoryIcon(size: CGFloat) -> some View {
