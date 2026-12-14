@@ -1242,7 +1242,7 @@ struct ApplePayGuide: View {
                     Button("Reintentar") { openStep() }
                         .font(.kuki(15, .bold)).foregroundStyle(K.ink)
                 } else {
-                    Button(step == 0 ? "Agregar atajo" : "Activar automatización") { openStep() }
+                    Button(step == 0 ? "Agregar atajo" : "Ir a Atajos") { openStep() }
                         .buttonStyle(PrimaryButton())
                 }
             }
@@ -1290,7 +1290,12 @@ struct ApplePayGuide: View {
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 stepRow(0, "Agrega el atajo", "Toca «Agregar atajo» y luego «Agregar» en Atajos.")
-                stepRow(1, "Activa la automatización", "Viene apagada. En Atajos ve a «Automatización» y enciende «Kuki - Apple Pay».")
+                // iOS 27 trae la automatización dentro del atajo compartido; antes hay que crearla a mano
+                if #available(iOS 27, *) {
+                    stepRow(1, "Activa la automatización", "Viene apagada. En Atajos ve a «Automatización» y enciende «Kuki - Apple Pay».")
+                } else {
+                    stepRow(1, "Crea la automatización", "En Atajos ve a «Automatización» → «Nueva automatización» → «Billetera». Elige tus tarjetas, marca «Ejecutar inmediatamente» y escoge el atajo «Kuki - Apple Pay».")
+                }
             }
         }
     }

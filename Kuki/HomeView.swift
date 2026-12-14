@@ -728,26 +728,74 @@ struct SwipeToDelete<Content: View>: View {
                 .offset(x: offset) // al final: el área táctil se mueve con la fila y deja libre la papelera
         }
         .clipped()
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20)
-                .onChanged { g in
-                    // Solo gestos horizontales; los verticales son para hacer scroll
-                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
-                    dragging = true
-                    let base = offset == open && g.translation.width > 0 ? open : 0
-                    offset = min(0, base + g.translation.width)
-                }
-                .onEnded { g in
-                    guard dragging else { return }
-                    dragging = false
-                    withAnimation(.snappy) {
-                        if offset < -220 { onDelete() }
-                        else { offset = offset < open / 2 ? open : 0 }
-                    }
-                }
-        )
+        .horizontalSwipe(changed: drag, ended: release)
         .sensoryFeedback(.impact(weight: .medium), trigger: offset == open)
         .accessibilityAction(named: "Eliminar", onDelete)
+    }
+
+    private func drag(_ dx: CGFloat) {
+        dragging = true
+        let base = offset == open && dx > 0 ? open : 0
+        offset = min(0, base + dx)
+    }
+
+    private func release() {
+        guard dragging else { return }
+        dragging = false
+        withAnimation(.snappy) {
+            if offset < -220 { onDelete() }
+            else { offset = offset < open / 2 ? open : 0 }
+        }
+    }
+}
+
+private extension View {
+    /// Arrastre horizontal que no le roba el scroll al ScrollView.
+    /// Desde iOS 18 un DragGesture de SwiftUI dentro de un ScrollView frena los deslizamientos rápidos,
+    /// así que ahí se usa un pan de UIKit que solo arranca si el gesto empieza horizontal.
+    @ViewBuilder func horizontalSwipe(changed: @escaping (CGFloat) -> Void, ended: @escaping () -> Void) -> some View {
+        if #available(iOS 18, *) {
+            gesture(HorizontalPan(changed: changed, ended: ended))
+        } else {
+            simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { g in
+                        guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                        changed(g.translation.width)
+                    }
+                    .onEnded { _ in ended() }
+            )
+        }
+    }
+}
+
+@available(iOS 18, *)
+private struct HorizontalPan: UIGestureRecognizerRepresentable {
+    let changed: (CGFloat) -> Void
+    let ended: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .changed: changed(pan.translation(in: pan.view).x)
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return false }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y) // vertical → lo maneja el ScrollView
+        }
     }
 }
 
